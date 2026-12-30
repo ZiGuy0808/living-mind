@@ -54,12 +54,10 @@ def main() -> None:
         mastery_target=0.99,
     )
     job1 = engine.run_study_sync(b1["book_id"], cfg1)
-    for line in job1.logs:
-        print(" ", line)
     print(
         f"\n>>> AETHELGARD CLOSED-BOOK RESULT: "
         f"Pre-Test {int((job1.mastery_pre or 0)*100)}% -> Final {int((job1.mastery_post or 0)*100)}% "
-        f"(Lobe size: {job1.adapter_size_mb} MB)"
+        f"(Lobe size: {job1.adapter_size_mb} MB | Trace: data/lobes/{b1['book_id']}/study_trace.log)"
     )
 
     print("\n=== 3. SEAL + RLVR STUDY ON BOOK 2 (CHESS MANUAL) ===")

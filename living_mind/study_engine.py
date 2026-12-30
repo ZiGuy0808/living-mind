@@ -174,12 +174,24 @@ class StudyJob:
     mastery_pre: Optional[float] = None
     mastery_post: Optional[float] = None
     adapter_size_mb: Optional[float] = None
+    echo_stdout: bool = False
+    trace_file: Optional[Path] = None
 
     def log(self, msg: str) -> None:
         ts = time.strftime("%H:%M:%S")
-        self.logs.append(f"[{ts}] {msg}")
-        if len(self.logs) > 120:
-            self.logs = self.logs[-120:]
+        line = f"[{ts}] {msg}"
+        self.logs.append(line)
+        if len(self.logs) > 400:
+            self.logs = self.logs[-400:]
+        if self.echo_stdout:
+            print(line, flush=True)
+        if self.trace_file is not None:
+            try:
+                self.trace_file.parent.mkdir(parents=True, exist_ok=True)
+                with self.trace_file.open("a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+            except Exception:
+                pass
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -193,7 +205,7 @@ class StudyJob:
             "finished_at": self.finished_at,
             "elapsed_s": round((self.finished_at or time.time()) - self.started_at, 1),
             "error": self.error,
-            "logs": self.logs[-40:],
+            "logs": self.logs[-250:],
             "loss_history": self.loss_history,
             "exam_rounds": self.exam_rounds,
             "study_notes_count": self.study_notes_count,
@@ -237,10 +249,15 @@ class StudyEngine:
         book = self.vault.get_book(book_id)
         if not book:
             raise ValueError(f"Book not found in vault: {book_id}")
+        trace = LOBES_DIR / book_id / "study_trace.log"
+        trace.parent.mkdir(parents=True, exist_ok=True)
+        trace.write_text("", encoding="utf-8")
         job = StudyJob(
             job_id=uuid.uuid4().hex[:10],
             book_id=book_id,
             book_title=book["title"],
+            echo_stdout=True,
+            trace_file=trace,
         )
         self.jobs[job.job_id] = job
         thread = threading.Thread(
@@ -259,10 +276,15 @@ class StudyEngine:
         book = self.vault.get_book(book_id)
         if not book:
             raise ValueError(f"Book not found in vault: {book_id}")
+        trace = LOBES_DIR / book_id / "study_trace.log"
+        trace.parent.mkdir(parents=True, exist_ok=True)
+        trace.write_text("", encoding="utf-8")
         job = StudyJob(
             job_id=uuid.uuid4().hex[:10],
             book_id=book_id,
             book_title=book["title"],
+            echo_stdout=True,
+            trace_file=trace,
         )
         self.jobs[job.job_id] = job
         self._run_job_wrapper(job, cfg or StudyConfig())
@@ -405,6 +427,14 @@ class StudyEngine:
             if grade["passed"]:
                 passed_count += 1
             recall_sum += grade["recall"]
+            status_tag = "PASS" if grade["passed"] else "FAIL"
+            ans_preview = res["text"].replace("\n", " ")[:180]
+            job.log(
+                f"  [{label}] Q{item['id']} {status_tag} (recall={int(grade['recall']*100)}%) "
+                f"| matched={grade['matched']} | missed={grade['missed']} | Q: {item['question'][:90]}"
+            )
+            job.log(f"      -> Model: {ans_preview}")
+            job.log(f"      -> Truth: {item['answer'][:160]}")
             results.append(
                 {
                     "id": item["id"],
@@ -497,6 +527,10 @@ class StudyEngine:
                     )
                 )
             job.log(f"SEAL Self-Edit Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): {added + 1} study notes written.")
+            if items:
+                sample_q = str(items[0].get("q") or items[0].get("question") or "")[:95]
+                sample_a = str(items[0].get("a") or items[0].get("answer") or "")[:120]
+                job.log(f"      sample note -> Q: {sample_q} | A: {sample_a}")
 
         # Mix in General Replay Anchors (prevents catastrophic loss of base intelligence inside the lobe)
         replay_count = max(3, int(len(pairs) * 0.15))
