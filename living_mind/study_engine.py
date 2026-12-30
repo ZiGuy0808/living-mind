@@ -70,20 +70,35 @@ class LiveLossCallback(TrainingCallback):
 
 
 def _extract_json_array(text: str) -> list[dict[str, Any]]:
-    """Robustly parse a JSON array from LLM output."""
+    """Robustly parse a JSON array (or salvage individual Q&A objects if an unescaped quote broke JSON)."""
     cleaned = text.strip()
-    # Strip markdown fences if present
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
     cleaned = re.sub(r"\s*```$", "", cleaned)
     start = cleaned.find("[")
     end = cleaned.rfind("]")
     if start != -1 and end != -1 and end > start:
+        raw = cleaned[start : end + 1]
         try:
-            data = json.loads(cleaned[start : end + 1])
+            data = json.loads(raw)
             if isinstance(data, list):
                 return [item for item in data if isinstance(item, dict)]
         except json.JSONDecodeError:
             pass
+        # Salvage individual JSON objects one by one
+        salvaged: list[dict[str, Any]] = []
+        for m in re.finditer(r"\{[^{}]+\}", raw, re.DOTALL):
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict):
+                    salvaged.append(obj)
+            except json.JSONDecodeError:
+                # Fallback regex for {"q": "...", "a": "..."}
+                qm = re.search(r'"(?:q|question)"\s*:\s*"(.*?)"\s*,', m.group(0), re.DOTALL)
+                am = re.search(r'"(?:a|answer)"\s*:\s*"(.*)"\s*\}', m.group(0), re.DOTALL)
+                if qm and am:
+                    salvaged.append({"q": qm.group(1), "a": am.group(1)})
+        if salvaged:
+            return salvaged
     return []
 
 
@@ -451,7 +466,8 @@ class StudyEngine:
                 f"TEXT:\n{ch_text}\n\n"
                 f"Write 5 diverse, self-contained study Q&A pairs covering EVERY important name, date, number, rule, event, and quote in this chapter. "
                 f"Include the book title or entity name in every question so it makes sense without seeing the chapter. "
-                f"Vary the phrasing (direct fact, cause-and-effect, quote/law recall, summary).\n"
+                f"Vary the phrasing (direct fact, cause-and-effect, quote/law recall, summary). "
+                f"Use single quotes inside text values instead of double quotes so JSON stays strictly valid.\n"
                 f'Return ONLY a JSON array of objects with keys "q" and "a".'
             )
             res = self.brain.generate_text(
@@ -656,7 +672,8 @@ class StudyEngine:
                 max_seq_length=cfg.max_seq_length,
                 adapter_file=str(adapter_file),
                 grad_checkpoint=cfg.grad_checkpoint,
-                grad_accumulation_steps=1,
+                grad_accumulation_steps=cfg.grad_accumulation_steps,
+                clear_cache_threshold=512 * 1024 * 1024,
             )
 
             cb = LiveLossCallback(

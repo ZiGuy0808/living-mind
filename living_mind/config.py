@@ -31,14 +31,15 @@ class StudyConfig:
     scale: float = 16.0  # alpha/r = 1.0 (stable on Qwen3.5 hybrid layers)
     dropout: float = 0.05
     num_layers: int = 16
-    learning_rate: float = 8e-5
-    batch_size: int = 2
-    max_seq_length: int = 768
-    grad_checkpoint: bool = False  # 2-3x faster on 32GB/64GB Apple Silicon
-    initial_iters: int = 45
-    max_rl_rounds: int = 2
-    rl_iters_per_round: int = 20
-    mastery_target: float = 0.85
+    learning_rate: float = 9e-5
+    batch_size: int = 1
+    grad_accumulation_steps: int = 2
+    max_seq_length: int = 640
+    grad_checkpoint: bool = True  # Safe even when another large LLM shares Apple Silicon GPU
+    initial_iters: int = 48
+    max_rl_rounds: int = 3
+    rl_iters_per_round: int = 22
+    mastery_target: float = 0.99
     exam_questions: int = 8
     replay_ratio: float = 0.25
     # Target factual MLP memory + full-attention projections, skipping unstable GatedDeltaNet SSM decay gates
