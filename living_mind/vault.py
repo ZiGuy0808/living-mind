@@ -329,10 +329,21 @@ class ExactVault:
                     src TEXT NOT NULL,
                     dst TEXT NOT NULL,
                     weight INTEGER NOT NULL,
+                    valid_from REAL DEFAULT 0,
+                    invalidated_at REAL DEFAULT NULL,
                     PRIMARY KEY (book_id, src, dst)
                 );
                 """
             )
+            # Safe schema migrations for existing vault.db files (domain shelf + temporal fact edges)
+            cols_books = {r["name"] for r in conn.execute("PRAGMA table_info(books)").fetchall()}
+            if "domain" not in cols_books:
+                conn.execute("ALTER TABLE books ADD COLUMN domain TEXT NOT NULL DEFAULT 'book'")
+            cols_edges = {r["name"] for r in conn.execute("PRAGMA table_info(entity_edges)").fetchall()}
+            if "valid_from" not in cols_edges:
+                conn.execute("ALTER TABLE entity_edges ADD COLUMN valid_from REAL DEFAULT 0")
+            if "invalidated_at" not in cols_edges:
+                conn.execute("ALTER TABLE entity_edges ADD COLUMN invalidated_at REAL DEFAULT NULL")
 
     def _get_embedder(self):
         if self._embedder is None and TextEmbedding is not None:
@@ -482,10 +493,11 @@ class ExactVault:
                 if entity_display[norm][0].isupper() and len(top_entities_rows) < 40:
                     top_entities_rows.append({"name": entity_display[norm], "freq": freq})
 
+            now_ts = time.time()
             for (a, b), w in cooccur.most_common(300):
                 conn.execute(
-                    "INSERT INTO entity_edges (book_id, src, dst, weight) VALUES (?, ?, ?, ?)",
-                    (bid, a, b, w),
+                    "INSERT INTO entity_edges (book_id, src, dst, weight, valid_from, invalidated_at) VALUES (?, ?, ?, ?, ?, NULL)",
+                    (bid, a, b, w, now_ts),
                 )
 
             conn.execute(
@@ -785,6 +797,18 @@ class ExactVault:
                         rrf_scores[int(pid)] += (0.9 * rarity) / (15 + idx + 1)
                         sources[int(pid)].add(f"entity:{er['entity_norm']}")
 
+            # 2b. HippoRAG 2 Personalized PageRank (PPR) over Dual Entity + Passage Graph!
+            # Discovers multi-hop passages linked through co-occurring entities even with zero shared query keywords!
+            seed_entities = [er["entity_norm"] for er in ent_rows if er["book_id"] in allowed] if q_terms else []
+            if seed_entities:
+                ppr_scores = self._hipporag_ppr(conn, seed_entities, allowed)
+                for rank_pos, (pid, ppr_val) in enumerate(
+                    sorted(ppr_scores.items(), key=lambda x: x[1], reverse=True)[:15], start=1
+                ):
+                    if ppr_val > 0.01:
+                        rrf_scores[pid] += (0.85 * min(1.0, ppr_val * 4.0)) / (20 + rank_pos)
+                        sources[pid].add("hipporag2_ppr")
+
             # 3. int8 Semantic Vector Search
             q_embs = self.embed_texts([query])
             if q_embs is not None:
@@ -860,6 +884,118 @@ class ExactVault:
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         return hits, elapsed_ms
+
+    def _hipporag_ppr(
+        self,
+        conn: sqlite3.Connection,
+        seed_entities: list[str],
+        allowed_books: set[str],
+        alpha: float = 0.25,
+        iters: int = 12,
+    ) -> dict[int, float]:
+        """
+        HippoRAG 2 Personalized PageRank (arXiv:2502.14802) over the active temporal Entity Graph:
+        Propagates probability mass from seed entities across 2-3 hops of active co-occurrence edges
+        (skipping temporally invalidated edges!) and projects onto passages to surface multi-hop evidence.
+        """
+        if not seed_entities or not allowed_books:
+            return {}
+        ph = ",".join("?" for _ in allowed_books)
+        edges = conn.execute(
+            f"SELECT src, dst, weight FROM entity_edges WHERE invalidated_at IS NULL AND book_id IN ({ph})",
+            list(allowed_books),
+        ).fetchall()
+        if not edges:
+            return {}
+
+        nodes: list[str] = sorted({e["src"] for e in edges} | {e["dst"] for e in edges} | set(seed_entities))
+        idx_map = {n: i for i, n in enumerate(nodes)}
+        n_nodes = len(nodes)
+        adj = np.zeros((n_nodes, n_nodes), dtype=np.float32)
+        for e in edges:
+            i, j = idx_map[e["src"]], idx_map[e["dst"]]
+            w = float(e["weight"])
+            adj[i, j] += w
+            adj[j, i] += w
+
+        col_sums = adj.sum(axis=0, keepdims=True)
+        col_sums[col_sums == 0] = 1.0
+        trans = adj / col_sums
+
+        p0 = np.zeros(n_nodes, dtype=np.float32)
+        for s in seed_entities:
+            if s in idx_map:
+                p0[idx_map[s]] += 1.0
+        if p0.sum() == 0:
+            return {}
+        p0 /= p0.sum()
+
+        pr = p0.copy()
+        for _ in range(iters):
+            pr = alpha * p0 + (1.0 - alpha) * (trans @ pr)
+
+        # Project top-15 PPR entities back to their verbatim passages
+        top_idx = np.argsort(-pr)[:15]
+        top_ents = [(nodes[int(i)], float(pr[int(i)])) for i in top_idx if pr[int(i)] > 0.005]
+        if not top_ents:
+            return {}
+
+        ent_names = [e for e, _ in top_ents]
+        ent_score = dict(top_ents)
+        ph_e = ",".join("?" for _ in ent_names)
+        rows = conn.execute(
+            f"SELECT book_id, entity_norm, passage_ids_json FROM entities WHERE entity_norm IN ({ph_e})",
+            ent_names,
+        ).fetchall()
+        passage_scores: dict[int, float] = defaultdict(float)
+        for r in rows:
+            if r["book_id"] not in allowed_books:
+                continue
+            sc = ent_score.get(r["entity_norm"], 0.0)
+            for pid in json.loads(r["passage_ids_json"])[:8]:
+                passage_scores[int(pid)] += sc
+        return dict(passage_scores)
+
+    def invalidate_entity_edges(self, book_id: str, entity_norm: str) -> int:
+        """Graphiti-style temporal invalidation when a codebase/doc updates and supersedes old facts."""
+        now_ts = time.time()
+        with self._conn() as conn:
+            cur = conn.execute(
+                "UPDATE entity_edges SET invalidated_at = ? WHERE book_id = ? AND invalidated_at IS NULL AND (src = ? OR dst = ?)",
+                (now_ts, book_id, entity_norm.lower(), entity_norm.lower()),
+            )
+            return int(cur.rowcount)
+
+    def set_book_domain(self, book_id: str, domain: str) -> None:
+        with self._conn() as conn:
+            conn.execute("UPDATE books SET domain = ? WHERE book_id = ?", (domain, book_id))
+
+    def find_multihop_chains(self, book_id: str, limit: int = 8) -> list[dict[str, Any]]:
+        """Discover 2-hop cross-chapter entity chains (A -> B -> C) for deep multi-hop SEAL study cards."""
+        with self._conn() as conn:
+            edges = conn.execute(
+                "SELECT src, dst, weight FROM entity_edges WHERE book_id = ? AND invalidated_at IS NULL ORDER BY weight DESC LIMIT 120",
+                (book_id,),
+            ).fetchall()
+        nbrs: dict[str, list[tuple[str, int]]] = defaultdict(list)
+        for e in edges:
+            nbrs[e["src"]].append((e["dst"], int(e["weight"])))
+            nbrs[e["dst"]].append((e["src"], int(e["weight"])))
+
+        chains = []
+        seen = set()
+        for mid, lst in sorted(nbrs.items(), key=lambda kv: len(kv[1]), reverse=True):
+            if len(lst) < 2:
+                continue
+            a, wa = lst[0]
+            b, wb = lst[1]
+            key = tuple(sorted((a, b)) + [mid])
+            if a != b and key not in seen:
+                seen.add(key)
+                chains.append({"a": a, "bridge": mid, "b": b, "strength": wa + wb})
+            if len(chains) >= limit:
+                break
+        return chains
 
     def verify_quotes(
         self, answer_text: str, book_ids: Optional[list[str]] = None

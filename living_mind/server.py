@@ -11,19 +11,28 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .brain import LivingBrain
-from .config import DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
+from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
+from .daemon import AutonomousSleepDaemon, compress_lobes_knots_svd
+from .iq_engine import IQSocietyEngine
 from .router import GuardedLobeRouter
 from .study_engine import StudyEngine
 from .vault import ExactVault, extract_text_from_file
 
 ensure_dirs()
 
-app = FastAPI(title="Living Mind — SEAL + RLVR Guarded Lobe Lab", version="0.1.0")
+app = FastAPI(title="Living Mind V3 — Self-Improving Local Brain", version="0.3.0")
 
 vault = ExactVault()
 router = GuardedLobeRouter(vault)
 brain = LivingBrain(DEFAULT_MODEL_ID)
 study_engine = StudyEngine(vault, brain)
+daemon = AutonomousSleepDaemon(vault, brain, study_engine)
+iq_engine = IQSocietyEngine(vault, brain)
+
+
+@app.on_event("startup")
+def _start_daemon_watcher():
+    daemon.start_background_watcher(poll_seconds=5.0)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -387,3 +396,118 @@ def create_dream(req: DreamRequest):
         return {"dream": entry}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+# ─── V3 Autonomous Sleep Daemon, IQ Society, Critic & KnOTS SVD Endpoints ───
+
+class TwoHatGameRequest(BaseModel):
+    title: str = "Neon Dodger"
+    prompt: str
+    allow_teacher_escalation: bool = False
+
+
+class NeuroSymbolicRequest(BaseModel):
+    question: str
+    max_turns: int = 3
+
+
+class KnotsCompressRequest(BaseModel):
+    lobe_ids: list[str]
+    output_lobe_id: str
+    target_rank: int = 16
+
+
+@app.get("/api/daemon/status")
+def daemon_status():
+    return daemon.status()
+
+
+@app.post("/api/daemon/scan_inbox")
+def daemon_scan_inbox():
+    ingested = daemon.scan_inbox_once()
+    return {"ingested": ingested, "status": daemon.status()}
+
+
+@app.post("/api/daemon/run_next_sleep")
+def daemon_run_next_sleep():
+    res = daemon.process_next_sleep_job()
+    return {"ran": res, "status": daemon.status()}
+
+
+@app.post("/api/iq/two_hat_game")
+def iq_two_hat_game(req: TwoHatGameRequest):
+    try:
+        return iq_engine.build_game_with_two_hat_society(
+            task_prompt=req.prompt,
+            best_of_n=2,
+            allow_teacher_escalation=req.allow_teacher_escalation,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/iq/neuro_symbolic")
+def iq_neuro_symbolic(req: NeuroSymbolicRequest):
+    try:
+        return iq_engine.solve_neuro_symbolic(req.question, max_rounds=req.max_turns)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/lobes/knots_compress")
+def knots_compress(req: KnotsCompressRequest):
+    try:
+        return compress_lobes_knots_svd(
+            lobe_ids=req.lobe_ids,
+            output_lobe_id=req.output_lobe_id,
+            target_rank=req.target_rank,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/vault/multihop/{book_id}")
+def vault_multihop(book_id: str, limit: int = 12):
+    return {"book_id": book_id, "chains": vault.find_multihop_chains(book_id, limit=limit)}
+
+
+@app.get("/api/forge/runs")
+def list_forge_runs():
+    import json
+
+    forge_dir = DATA_DIR / "forge"
+    if not forge_dir.exists():
+        return {"runs": []}
+    runs = []
+    for d in sorted(forge_dir.glob("run_*"), reverse=True):
+        if not d.is_dir():
+            continue
+        summary = None
+        sfile = d / "summary.json"
+        if sfile.exists():
+            try:
+                summary = json.loads(sfile.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        html_files = sorted(p.name for p in d.glob("*.html"))
+        runs.append(
+            {
+                "run_name": d.name,
+                "has_arena": (d / "arena.html").exists(),
+                "arena_url": f"/forge/{d.name}/arena.html" if (d / "arena.html").exists() else None,
+                "html_files": html_files,
+                "summary": summary,
+            }
+        )
+    return {"runs": runs}
+
+
+@app.get("/forge/{run_name}/{filename}")
+def serve_forge_file(run_name: str, filename: str):
+    if "/" in run_name or ".." in run_name or "/" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid forge path")
+    target = (DATA_DIR / "forge" / run_name / filename).resolve()
+    base = (DATA_DIR / "forge").resolve()
+    if not str(target).startswith(str(base)) or not target.exists():
+        raise HTTPException(status_code=404, detail="Forge artifact not found")
+    return FileResponse(str(target))

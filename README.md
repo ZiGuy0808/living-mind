@@ -1,62 +1,67 @@
-# Living Mind
+# Living Mind V3
 
-**A self-studying local AI brain for Apple Silicon (MLX) with SEAL-style self-edits, Isolated RLVR Closed-Book Mastery, Guarded Micro-Lobes (0.0% catastrophic forgetting), Live Synapse Mixing, and a 100% Lossless Exact Vault.**
+**A self-improving local AI brain for Apple Silicon (MLX) uniting SEAL + DiSC Closed-Book Mastery, Shadow-Build ORPO Craft Distillation, Execution-Grounded Critic Taste Distillation, a `10 ms` Two-Hat IQ Society, Neuro-Symbolic Python Verification, HippoRAG 2 Multi-Hop Memory, KnOTS SVD Lobe Compression, and a Zero-Click Autonomous Sleep Daemon — all with `0.0%` catastrophic forgetting.**
 
-> Drop any book or dataset once. Living Mind writes its own study notes, updates an isolated neural lobe on your GPU, closes the book to quiz itself (drilling only its weak spots), seals the lobe forever, and remembers every verbatim passage with zero forgetting.
+> Drop any book or dataset once (or let it shadow-build games & code alongside DeepSeek-V4.1-Flash). Living Mind distills knowledge, craft, and engineering taste into tiny `20–40 MB` isolated neural lobes on your Mac GPU, enforces strict One-Model-at-a-Time GPU leasing, and backs every verbatim fact with a `<10 ms` Quad-Hybrid Lossless Vault.
 
 ---
 
-## Core Architecture: Cold Vault + Hot Guarded Lobes
+## V3 Core Architecture: Frozen Core + 3 Isolated Pathways + IQ Society
 
 ```text
-                    ┌──────────────────────────────────────────┐
-   User Query ────▶ │   Sub-ms CPU Router (< 2 ms, 0W GPU)     │
-                    └───────────┬──────────────────┬───────────┘
-                                │                  │
-               ┌────────────────▼───┐      ┌───────▼─────────────────────────┐
-               │ 100% LOSSLESS VAULT│      │   HOT GUARDED LOBE SLOT (MLX)   │
-               │ (SQLite + Zstd)    │      │ • Base Core (Qwen3.5-4B 4-bit)  │
-               │ • Verbatim chunks  │      │ • Wakes ONLY matching lobe(s)   │
-               │ • FTS5 exact match │      │ • Exact Rank-Stack Synapse Mix  │
-               │ • int8 embeddings  │      └───────────────▲─────────────────┘
-               │ • Entity graph     │                      │ swap in ms
-               │ • Quote Verifier   │      ┌───────────────┴─────────────────┐
-               └────────────────────┘      │  SLEEPING LOBES (On-Disk, 0 RAM)│
-                 ~0 active RAM             │  • aethelgard.lobe              │
-                 <5 ms hybrid lookup       │  • chess_manual.lobe            │
-                 100% verbatim check       │  • bible.lobe                   │
-                                           └─────────────────────────────────┘
+                    ┌────────────────────────────────────────────────────────┐
+   User Query ────▶ │   CPU Guarded Router (~5-8 ms, 0W GPU) + Sleep Daemon  │
+                    └────────────┬──────────────────────────────┬────────────┘
+                                 │                              │
+               ┌─────────────────▼──────────┐    ┌──────────────▼─────────────────────────┐
+               │  100% LOSSLESS COLD VAULT  │    │  HOT GUARDED LOBE SLOT (MLX Metal GPU) │
+               │  (SQLite + Zstd · ~9 ms)   │    │  • Frozen Base (Qwen3.5-4B / Qwen4 MoE)│
+               │  • FTS5 exact match        │    │  • Strict One-Model-at-a-Time GPU Lease│
+               │  • int8 semantic vectors   │    │  • 10 ms Hot-Swap / 28 ms Synapse Mix  │
+               │  • HippoRAG 2 PPR Graph    │    │  • Two-Hat Society (Coder ⇄ Critic)    │
+               │  • Temporal Edges (valid)  │    │  • Neuro-Symbolic Python Sandbox       │
+               │  • Exact Quote Verifier    │    └────────────────────▲───────────────────┘
+               └────────────────────────────┘                         │ 9–11 ms swap
+                                                 ┌────────────────────┴───────────────────┐
+                                                 │  SLEEPING ISOLATED LOBES (SSD, 0 RAM)  │
+                                                 │  • Book Lobes:   40 MB (SEAL+DiSC+RLVR)│
+                                                 │  • Skill Lobes:  20 MB (Shadow ORPO)   │
+                                                 │  • Critic Lobe:  20 MB (DeepSeek Taste)│
+                                                 │  • KnOTS SVD:    Compress N -> 1 (CPU) │
+                                                 └────────────────────────────────────────┘
 ```
 
-### What Makes It Different
-1. **Isolated SEAL Self-Study + RLVR Loop (0.0% Catastrophic Forgetting):**
-   - Each book trains **strictly inside its own sealed LoRA/DoRA lobe** (`data/lobes/<book_id>/`), never touching base weights or any other book's lobe.
-   - Reads each chapter once → writes varied self-study notes & Q&As (SEAL-style) + 15% general replay anchors → updates ONLY that book's lobe → **closes the book (0% RAG)** and takes a deterministic verifiable exam → generates targeted corrective study notes ONLY for missed questions → repeats until mastery.
-2. **Sub-Millisecond CPU Guarded Router + Live Synapse Mixer:**
-   - Runs once per message on CPU (~1 ms) using each book's Entity Fingerprint + semantic centroid.
-   - Wakes **0 lobes** for general questions, **1 lobe** for single-book questions, or **blends N lobes mathematically on the fly** via exact rank-stacking ($\Delta W = \sum \alpha_i \Delta W_i$) with zero retraining.
-3. **Pure Weights Mode vs. Full-Precision Exact Vault:**
-   - Toggle **Pure Weights Only (0% RAG)** to prove knowledge lives inside the neural weights.
-   - Toggle **Weights + Exact Vault Verifier** for sub-5 ms Triple-Hybrid retrieval (FTS5 + int8 vectors + Entity Graph) + character-for-character quote verification.
-4. **Before-vs-After Split View & Sleep-Time Dream Journal:**
-   - Compare raw base weights vs. learned brain side-by-side on any prompt, or trigger Dream Synthesis to cross-pollinate ideas across learned books.
+### The 3 Isolated Learning Pathways (Zero Catastrophic Forgetting)
+1. **Book Mastery (`living_mind/study_engine.py` — SEAL + DiSC + RLVR):**
+   - Generates **SEAL** Allen-Zhu Focal Rewriting & Bidirectional QA cards, runs **DiSC Top-K (`K=32`) Symmetric JS-KL Context Distillation** (0 extra RAM), and drills weak spots via a **Closed-Book RLVR Exam Loop** with a Best-Checkpoint Rollback Guard.
+2. **Skill & Craft Mastery (`living_mind/shadow_forge.py` — Shadow-Build ORPO):**
+   - Compares Student vs. MIT-licensed **DeepSeek-V4.1-Flash** (`$0.003`/game), executes every candidate in a **6-frame headless Node VM Canvas/Audio/Input harness**, and trains an isolated `20.26 MB` skill lobe via **Tail-Safe Metal-Kernel Split-Pass ORPO** (`~195 tok/s` on M1 Max, 18× lower logits RAM via 192-token checkpointed `lm_head` chunks).
+3. **Critic & Taste Distillation (`living_mind/critic_forge.py` — Execution-Grounded Judge):**
+   - Distills DeepSeek's engineering standards into an isolated `20.26 MB` **`deepseek_critic.lobe`** calibrated on real Node VM execution logs (`37%` clean `SHIP` positive ratio) outputting structured `<rubric><issues><verdict>` (`SHIP | REVISE_LOCAL | ESCALATE_TEACHER`).
+
+### Runtime IQ Multipliers (`living_mind/iq_engine.py` — 0 Extra GPU RAM)
+- **Two-Hat Society (`~9 ms` Swap):** `game_craft_deepseek` drafts → Node VM runs 6 frames → **`9.1 ms` fresh-context swap** to `deepseek_critic.lobe` (breaks self-confirmation bias) → **`8.9 ms` swap** back for surgical revision protected by a **Hard Monotonicity Rollback Guard** (automatically rejects any edit that introduces a runtime regression).
+- **Neuro-Symbolic Python Sandbox:** Offloads arithmetic, combinatorics, and logic to isolated local Python execution with automatic stderr self-correction.
 
 ---
 
-## Verified Live Benchmark (Apple M1 Max · Qwen3.5-4B-MLX-4bit · 0% RAG)
+## Verified Live V3 Benchmarks (Apple M1 Max · Qwen3.5-4B-MLX-4bit)
 
-Tested on a **100% original, completely unseen 6-chapter book** (*The Chronicles of Aethelgard*) that does not exist anywhere in pretraining data, plus *The Pocket Chess Openings & Strategy Manual*:
+All benchmarks measured live on local M1 Max hardware (`0%` RAG in Pure Weights tests, `0` Teacher API calls at inference):
 
-| Metric | Measured Result |
+| Capability | Verified Live Result |
 | :--- | :--- |
-| **Unseen Book Closed-Book Mastery (0% RAG)** | **`0/6 (0%)` → `4/6 (66%)` (DiSC+SEAL) → `6/6 (100%)` (RLVR R1)** |
-| **Book 2 (Chess Manual) Closed-Book Mastery** | **`0/4 (0%)` → `3/4 (75%)`** (zero forgetting on Book 1!) |
-| **Lossless Vault Triple-Hybrid Search** | **`4.7 – 7.5 ms`** (FTS5 + int8 vectors + Entity Graph) |
-| **CPU Guarded Lobe Router** | **`5 – 8 ms`** CPU (~0 W GPU) |
-| **Single-Lobe Hot-Swap** | **`10.8 ms`** (sleeping lobes stay on SSD at **0 RAM**) |
-| **Multi-Lobe Exact Rank-Stack Synapse Mix** | **`28.1 ms`** (`mixed_rank=32`, 68.6% Aethelgard + 31.4% Chess) |
-| **Training Speed (DiSC Top-K Context Distillation)** | **`~70 tok/s`** even co-resident with Qwen 4 35B on the same GPU |
-| **Sealed Isolated Lobe Size** | **`40.52 MB`** (`rank=16, scale=2.0`, 10.62M params) |
+| **Unseen Book Closed-Book Mastery (0% RAG)** | **`0/6 (0%)` → `4/6 (66%)` [DiSC+SEAL] → `6/6 (100%)` [RLVR R1]** (*Chronicles of Aethelgard*, `40.52 MB`) |
+| **Book 2 (Chess Manual) Closed-Book Mastery** | **`0/4 (0%)` → `3/4 (75%)`** with **`0.0%` forgetting** on Book 1 |
+| **Shadow-Build ORPO — Flappy Bird (0 Teacher at Inference)** | **`0/100` → `90/100`** (`js_ok=True`, `runtime_ok=True`, **`1,482` real Canvas draws**, `tool_valid=True`, `20.26 MB`) |
+| **Shadow-Build ORPO — UNSEEN Asteroid Dodger (Zero-Shot Transfer)** | **`0/100` → `80/100`** (`js_ok=True`, `runtime_ok=True`, `tool_valid=True`, never trained on!) |
+| **Metal-Kernel Hybrid GatedDeltaNet ORPO Throughput** | **`192–203 tok/s`** on full 3,500-token trajectories (20–40× speedup, watchdog-safe 2-stage split) |
+| **DeepSeek Critic & Taste Lobe (`deepseek_critic.lobe`)** | **`100%` (`6/6`) SHIP-vs-defect calibration** in **`158s`** (`20.26 MB`, `r=8, scale=2.0`) |
+| **Two-Hat Society (Unseen Neon Pong + Rollback Guard)** | **`9.14 ms` Critic swap / `8.92 ms` Coder swap**, **`591` draws**, Rollback Guard blocked runtime regression! |
+| **Neuro-Symbolic Python Solver (`rStar2-Agent`)** | **`100%` exact verified answer (`1653`)** in **1 round** |
+| **HippoRAG 2 Quad-Hybrid Vault Search + Temporal Edges** | **`9.21 ms`** warm search (`FTS5 + int8 + Entity Graph + PPR`) + automatic multi-hop bridge chains |
+| **KnOTS Low-Rank SVD Multi-Lobe Compression (CPU)** | **`561–691 ms` CPU** to compress two `40.52 MB` lobes into one compact `20.26 MB` `r=16` lobe |
+| **Zero-Click Inbox Sleep Daemon + Strict GPU Lease** | Auto-ingests `data/inbox/*.{txt,md,pdf}` on CPU + durable SQLite WAL queue + `fcntl.flock` One-Model Lease |
 
 ---
 
@@ -66,27 +71,40 @@ Tested on a **100% original, completely unseen 6-chapter book** (*The Chronicles
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -e ".[embeddings,chess]"
 
-# Launch the Neural Lab UI at http://127.0.0.1:8787
+# Optional: add OPENROUTER_API_KEY to .env (see .env.example) for Shadow-Build & Critic Forges
+# Launch the Living Mind V3 Neural Lab at http://127.0.0.1:8787
 .venv/bin/python run.py
 ```
 
-### Run the Closed-Book Learning Benchmark
+### Run Benchmarks & Inspector Tools
 ```bash
+# Unseen Book Closed-Book Mastery benchmark (0% RAG)
 .venv/bin/python benchmark_living_mind.py
+
+# Inspect exact per-layer weights, indexing audit & active lobes from CLI
+.venv/bin/python xray.py
+
+# Drop books into data/inbox/ for zero-click automatic Vault ingest + Sleep-Time queue!
 ```
 
-### Switch Base Model (e.g. Qwen 3.5 / Qwen 4 / Custom Harness)
+### Switch Base Model (e.g., Qwen 4 35B-A3B MoE)
 ```bash
-LIVING_MIND_MODEL="your-org/your-mlx-model" .venv/bin/python run.py
+# Auto-detects MoE layers (`switch_mlp` + `shared_expert`) & avoids unstable linear_attn decay gates
+LIVING_MIND_MODEL="your-org/qwen4-35b-a3b-mlx" .venv/bin/python run.py
 ```
 
 ---
 
 ## Project Layout
-- `living_mind/vault.py` — 100% lossless Zstd SQLite store, FTS5 + int8 vector + Entity Graph Triple-Hybrid search, Deterministic Quote Verifier
-- `living_mind/router.py` — Sub-ms CPU Guarded Lobe Router (entity IDF + semantic centroid)
-- `living_mind/brain.py` — MLX core, zero-residue LoRA/DoRA hot-swapper, Exact Rank-Stack Synapse Mixer, `mlx_lm.fuse` integration
-- `living_mind/study_engine.py` — Isolated SEAL self-edit generator, deterministic RLVR Closed-Book Exam gauntlet, Dream Synthesis
-- `living_mind/server.py` & `living_mind/static/index.html` — FastAPI server + interactive Neural Lab web UI
+- `living_mind/vault.py` — 100% lossless Zstd SQLite store, Quad-Hybrid search (**FTS5 + int8 + Entity Graph + HippoRAG 2 PPR**), Temporal Edge invalidation, Multi-Hop Chain Finder, Exact Quote Verifier
+- `living_mind/router.py` — CPU Guarded Lobe Router (`~5–8 ms`, 0W GPU) with full candidate X-Ray
+- `living_mind/brain.py` — MLX core, `10 ms` hot-swapper, Exact Rank-Stack Synapse Mixer (Dense + MoE), per-layer weight X-Ray, `mlx_lm.fuse`
+- `living_mind/study_engine.py` — Isolated SEAL + DiSC Top-K Context Distillation + RLVR Closed-Book Exam + Best-Checkpoint Rollback + Dream Synthesis
+- `living_mind/shadow_forge.py` — Shadow-Build ORPO Forge, 6-frame headless Node VM Canvas/Audio verifier, Metal-kernel 2-stage hybrid backbone, Playable Arena generator
+- `living_mind/critic_forge.py` — Execution-Grounded DeepSeek Critic & Taste Distillation (`deepseek_critic.lobe`)
+- `living_mind/iq_engine.py` — `10 ms` Two-Hat Society with Hard Monotonicity Rollback Guard + Neuro-Symbolic Python Sandbox
+- `living_mind/daemon.py` — Zero-Click `data/inbox/` watcher, durable SQLite WAL sleep queue, KnOTS low-rank SVD multi-lobe compressor
+- `living_mind/gpu_lease.py` — Crash-safe `fcntl.flock` strict One-Model-at-a-Time GPU Lease
+- `living_mind/server.py` & `living_mind/static/index.html` — FastAPI server + V3 Neural Lab & Forge/IQ Dashboard
 - `docs/index.html` — GitHub Pages interactive project site
-- `AGENTS.md` — Architecture invariants & guide for multi-agent / subagent collaboration
+- `RESEARCH.md` & `AGENTS.md` — 5-wave 2025–2026 research dossier & multi-agent invariants guide

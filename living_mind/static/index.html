@@ -490,6 +490,7 @@
           <button class="tab-btn" onclick="switchTab('study', this)">SEAL + RLVR Monitor</button>
           <button class="tab-btn" onclick="switchTab('vault', this)">Lossless Vault</button>
           <button class="tab-btn" onclick="switchTab('dreams', this)">Dream Journal</button>
+          <button class="tab-btn" onclick="switchTab('v3', this)">V3 Forge &amp; IQ Society</button>
         </div>
         <div id="active-job-banner" style="font-size:12px; font-family:var(--mono); color:var(--accent);"></div>
       </div>
@@ -598,6 +599,46 @@
           <div id="dreams-list" style="display:flex; flex-direction:column; gap:12px;"></div>
         </div>
       </section>
+
+      <!-- TAB 5: V3 FORGE, CRITIC, IQ SOCIETY & SLEEP DAEMON -->
+      <section class="tab-panel" id="tab-v3">
+        <div class="scroll-pane">
+          <div class="card">
+            <h3>
+              <span>Autonomous Sleep Daemon &amp; Strict One-Model GPU Lease</span>
+              <div style="display:flex; gap:6px;">
+                <button class="small" onclick="scanInbox()">Scan Inbox Now</button>
+                <button class="small primary" onclick="runNextSleep()">Run Next Sleep Job</button>
+              </div>
+            </h3>
+            <div id="v3-daemon-box" style="font-size:12px; font-family:var(--mono); color:var(--muted);">Loading daemon telemetry...</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3><span>Two-Hat Society Game Builder (10 ms Swap + Critic)</span></h3>
+              <p style="font-size:12px; color:var(--muted); margin-bottom:8px;">Runs <code>game_craft_deepseek</code> (Best-of-2 + Node VM) → 10 ms swap to <code>deepseek_critic.lobe</code> → surgical fix with Monotonicity Rollback Guard.</p>
+              <input id="iq-game-title" value="Neon Asteroid Dodger" style="width:100%; margin-bottom:6px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:7px 10px; color:var(--text);" />
+              <textarea id="iq-game-prompt" rows="3" style="width:100%; margin-bottom:8px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:7px 10px; color:var(--text); font-family:var(--sans); font-size:12px;">Build a polished single-file HTML5 Canvas Neon Asteroid Dodger game with delta-time physics, keyboard + pointer controls, particles, WebAudio SFX, and localStorage high score.</textarea>
+              <button class="primary" onclick="runTwoHatGame()" id="btn-two-hat">Run Two-Hat Society</button>
+              <div id="iq-game-out" style="margin-top:8px; font-size:12px; font-family:var(--mono); color:var(--muted);"></div>
+            </div>
+
+            <div class="card">
+              <h3><span>Neuro-Symbolic Python Solver (rStar2-Agent Loop)</span></h3>
+              <p style="font-size:12px; color:var(--muted); margin-bottom:8px;">Executes isolated Python code in a local sandbox with automatic stderr self-correction for 100% deterministic math &amp; logic.</p>
+              <textarea id="iq-py-q" rows="3" style="width:100%; margin-bottom:8px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:7px 10px; color:var(--text); font-family:var(--sans); font-size:12px;">Find the sum of all prime numbers between 100 and 300 that end in the digit 7.</textarea>
+              <button class="primary" onclick="runNeuroSymbolic()" id="btn-neuro">Solve with Python Sandbox</button>
+              <div id="iq-py-out" style="margin-top:8px; font-size:12px; font-family:var(--mono); color:var(--muted); white-space:pre-wrap;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3><span>Playable Shadow-Build Forge Arenas (Before vs. DeepSeek Teacher vs. After)</span></h3>
+            <div id="v3-forge-runs" style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted);">Loading Forge runs...</div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -617,6 +658,7 @@
       document.getElementById("tab-" + id).classList.add("active");
       if (btn) btn.classList.add("active");
       if (id === "dreams") loadDreams();
+      if (id === "v3") loadV3Dashboard();
     }
 
     function setChatMode(m) {
@@ -1126,6 +1168,84 @@
         btn.disabled = false;
         btn.textContent = "Enter Dream Mode";
       }
+    }
+
+    async function loadV3Dashboard() {
+      try {
+        const [dRes, fRes] = await Promise.all([fetch("/api/daemon/status"), fetch("/api/forge/runs")]);
+        const d = await dRes.json();
+        const f = await fRes.json();
+        const holder = d.gpu_lease ? `${d.gpu_lease.holder} (PID ${d.gpu_lease.pid})` : "FREE (0 models locked)";
+        document.getElementById("v3-daemon-box").innerHTML =
+          `<div><strong>Inbox Folder:</strong> ${esc(d.inbox_dir)} &nbsp;|&nbsp; <strong>Watcher:</strong> ${d.watcher_running ? "ACTIVE" : "STOPPED"}</div>` +
+          `<div style="margin-top:4px;"><strong>GPU Lease:</strong> <span style="color:var(--accent)">${esc(holder)}</span> &nbsp;|&nbsp; <strong>Queued Jobs:</strong> ${(d.recent_sleep_jobs || []).length}</div>`;
+        const fEl = document.getElementById("v3-forge-runs");
+        if (!f.runs || !f.runs.length) {
+          fEl.textContent = "No Shadow-Build Forge runs recorded yet.";
+        } else {
+          fEl.innerHTML = f.runs.map(r => {
+            const links = (r.html_files || []).map(fn => `<a href="/forge/${esc(r.run_name)}/${esc(fn)}" target="_blank" style="color:var(--accent); margin-right:10px;">${esc(fn)}</a>`).join("");
+            return `<div style="padding:8px; border:1px solid var(--border); border-radius:8px;">
+              <strong>${esc(r.run_name)}</strong> ${r.arena_url ? `<a href="${esc(r.arena_url)}" target="_blank" style="color:var(--good); margin-left:8px;">Open Playable Arena ↗</a>` : ""}
+              <div style="margin-top:4px;">${links}</div>
+            </div>`;
+          }).join("");
+        }
+      } catch (e) {
+        document.getElementById("v3-daemon-box").textContent = "Error loading V3 status: " + e;
+      }
+    }
+
+    async function scanInbox() {
+      await fetch("/api/daemon/scan_inbox", { method: "POST" });
+      await loadV3Dashboard();
+      await refreshStatus();
+    }
+
+    async function runNextSleep() {
+      await fetch("/api/daemon/run_next_sleep", { method: "POST" });
+      await loadV3Dashboard();
+      await refreshStatus();
+    }
+
+    async function runTwoHatGame() {
+      const btn = document.getElementById("btn-two-hat");
+      const out = document.getElementById("iq-game-out");
+      btn.disabled = true; out.textContent = "Running Two-Hat Society (Coder -> Node VM -> 10ms Critic Swap -> Fix)...";
+      try {
+        const res = await fetch("/api/iq/two_hat_game", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: document.getElementById("iq-game-title").value,
+            prompt: document.getElementById("iq-game-prompt").value,
+            allow_teacher_escalation: false
+          })
+        });
+        const d = await res.json();
+        const rev = (d.trace || []).find(t => t.stage === "solver_revision");
+        const crit = (d.trace || []).find(t => t.stage === "critic_review");
+        out.textContent = `Final Score: ${d.final_score}/100 (runtime_ok=${d.runtime_ok}, draws=${d.draw_calls}) | Critic Verdict: ${d.critic_verdict} (${crit?.swap_ms ?? "?"} ms swap) | Revision: ${rev ? (rev.accepted ? "ACCEPTED" : "ROLLED BACK") : "skipped"}`;
+      } catch (e) {
+        out.textContent = "Error: " + e;
+      } finally { btn.disabled = false; }
+    }
+
+    async function runNeuroSymbolic() {
+      const btn = document.getElementById("btn-neuro");
+      const out = document.getElementById("iq-py-out");
+      btn.disabled = true; out.textContent = "Executing verified Python reasoning loop...";
+      try {
+        const res = await fetch("/api/iq/neuro_symbolic", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: document.getElementById("iq-py-q").value, max_turns: 3 })
+        });
+        const d = await res.json();
+        out.textContent = `Verified: ${d.ok} (${(d.steps || []).length} rounds)\nAnswer: ${d.answer}\nPython stdout: ${(d.verified_stdout || "").trim()}`;
+      } catch (e) {
+        out.textContent = "Error: " + e;
+      } finally { btn.disabled = false; }
     }
 
     // Drag & drop wiring
