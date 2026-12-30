@@ -605,9 +605,8 @@ class StudyEngine:
                 "rank": cfg.rank,
                 "scale": cfg.scale,
                 "dropout": cfg.dropout,
+                "keys": cfg.resolved_keys(),
             }
-            if cfg.keys is not None:
-                lora_params["keys"] = cfg.keys
 
             num_layers = min(cfg.num_layers, len(model.layers))
             linear_to_lora_layers(
@@ -640,8 +639,12 @@ class StudyEngine:
             train_ds = CacheDataset(ChatDataset(train_records, tokenizer, mask_prompt=True))
             val_ds = CacheDataset(ChatDataset(val_records, tokenizer, mask_prompt=True))
 
-            lr = cfg.learning_rate * (0.7 if resume else 1.0)
-            optimizer = optim.AdamW(learning_rate=lr, weight_decay=0.01)
+            peak_lr = cfg.learning_rate * (0.75 if resume else 1.0)
+            warmup_steps = max(3, min(8, iters // 6))
+            warmup = optim.schedulers.linear_schedule(peak_lr * 0.1, peak_lr, warmup_steps)
+            cosine = optim.schedulers.cosine_decay(peak_lr, max(1, iters - warmup_steps), peak_lr * 0.1)
+            lr_sched = optim.schedulers.join_schedules([warmup, cosine], [warmup_steps])
+            optimizer = optim.AdamW(learning_rate=lr_sched, weight_decay=0.01)
 
             training_args = TrainingArgs(
                 batch_size=cfg.batch_size,

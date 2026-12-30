@@ -40,12 +40,12 @@ def main() -> None:
     cfg1 = StudyConfig(
         fine_tune_type="lora",
         rank=16,
-        scale=32.0,
+        scale=16.0,
         num_layers=16,
-        learning_rate=3e-4,
-        initial_iters=40,
+        learning_rate=1.2e-4,
+        initial_iters=50,
         max_rl_rounds=2,
-        rl_iters_per_round=25,
+        rl_iters_per_round=35,
         exam_questions=6,
         mastery_target=0.83,
     )
@@ -62,12 +62,12 @@ def main() -> None:
     cfg2 = StudyConfig(
         fine_tune_type="lora",
         rank=16,
-        scale=32.0,
+        scale=16.0,
         num_layers=16,
-        learning_rate=3e-4,
-        initial_iters=30,
+        learning_rate=1.2e-4,
+        initial_iters=35,
         max_rl_rounds=1,
-        rl_iters_per_round=20,
+        rl_iters_per_round=25,
         exam_questions=4,
         mastery_target=0.85,
     )

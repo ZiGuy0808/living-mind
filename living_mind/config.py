@@ -28,20 +28,34 @@ class StudyConfig:
 
     fine_tune_type: str = "lora"  # "lora" (fast native 4-bit kernel) or "dora"
     rank: int = 16
-    scale: float = 32.0
+    scale: float = 16.0  # alpha/r = 1.0 (stable on Qwen3.5 hybrid layers)
     dropout: float = 0.0
     num_layers: int = 16
-    learning_rate: float = 2.5e-4
+    learning_rate: float = 1.2e-4
     batch_size: int = 1
     max_seq_length: int = 768
     grad_checkpoint: bool = True
-    initial_iters: int = 45
+    initial_iters: int = 50
     max_rl_rounds: int = 2
-    rl_iters_per_round: int = 30
+    rl_iters_per_round: int = 35
     mastery_target: float = 0.85
     exam_questions: int = 8
     replay_ratio: float = 0.15
-    keys: Optional[list[str]] = None  # None = auto-discover all linear layers (Qwen3.5 hybrid-safe)
+    # Target factual MLP memory + full-attention projections, skipping unstable GatedDeltaNet SSM decay gates
+    keys: Optional[list[str]] = None
+
+    def resolved_keys(self) -> list[str]:
+        if self.keys is not None:
+            return self.keys
+        return [
+            "mlp.gate_proj",
+            "mlp.up_proj",
+            "mlp.down_proj",
+            "self_attn.q_proj",
+            "self_attn.k_proj",
+            "self_attn.v_proj",
+            "self_attn.o_proj",
+        ]
 
 
 def ensure_dirs() -> None:

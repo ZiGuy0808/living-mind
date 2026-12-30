@@ -34,9 +34,9 @@ class StudyRequest(BaseModel):
     fine_tune_type: str = "lora"
     rank: int = 16
     num_layers: int = 16
-    initial_iters: int = 45
+    initial_iters: int = 50
     max_rl_rounds: int = 2
-    rl_iters_per_round: int = 30
+    rl_iters_per_round: int = 35
     exam_questions: int = 8
     mastery_target: float = 0.85
 
@@ -173,7 +173,7 @@ def start_study(book_id: str, req: StudyRequest):
     cfg = StudyConfig(
         fine_tune_type=req.fine_tune_type,
         rank=req.rank,
-        scale=float(req.rank * 2),
+        scale=float(req.rank),
         num_layers=req.num_layers,
         initial_iters=req.initial_iters,
         max_rl_rounds=req.max_rl_rounds,
