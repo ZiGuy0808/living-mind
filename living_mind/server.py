@@ -1,0 +1,326 @@
+from __future__ import annotations
+
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .brain import LivingBrain
+from .config import DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
+from .router import GuardedLobeRouter
+from .study_engine import StudyEngine
+from .vault import ExactVault, extract_text_from_file
+
+ensure_dirs()
+
+app = FastAPI(title="Living Mind — SEAL + RLVR Guarded Lobe Lab", version="0.1.0")
+
+vault = ExactVault()
+router = GuardedLobeRouter(vault)
+brain = LivingBrain(DEFAULT_MODEL_ID)
+study_engine = StudyEngine(vault, brain)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+class StudyRequest(BaseModel):
+    fine_tune_type: str = "lora"
+    rank: int = 16
+    num_layers: int = 16
+    initial_iters: int = 45
+    max_rl_rounds: int = 2
+    rl_iters_per_round: int = 30
+    exam_questions: int = 8
+    mastery_target: float = 0.85
+
+
+class ChatRequest(BaseModel):
+    message: str
+    mode: str = "pure_weights"  # "pure_weights" | "weights_plus_vault"
+    compare_base: bool = False
+    manual_lobe_weights: Optional[dict[str, float]] = None
+    max_tokens: int = 320
+    temp: float = 0.25
+
+
+class DreamRequest(BaseModel):
+    book_ids: Optional[list[str]] = None
+
+
+class SampleLoadRequest(BaseModel):
+    filename: str
+    auto_study: bool = False
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    idx = STATIC_DIR / "index.html"
+    if not idx.exists():
+        return HTMLResponse("<h1>Living Mind UI missing</h1>", status_code=500)
+    return FileResponse(str(idx))
+
+
+@app.get("/api/status")
+def get_status():
+    books = vault.list_books()
+    trained = router.available_trained_lobes()
+    samples = sorted(p.name for p in SAMPLE_BOOKS_DIR.glob("*.txt"))
+    return {
+        "brain": brain.status(),
+        "book_count": len(books),
+        "sealed_lobe_count": len(trained),
+        "books": books,
+        "samples": samples,
+        "jobs": study_engine.list_jobs()[:10],
+    }
+
+
+@app.post("/api/model/warmup")
+def warmup_model():
+    brain.ensure_loaded()
+    return {"ok": True, "brain": brain.status()}
+
+
+@app.post("/api/books/upload")
+async def upload_book(
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    auto_study: bool = Form(False),
+):
+    suffix = Path(file.filename or "book.txt").suffix or ".txt"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = Path(tmp.name)
+    try:
+        raw_text = extract_text_from_file(tmp_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    if len(raw_text.strip()) < 60:
+        raise HTTPException(status_code=400, detail="File has too little readable text.")
+
+    clean_title = title.strip() or Path(file.filename or "Untitled Book").stem.replace("_", " ").title()
+    info = vault.ingest_book(
+        title=clean_title,
+        raw_text=raw_text,
+        source_name=file.filename or "upload.txt",
+    )
+    job_info = None
+    if auto_study:
+        job = study_engine.start_study_async(info["book_id"])
+        job_info = job.to_dict()
+    return {"book": info, "study_job": job_info}
+
+
+@app.post("/api/books/load_sample")
+def load_sample_book(req: SampleLoadRequest):
+    sample_path = SAMPLE_BOOKS_DIR / Path(req.filename).name
+    if not sample_path.exists():
+        raise HTTPException(status_code=404, detail=f"Sample book not found: {req.filename}")
+    raw_text = sample_path.read_text(encoding="utf-8")
+    first_line = raw_text.splitlines()[0].lstrip("#").strip() if raw_text else sample_path.stem
+    info = vault.ingest_book(
+        title=first_line or sample_path.stem.replace("_", " ").title(),
+        raw_text=raw_text,
+        source_name=sample_path.name,
+    )
+    job_info = None
+    if req.auto_study:
+        job = study_engine.start_study_async(info["book_id"])
+        job_info = job.to_dict()
+    return {"book": info, "study_job": job_info}
+
+
+@app.get("/api/books/{book_id}")
+def get_book_detail(book_id: str):
+    book = vault.get_book(book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+    report_path = LOBES_DIR / book_id / "exam_report.json"
+    exam_report = None
+    if report_path.exists():
+        import json
+        exam_report = json.loads(report_path.read_text())
+    return {
+        "book": book,
+        "chapters": vault.get_chapters(book_id),
+        "entity_graph": vault.get_entity_graph(book_id),
+        "exam_report": exam_report,
+    }
+
+
+@app.delete("/api/books/{book_id}")
+def delete_book(book_id: str):
+    vault.delete_book(book_id)
+    lobe_dir = LOBES_DIR / book_id
+    if lobe_dir.exists():
+        shutil.rmtree(lobe_dir, ignore_errors=True)
+    brain.reset_to_base()
+    return {"ok": True, "deleted": book_id}
+
+
+@app.post("/api/books/{book_id}/study")
+def start_study(book_id: str, req: StudyRequest):
+    if not vault.get_book(book_id):
+        raise HTTPException(status_code=404, detail="Book not found")
+    cfg = StudyConfig(
+        fine_tune_type=req.fine_tune_type,
+        rank=req.rank,
+        scale=float(req.rank * 2),
+        num_layers=req.num_layers,
+        initial_iters=req.initial_iters,
+        max_rl_rounds=req.max_rl_rounds,
+        rl_iters_per_round=req.rl_iters_per_round,
+        exam_questions=req.exam_questions,
+        mastery_target=req.mastery_target,
+    )
+    job = study_engine.start_study_async(book_id, cfg)
+    return {"job": job.to_dict()}
+
+
+@app.get("/api/study/{job_id}")
+def get_study_job(job_id: str):
+    job = study_engine.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Study job not found")
+    return {"job": job}
+
+
+@app.post("/api/books/{book_id}/fuse")
+def fuse_book(book_id: str):
+    try:
+        res = brain.fuse_lobe_permanently(book_id)
+        return {"ok": True, **res}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/vault/search")
+def vault_search(q: str, book_id: Optional[str] = None, top_k: int = 6):
+    bids = [book_id] if book_id else None
+    hits, elapsed_ms = vault.search(q, book_ids=bids, top_k=top_k)
+    return {
+        "query": q,
+        "elapsed_ms": elapsed_ms,
+        "hits": [h.to_dict() for h in hits],
+    }
+
+
+@app.post("/api/chat")
+def chat(req: ChatRequest):
+    # 1. Sub-ms CPU Guarded Lobe Router decides which sleeping lobe(s) to wake!
+    route = router.route(
+        req.message,
+        manual_weights=req.manual_lobe_weights,
+    )
+    lobe_weights = {a["book_id"]: a["weight"] for a in route.active_lobes}
+    active_book_ids = list(lobe_weights.keys())
+
+    # 2. Optional Exact Vault Retrieval (ONLY in weights_plus_vault mode; 0% RAG in pure_weights!)
+    hits = []
+    vault_ms = 0.0
+    if req.mode == "weights_plus_vault":
+        hits, vault_ms = vault.search(
+            req.message,
+            book_ids=active_book_ids or None,
+            top_k=4,
+        )
+
+    # 3. Build prompt
+    if req.mode == "weights_plus_vault" and hits:
+        context_blocks = []
+        for h in hits:
+            snippet = h.text
+            if h.prev_text:
+                snippet = f"{h.prev_text[-220:]}\n{snippet}"
+            if h.next_text:
+                snippet = f"{snippet}\n{h.next_text[:220]}"
+            context_blocks.append(f"{h.citation()} ({h.chapter_title}):\n{snippet}")
+        sys_prompt = (
+            "You are Living Mind. Use your learned neural intuition AND the exact verified passages "
+            "from your Lossless Vault below. Cite passages like [Book · Ch.X, ¶Y]. "
+            "If you quote directly, quote character-for-character from the passages. "
+            "If a detail is not in the passages or your memory, say so honestly."
+        )
+        user_content = (
+            "VERIFIED VAULT PASSAGES:\n\n"
+            + "\n\n---\n\n".join(context_blocks)
+            + f"\n\nUSER QUESTION:\n{req.message}"
+        )
+    else:
+        lobe_names = ", ".join(a["title"] for a in route.active_lobes)
+        if lobe_names:
+            sys_prompt = (
+                f"You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
+                f"Your active neural book lobes are: {lobe_names}. "
+                f"Answer directly and accurately from your learned weights."
+            )
+        else:
+            sys_prompt = (
+                "You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
+                "Answer accurately and concisely."
+            )
+        user_content = req.message
+
+    messages = [
+        {"role": "system", "content": sys_prompt},
+        {"role": "user", "content": user_content},
+    ]
+
+    # 4. Generate from Learned Brain (wakes ONLY the routed lobe(s)!)
+    learned_out = brain.generate_text(
+        messages=messages,
+        lobe_weights=lobe_weights,
+        max_tokens=req.max_tokens,
+        temp=req.temp,
+    )
+
+    # 5. Deterministic Exact-Quote Verification Gate
+    quote_checks = vault.verify_quotes(
+        learned_out["text"],
+        book_ids=active_book_ids or None,
+    )
+
+    # 6. Optional Before-vs-After Split Comparison (Pure Base Weights, 0 lobes, 0 RAG!)
+    base_out = None
+    if req.compare_base:
+        base_out = brain.generate_text(
+            messages=[
+                {"role": "system", "content": "Answer concisely and factually from your own memory. If you do not know, say so."},
+                {"role": "user", "content": req.message},
+            ],
+            lobe_weights={},
+            max_tokens=req.max_tokens,
+            temp=req.temp,
+        )
+
+    return {
+        "mode": req.mode,
+        "route": route.to_dict(),
+        "learned": learned_out,
+        "base_comparison": base_out,
+        "vault_ms": vault_ms,
+        "citations": [h.to_dict() for h in hits],
+        "quote_checks": quote_checks,
+    }
+
+
+@app.get("/api/dreams")
+def list_dreams():
+    return {"dreams": study_engine.list_dreams()}
+
+
+@app.post("/api/dreams/synthesize")
+def create_dream(req: DreamRequest):
+    try:
+        entry = study_engine.synthesize_dream(req.book_ids)
+        return {"dream": entry}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

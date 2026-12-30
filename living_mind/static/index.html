@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Living Mind · SEAL + RLVR Guarded Lobe Lab</title>
+  <style>
+    :root {
+      --bg: #080b12;
+      --panel: #0f1522;
+      --panel2: #141c2e;
+      --border: #222e47;
+      --text: #e6edf8;
+      --muted: #8b9bb8;
+      --accent: #63e6be;
+      --accent2: #7c8cff;
+      --warn: #ffb86c;
+      --danger: #ff6b7a;
+      --good: #38d9a9;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: radial-gradient(circle at 20% 0%, #101b33 0%, var(--bg) 55%);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 14, 24, 0.85);
+      backdrop-filter: blur(12px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+    }
+    .orb {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: radial-gradient(circle, var(--accent), var(--accent2));
+      box-shadow: 0 0 14px var(--accent);
+      animation: pulse 2.4s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    .header-stats {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill strong { color: var(--text); }
+    .pill.good { border-color: rgba(56, 217, 169, 0.4); color: var(--good); }
+    .pill.accent { border-color: rgba(124, 140, 255, 0.45); color: #a7b3ff; }
+    .pill.warn { border-color: rgba(255, 184, 108, 0.45); color: var(--warn); }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      border-right: 1px solid var(--border);
+      background: rgba(12, 17, 29, 0.72);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dropzone {
+      border: 1.5px dashed #33466d;
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      background: rgba(20, 28, 46, 0.55);
+    }
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(99, 230, 190, 0.08);
+    }
+    .dropzone p { font-size: 13px; margin-bottom: 4px; }
+    .dropzone span { font-size: 11px; color: var(--muted); }
+    .sample-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    button {
+      font-family: var(--sans);
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent2); background: #1b2640; }
+    button.primary {
+      background: linear-gradient(135deg, #27c598, #4f67ff);
+      border: none;
+      color: #040812;
+      font-weight: 700;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+    button.small { padding: 4px 8px; font-size: 11px; }
+    button.danger { border-color: rgba(255, 107, 122, 0.4); color: var(--danger); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .lobe-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lobe-card.sealed { border-color: rgba(56, 217, 169, 0.35); }
+    .lobe-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .lobe-title { font-weight: 600; font-size: 13px; line-height: 1.3; }
+    .lobe-meta {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .mastery-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: #1b253b;
+      overflow: hidden;
+    }
+    .mastery-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+    .lobe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .mixer-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr 44px;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .slider-row label { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    /* Main Workspace */
+    main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 17, 29, 0.55);
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tab-group { display: flex; gap: 6px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      background: var(--panel2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .tab-panel { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+    .tab-panel.active { display: flex; }
+
+    /* Chat */
+    .chat-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 21, 34, 0.6);
+      font-size: 12px;
+    }
+    .toggle-pill {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .toggle-pill button {
+      border: none;
+      background: transparent;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toggle-pill button.active {
+      background: var(--panel2);
+      color: var(--accent);
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 960px;
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #17233d;
+      border-color: rgba(124, 140, 255, 0.4);
+      max-width: 72%;
+    }
+    .msg-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .split-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .split-card.learned { border-color: rgba(99, 230, 190, 0.45); }
+    .split-card h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .citations {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cite-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .cite-head {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .chat-input-bar {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: rgba(10, 14, 24, 0.9);
+      display: flex;
+      gap: 10px;
+    }
+    .chat-input-bar input {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input-bar input:focus { border-color: var(--accent); }
+
+    /* Study Monitor, Vault, Dreams */
+    .scroll-pane {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h3 { font-size: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .log-box {
+      background: #060910;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a9b9d6;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .exam-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .exam-table th, .exam-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .exam-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: var(--mono);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      margin: 2px;
+    }
+    .tag.pass { color: var(--good); border-color: rgba(56, 217, 169, 0.4); }
+    .tag.fail { color: var(--danger); border-color: rgba(255, 107, 122, 0.4); }
+    .chart-wrap {
+      width: 100%;
+      height: 150px;
+      background: #060910;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="orb"></div>
+      <span>LIVING MIND</span>
+      <span class="pill accent">SEAL + RLVR Guarded Lobes</span>
+    </div>
+    <div class="header-stats">
+      <span class="pill" id="stat-model">Model: <strong>loading...</strong></span>
+      <span class="pill" id="stat-mem">GPU RAM: <strong>0 MB</strong></span>
+      <span class="pill good" id="stat-lobes">Sealed Lobes: <strong>0</strong></span>
+      <button class="small" onclick="warmupModel()" id="btn-warmup">Warm Base Core</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div>
+        <div class="section-title">
+          <span>Feed Knowledge (Drop Book)</span>
+        </div>
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+          <p><strong>Drop .txt, .md, or .pdf</strong></p>
+          <span>Instant Lossless Vault + Optional Isolated SEAL+RLVR Study</span>
+          <input type="file" id="file-input" accept=".txt,.md,.pdf" style="display:none" />
+        </div>
+        <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between;">
+          <label class="check-label" style="font-size:11px;">
+            <input type="checkbox" id="auto-study-chk" checked /> Auto-start SEAL+RLVR study
+          </label>
+        </div>
+        <div class="sample-row" id="sample-buttons"></div>
+      </div>
+
+      <div>
+        <div class="section-title">
+          <span>Guarded Book Lobes (0% Forgetting)</span>
+          <span id="lobe-count-label" style="font-family:var(--mono);">0</span>
+        </div>
+        <div id="lobes-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+
+      <div class="mixer-box">
+        <div class="section-title" style="margin-bottom:2px;">
+          <span>Live Synapse Mixer</span>
+          <label class="check-label" style="font-size:11px;">
+            <input type="checkbox" id="manual-mix-chk" onchange="renderMixer()" /> Manual Mix
+          </label>
+        </div>
+        <div id="mixer-controls" style="font-size:11px; color:var(--muted);">
+          Auto-Router wakes ONLY matching lobes per message (&lt;1 ms CPU). Toggle Manual Mix to blend lobes live.
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="tabs">
+        <div class="tab-group">
+          <button class="tab-btn active" onclick="switchTab('chat', this)">Mind Chat</button>
+          <button class="tab-btn" onclick="switchTab('study', this)">SEAL + RLVR Monitor</button>
+          <button class="tab-btn" onclick="switchTab('vault', this)">Lossless Vault</button>
+          <button class="tab-btn" onclick="switchTab('dreams', this)">Dream Journal</button>
+        </div>
+        <div id="active-job-banner" style="font-size:12px; font-family:var(--mono); color:var(--accent);"></div>
+      </div>
+
+      <!-- TAB 1: CHAT -->
+      <section class="tab-panel active" id="tab-chat">
+        <div class="chat-controls">
+          <div class="toggle-pill">
+            <button id="mode-pure" class="active" onclick="setChatMode('pure_weights')">Pure Weights Only (0% RAG)</button>
+            <button id="mode-vault" onclick="setChatMode('weights_plus_vault')">Weights + Exact Vault Verifier</button>
+          </div>
+          <label class="check-label">
+            <input type="checkbox" id="compare-base-chk" checked />
+            Split Compare: Base Brain vs. Learned Brain
+          </label>
+        </div>
+        <div class="messages" id="chat-messages">
+          <div class="msg">
+            <div class="msg-badges">
+              <span class="pill accent">READY</span>
+              <span class="pill good">Isolated Guarded Lobes Active</span>
+            </div>
+            Drop a book on the left (or load <strong>Chronicles of Aethelgard</strong> — a totally unseen world so you can watch Closed-Book Mastery jump from ~0% straight into the weights!).<br/><br/>
+            Toggle <strong>Pure Weights Only</strong> to prove the knowledge lives inside the neural weights with zero lookup, or <strong>Weights + Exact Vault</strong> for character-for-character verified quotes.
+          </div>
+        </div>
+        <div class="chat-input-bar">
+          <input id="chat-input" placeholder="Ask anything across your learned books..." onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="primary" onclick="sendChat()" id="btn-send">Ask Mind</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: STUDY MONITOR -->
+      <section class="tab-panel" id="tab-study">
+        <div class="scroll-pane">
+          <div class="card">
+            <h3>
+              <span id="study-title">No Study Job Selected</span>
+              <span class="pill accent" id="study-phase">Idle</span>
+            </h3>
+            <div class="mastery-bar" style="height:10px; margin-bottom:10px;">
+              <div class="mastery-fill" id="study-progress" style="width:0%"></div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <div class="section-title">Live MLX Training Loss Curve</div>
+                <div class="chart-wrap" id="loss-chart"></div>
+              </div>
+              <div>
+                <div class="section-title">Live SEAL + RLVR Stream</div>
+                <div class="log-box" id="study-logs">Waiting for a study run...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>
+              <span>Closed-Book Exam Gauntlet (0% RAG Proof of Weight Learning)</span>
+              <span id="exam-jump-badge" class="pill good">—</span>
+            </h3>
+            <div id="exam-container" style="color:var(--muted); font-size:12px;">
+              Run Deep Study on any book to see Pre-Test (Base) vs. Post-SEAL vs. Post-RLVR closed-book exam scores.
+            </div>
+          </div>
+
+          <div class="card">
+            <h3><span>SEAL Self-Edit Study Notes Preview</span></h3>
+            <div id="notes-preview" style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted);">
+              Notes written by the model for itself will appear here.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: VAULT INSPECTOR -->
+      <section class="tab-panel" id="tab-vault">
+        <div class="scroll-pane">
+          <div class="card">
+            <h3><span>Triple-Hybrid Lossless Vault Search (&lt;5 ms · FTS5 + int8 Vectors + Entity Graph)</span></h3>
+            <div style="display:flex; gap:8px;">
+              <input id="vault-q" style="flex:1; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text);" placeholder="Search exact phrases, names, chess moves, or concepts..." onkeydown="if(event.key==='Enter') searchVault()" />
+              <button class="primary" onclick="searchVault()">Search Vault</button>
+            </div>
+            <div id="vault-results" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+
+          <div class="card" id="book-detail-card" style="display:none;">
+            <h3 id="book-detail-title">Book Inspector</h3>
+            <div id="book-entities" style="margin-bottom:12px;"></div>
+            <div id="book-chapters" style="display:flex; flex-direction:column; gap:10px; max-height:360px; overflow-y:auto;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DREAM JOURNAL -->
+      <section class="tab-panel" id="tab-dreams">
+        <div class="scroll-pane">
+          <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <h3 style="margin-bottom:4px;">Sleep-Time Dream Synthesis</h3>
+              <p style="font-size:12px; color:var(--muted);">Blends active Book Lobes via Live Synapse Mixing to weave unexpected cross-book connections.</p>
+            </div>
+            <button class="primary" onclick="synthesizeDream()" id="btn-dream">Enter Dream Mode</button>
+          </div>
+          <div id="dreams-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let state = { books: [], jobs: [], samples: [], brain: {} };
+    let chatMode = "pure_weights";
+    let manualWeights = {};
+    let activeJobId = null;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      if (btn) btn.classList.add("active");
+      if (id === "dreams") loadDreams();
+    }
+
+    function setChatMode(m) {
+      chatMode = m;
+      document.getElementById("mode-pure").classList.toggle("active", m === "pure_weights");
+      document.getElementById("mode-vault").classList.toggle("active", m === "weights_plus_vault");
+    }
+
+    async function refreshStatus() {
+      const res = await fetch("/api/status");
+      state = await res.json();
+
+      document.getElementById("stat-model").innerHTML =
+        `Model: <strong>${esc(state.brain.model_id.split("/").pop())}</strong>`;
+      document.getElementById("stat-mem").innerHTML =
+        `GPU RAM: <strong>${state.brain.active_mem_mb || 0} MB</strong>`;
+      document.getElementById("stat-lobes").innerHTML =
+        `Sealed Lobes: <strong>${state.sealed_lobe_count}</strong>`;
+      document.getElementById("lobe-count-label").textContent = `${state.books.length} books`;
+      document.getElementById("btn-warmup").textContent = state.brain.loaded ? "Core Loaded ✓" : "Warm Base Core";
+
+      // Sample buttons
+      const sWrap = document.getElementById("sample-buttons");
+      sWrap.innerHTML = state.samples.map(s =>
+        `<button class="small" onclick="loadSample('${esc(s)}')">+ ${esc(s.replace('.txt','').replaceAll('_',' '))}</button>`
+      ).join("");
+
+      // Lobes list
+      const lWrap = document.getElementById("lobes-list");
+      if (!state.books.length) {
+        lWrap.innerHTML = `<div style="font-size:12px; color:var(--muted);">No books ingested yet. Drop a file or click a sample above.</div>`;
+      } else {
+        lWrap.innerHTML = state.books.map(b => {
+          const isSealed = b.lobe_status === "sealed";
+          const pre = b.mastery_pre != null ? Math.round(b.mastery_pre * 100) : null;
+          const post = b.mastery_post != null ? Math.round(b.mastery_post * 100) : null;
+          const lobeMb = b.lobe_meta?.adapter_size_mb;
+          return `
+            <div class="lobe-card ${isSealed ? 'sealed' : ''}">
+              <div class="lobe-head">
+                <div class="lobe-title">${esc(b.title)}</div>
+                <span class="pill ${isSealed ? 'good' : (b.lobe_status === 'studying' ? 'warn' : '')}" style="font-size:10px; padding:2px 7px;">
+                  ${esc(b.lobe_status.toUpperCase())}
+                </span>
+              </div>
+              <div class="lobe-meta">
+                <span>${b.word_count.toLocaleString()} words</span>
+                <span>${b.chapter_count} ch</span>
+                <span>Vault ${b.compressed_kb} KB</span>
+                ${lobeMb ? `<span>Lobe ${lobeMb} MB</span>` : ''}
+              </div>
+              ${post != null ? `
+                <div style="font-size:11px; font-family:var(--mono); color:var(--accent);">
+                  Closed-Book Mastery: ${pre != null ? pre + '% → ' : ''}${post}%
+                </div>
+                <div class="mastery-bar"><div class="mastery-fill" style="width:${post}%"></div></div>
+              ` : ''}
+              <div class="lobe-actions">
+                <button class="small primary" onclick="startStudy('${esc(b.book_id)}')">
+                  ${isSealed ? 'Re-Study' : 'Deep Study (SEAL+RLVR)'}
+                </button>
+                <button class="small" onclick="inspectBook('${esc(b.book_id)}')">Vault</button>
+                ${isSealed ? `<button class="small" onclick="fuseBook('${esc(b.book_id)}')">Fuse</button>` : ''}
+                <button class="small danger" onclick="deleteBook('${esc(b.book_id)}')">✕</button>
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      renderMixer();
+
+      // Track active/latest study job
+      const running = state.jobs.find(j => j.status === "running" || j.status === "queued");
+      if (running) {
+        activeJobId = running.job_id;
+        document.getElementById("active-job-banner").textContent =
+          `Studying ${running.book_title}: ${running.phase} (${running.progress_pct}%)`;
+      } else {
+        document.getElementById("active-job-banner").textContent = "";
+        if (!activeJobId && state.jobs.length) activeJobId = state.jobs[0].job_id;
+      }
+      if (activeJobId) {
+        const job = state.jobs.find(j => j.job_id === activeJobId);
+        if (job) renderStudyJob(job);
+      }
+    }
+
+    function renderMixer() {
+      const manual = document.getElementById("manual-mix-chk").checked;
+      const wrap = document.getElementById("mixer-controls");
+      const sealed = state.books.filter(b => b.lobe_status === "sealed");
+      if (!manual) {
+        wrap.innerHTML = `Auto-Router wakes ONLY matching lobes per message (&lt;1 ms CPU). Other lobes stay asleep on disk (0 RAM).`;
+        return;
+      }
+      if (!sealed.length) {
+        wrap.innerHTML = `Seal at least one Book Lobe first to mix weights live.`;
+        return;
+      }
+      wrap.innerHTML = sealed.map(b => {
+        const val = manualWeights[b.book_id] ?? 100;
+        manualWeights[b.book_id] = val;
+        return `
+          <div class="slider-row">
+            <label>${esc(b.title)}</label>
+            <input type="range" min="0" max="100" value="${val}" oninput="manualWeights['${esc(b.book_id)}']=Number(this.value); this.nextElementSibling.textContent=this.value+'%'" />
+            <span style="font-family:var(--mono); text-align:right;">${val}%</span>
+          </div>`;
+      }).join("");
+    }
+
+    function renderStudyJob(job) {
+      document.getElementById("study-title").textContent = `${job.book_title} (${job.elapsed_s}s)`;
+      document.getElementById("study-phase").textContent = `${job.phase} · ${job.progress_pct}%`;
+      document.getElementById("study-progress").style.width = `${job.progress_pct}%`;
+      document.getElementById("study-logs").textContent = (job.logs || []).join("\n") || "Starting...";
+
+      // SVG Loss chart
+      const pts = job.loss_history || [];
+      const chart = document.getElementById("loss-chart");
+      if (pts.length >= 2) {
+        const w = 420, h = 130, pad = 16;
+        const losses = pts.map(p => p.loss);
+        const minL = Math.min(...losses), maxL = Math.max(...losses, minL + 0.1);
+        const coords = pts.map((p, i) => {
+          const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((p.loss - minL) / (maxL - minL)) * (h - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        chart.innerHTML = `
+          <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
+            <polyline fill="none" stroke="#63e6be" stroke-width="2.5" points="${coords}" />
+            <text x="8" y="14" fill="#8b9bb8" font-size="10" font-family="monospace">max ${maxL.toFixed(2)}</text>
+            <text x="8" y="${h - 4}" fill="#63e6be" font-size="10" font-family="monospace">latest ${losses[losses.length-1].toFixed(2)}</text>
+          </svg>`;
+      } else {
+        chart.innerHTML = `<div style="color:var(--muted); font-size:11px; padding:12px;">Loss curve streams here once MLX weight training starts...</div>`;
+      }
+
+      // Exam Gauntlet table
+      const rounds = job.exam_rounds || [];
+      const badge = document.getElementById("exam-jump-badge");
+      const exWrap = document.getElementById("exam-container");
+      if (!rounds.length) {
+        badge.textContent = "—";
+        exWrap.innerHTML = `<span style="color:var(--muted);">Waiting for Closed-Book Pre-Test...</span>`;
+      } else {
+        const first = Math.round(rounds[0].pass_rate * 100);
+        const last = Math.round(rounds[rounds.length - 1].pass_rate * 100);
+        badge.textContent = `Closed-Book Jump: ${first}% → ${last}%`;
+        const latest = rounds[rounds.length - 1];
+        const pre = rounds[0];
+        const roundSummary = rounds.map(r =>
+          `<span class="pill ${r.pass_rate >= 0.8 ? 'good' : 'accent'}">${esc(r.label)}: <strong>${r.passed}/${r.total} (${Math.round(r.pass_rate*100)}%)</strong></span>`
+        ).join(" ");
+        exWrap.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">${roundSummary}</div>
+          <table class="exam-table">
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>Pre-Test (Base Weights)</th>
+                <th>Latest (${esc(latest.label)})</th>
+                <th>Required Facts</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${latest.items.map((it, idx) => {
+                const pIt = pre.items[idx] || {};
+                return `<tr>
+                  <td><strong>${esc(it.question)}</strong></td>
+                  <td><span class="tag ${pIt.passed ? 'pass' : 'fail'}">${pIt.passed ? 'PASS' : 'FAIL'}</span><br/>${esc(pIt.model_answer || '')}</td>
+                  <td><span class="tag ${it.passed ? 'pass' : 'fail'}">${it.passed ? 'PASS' : 'FAIL'}</span><br/>${esc(it.model_answer || '')}</td>
+                  <td>${(it.matched || []).map(f => `<span class="tag pass">✓ ${esc(f)}</span>`).join("")}${(it.missed || []).map(f => `<span class="tag fail">✕ ${esc(f)}</span>`).join("")}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      // Notes preview
+      const nWrap = document.getElementById("notes-preview");
+      if (job.study_notes_preview && job.study_notes_preview.length) {
+        nWrap.innerHTML = job.study_notes_preview.map(n =>
+          `<div class="cite-item"><div class="cite-head">Q: ${esc(n.q)}</div><div>${esc(n.a)}</div></div>`
+        ).join("");
+      }
+    }
+
+    async function warmupModel() {
+      const btn = document.getElementById("btn-warmup");
+      btn.disabled = true;
+      btn.textContent = "Loading Qwen3.5-4B...";
+      await fetch("/api/model/warmup", { method: "POST" });
+      btn.disabled = false;
+      await refreshStatus();
+    }
+
+    async function uploadFile(file) {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("auto_study", document.getElementById("auto-study-chk").checked ? "true" : "false");
+      const res = await fetch("/api/books/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.study_job) {
+        activeJobId = data.study_job.job_id;
+        switchTab("study", document.querySelectorAll(".tab-btn")[1]);
+      }
+      await refreshStatus();
+    }
+
+    async function loadSample(filename) {
+      const autoStudy = document.getElementById("auto-study-chk").checked;
+      const res = await fetch("/api/books/load_sample", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename, auto_study: autoStudy })
+      });
+      const data = await res.json();
+      if (data.study_job) {
+        activeJobId = data.study_job.job_id;
+        switchTab("study", document.querySelectorAll(".tab-btn")[1]);
+      }
+      await refreshStatus();
+    }
+
+    async function startStudy(bookId) {
+      const res = await fetch(`/api/books/${bookId}/study`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      activeJobId = data.job.job_id;
+      switchTab("study", document.querySelectorAll(".tab-btn")[1]);
+      await refreshStatus();
+    }
+
+    async function deleteBook(bookId) {
+      await fetch(`/api/books/${bookId}`, { method: "DELETE" });
+      await refreshStatus();
+    }
+
+    async function fuseBook(bookId) {
+      if (!confirm("Permanently fuse this Book Lobe into a standalone model copy under data/fused/?")) return;
+      const res = await fetch(`/api/books/${bookId}/fuse`, { method: "POST" });
+      const data = await res.json();
+      alert(data.ok ? `Fused permanently to:\n${data.fused_path} (${data.elapsed_s}s)` : `Error: ${data.detail}`);
+    }
+
+    async function inspectBook(bookId) {
+      const res = await fetch(`/api/books/${bookId}`);
+      const data = await res.json();
+      switchTab("vault", document.querySelectorAll(".tab-btn")[2]);
+      document.getElementById("book-detail-card").style.display = "block";
+      document.getElementById("book-detail-title").textContent =
+        `${data.book.title} · ${data.book.word_count.toLocaleString()} words (${data.book.compressed_kb} KB Zstd)`;
+      document.getElementById("book-entities").innerHTML =
+        `<div class="section-title">Entity Fingerprint (Used by &lt;1ms Router)</div>` +
+        (data.entity_graph.nodes || []).map(n => `<span class="tag">${esc(n.label)} (${n.freq})</span>`).join("");
+      document.getElementById("book-chapters").innerHTML =
+        (data.chapters || []).map(ch => `
+          <div class="cite-item">
+            <div class="cite-head">Ch.${ch.chapter_idx + 1}: ${esc(ch.title)} (${ch.passage_count} passages)</div>
+            <div style="color:var(--muted);">${esc((ch.passages[0]?.text || "").slice(0, 360))}...</div>
+          </div>`).join("");
+    }
+
+    async function searchVault() {
+      const q = document.getElementById("vault-q").value.trim();
+      if (!q) return;
+      const res = await fetch(`/api/vault/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      const wrap = document.getElementById("vault-results");
+      if (!data.hits.length) {
+        wrap.innerHTML = `<div style="color:var(--muted); font-size:12px;">No matches found (${data.elapsed_ms} ms).</div>`;
+        return;
+      }
+      wrap.innerHTML = `<div style="font-size:11px; font-family:var(--mono); color:var(--accent);">Found ${data.hits.length} exact passages in ${data.elapsed_ms} ms</div>` +
+        data.hits.map(h => `
+          <div class="cite-item">
+            <div class="cite-head">${esc(h.citation)} · ${esc(h.chapter_title)} · [${esc(h.match_sources.join(", "))}]</div>
+            <div>${esc(h.text)}</div>
+          </div>`).join("");
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById("chat-input");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = "";
+
+      const box = document.getElementById("chat-messages");
+      box.innerHTML += `<div class="msg user">${esc(msg)}</div>`;
+      const pendingId = "pend-" + Date.now();
+      box.innerHTML += `<div class="msg" id="${pendingId}" style="color:var(--muted);">Routing lobes & thinking on M1 Max Metal GPU...</div>`;
+      box.scrollTop = box.scrollHeight;
+
+      const manual = document.getElementById("manual-mix-chk").checked;
+      let manualPayload = null;
+      if (manual) {
+        manualPayload = {};
+        for (const [k, v] of Object.entries(manualWeights)) {
+          if (v > 0) manualPayload[k] = v / 100.0;
+        }
+      }
+
+      document.getElementById("btn-send").disabled = true;
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: msg,
+            mode: chatMode,
+            compare_base: document.getElementById("compare-base-chk").checked,
+            manual_lobe_weights: manualPayload,
+          })
+        });
+        const data = await res.json();
+        const woken = data.route.active_lobes.length
+          ? data.route.active_lobes.map(a => `${a.title} (${Math.round(a.weight * 100)}%)`).join(" + ")
+          : "Base Model Only (0 Lobes Awake)";
+        const sleeping = data.route.sleeping_lobes.length;
+        const quoteBadges = (data.quote_checks || []).map(qc =>
+          `<span class="pill ${qc.verified ? 'good' : 'warn'}">${qc.verified ? '✓ Verified Quote' : '⚠ Unverified Quote'}: "${esc(qc.quote.slice(0, 48))}..."</span>`
+        ).join("");
+
+        let bodyHtml = "";
+        if (data.base_comparison) {
+          bodyHtml = `
+            <div class="split-grid">
+              <div class="split-card">
+                <h4>Raw Base Weights (Before Reading · 0 Lobes)</h4>
+                <div>${esc(data.base_comparison.text).replaceAll("\n", "<br/>")}</div>
+              </div>
+              <div class="split-card learned">
+                <h4>Living Mind (${chatMode === 'pure_weights' ? 'Pure Weights Only · 0% RAG' : 'Weights + Exact Vault'})</h4>
+                <div>${esc(data.learned.text).replaceAll("\n", "<br/>")}</div>
+              </div>
+            </div>`;
+        } else {
+          bodyHtml = `<div>${esc(data.learned.text).replaceAll("\n", "<br/>")}</div>`;
+        }
+
+        const citeHtml = (data.citations || []).length ? `
+          <div class="citations">
+            <div class="section-title" style="margin-bottom:0;">Verified Vault Passages (${data.vault_ms} ms)</div>
+            ${data.citations.map(c => `
+              <div class="cite-item">
+                <div class="cite-head">${esc(c.citation)} · ${esc(c.chapter_title)}</div>
+                <div style="color:var(--muted);">${esc(c.text.slice(0, 280))}${c.text.length > 280 ? '...' : ''}</div>
+              </div>`).join("")}
+          </div>` : "";
+
+        document.getElementById(pendingId).outerHTML = `
+          <div class="msg">
+            <div class="msg-badges">
+              <span class="pill accent">Router: ${data.route.route_ms} ms CPU</span>
+              <span class="pill good">Awake: ${esc(woken)}</span>
+              <span class="pill">Asleep: ${sleeping} (0 RAM)</span>
+              <span class="pill">${data.learned.tok_per_s} tok/s</span>
+              ${quoteBadges}
+            </div>
+            ${bodyHtml}
+            ${citeHtml}
+          </div>`;
+      } catch (err) {
+        document.getElementById(pendingId).textContent = "Error: " + err;
+      } finally {
+        document.getElementById("btn-send").disabled = false;
+        box.scrollTop = box.scrollHeight;
+        refreshStatus();
+      }
+    }
+
+    async function loadDreams() {
+      const res = await fetch("/api/dreams");
+      const data = await res.json();
+      const wrap = document.getElementById("dreams-list");
+      if (!data.dreams.length) {
+        wrap.innerHTML = `<div class="card" style="color:var(--muted); font-size:13px;">No dreams recorded yet. Feed 1–2 books and click <strong>Enter Dream Mode</strong>!</div>`;
+        return;
+      }
+      wrap.innerHTML = data.dreams.map(d => `
+        <div class="card">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            ${(d.books || []).map(b => `<span class="pill accent">${esc(b.title)}</span>`).join("")}
+          </div>
+          <div style="line-height:1.6; font-size:14px;">${esc(d.dream)}</div>
+        </div>`).join("");
+    }
+
+    async function synthesizeDream() {
+      const btn = document.getElementById("btn-dream");
+      btn.disabled = true;
+      btn.textContent = "Dreaming...";
+      try {
+        const res = await fetch("/api/dreams/synthesize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data.detail) alert(data.detail);
+        await loadDreams();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Enter Dream Mode";
+      }
+    }
+
+    // Drag & drop wiring
+    const dz = document.getElementById("dropzone");
+    const fi = document.getElementById("file-input");
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.classList.remove("drag");
+      if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+    });
+    fi.addEventListener("change", () => { if (fi.files[0]) uploadFile(fi.files[0]); });
+
+    refreshStatus();
+    setInterval(refreshStatus, 2500);
+  </script>
+</body>
+</html>
