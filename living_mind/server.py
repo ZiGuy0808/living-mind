@@ -202,6 +202,19 @@ def fuse_book(book_id: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.get("/api/xray/lobe/{book_id}")
+def xray_lobe(book_id: str):
+    try:
+        return brain.inspect_lobe_weights(book_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/xray/active")
+def xray_active():
+    return brain.active_architecture_xray()
+
+
 @app.get("/api/vault/search")
 def vault_search(q: str, book_id: Optional[str] = None, top_k: int = 6):
     bids = [book_id] if book_id else None

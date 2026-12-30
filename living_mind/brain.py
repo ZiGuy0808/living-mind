@@ -290,7 +290,124 @@ class LivingBrain:
                 "tokens": approx_toks,
                 "tok_per_s": round(approx_toks / elapsed, 1),
                 "swap_info": swap_info,
+                "xray": self.active_architecture_xray(),
             }
+
+    def inspect_lobe_weights(self, book_id: str) -> dict[str, Any]:
+        """
+        Compute exact per-layer weight-delta energy (||scale * B @ A|| proxy via ||A||_F * ||B||_F)
+        from a sealed lobe's adapters.safetensors so you can literally see WHICH layers
+        and projection types (MLP vs Self-Attention vs Frozen GatedDeltaNet) learned this book!
+        """
+        import math
+        from safetensors import safe_open
+
+        adir = LOBES_DIR / book_id / "adapters"
+        sfile = adir / "adapters.safetensors"
+        cfile = adir / "adapter_config.json"
+        if not sfile.exists():
+            raise FileNotFoundError(f"No trained lobe found for {book_id}")
+
+        cfg = json.loads(cfile.read_text()) if cfile.exists() else {}
+        scale = float(cfg.get("lora_parameters", {}).get("scale", 16.0))
+        rank = int(cfg.get("lora_parameters", {}).get("rank", 16))
+        num_layers = int(cfg.get("num_layers", 16))
+
+        pairs: dict[str, dict[str, float]] = {}
+        total_params = 0
+        with safe_open(str(sfile), framework="numpy") as f:
+            for k in f.keys():
+                arr = f.get_tensor(k).astype("float32")
+                total_params += int(arr.size)
+                prefix, leaf = k.rsplit(".", 1)
+                if prefix not in pairs:
+                    pairs[prefix] = {}
+                pairs[prefix][leaf] = float(math.sqrt(float((arr * arr).sum())))
+
+        layer_energy: dict[int, dict[str, Any]] = {}
+        module_energy: dict[str, float] = {}
+        for prefix, norms in pairs.items():
+            # e.g. "model.layers.24.mlp.down_proj"
+            m = re.search(r"layers\.(\d+)\.(.+)", prefix)
+            l_idx = int(m.group(1)) if m else -1
+            mod_name = m.group(2) if m else prefix
+            energy = scale * norms.get("lora_a", 0.0) * norms.get("lora_b", 0.0)
+            module_energy[mod_name] = module_energy.get(mod_name, 0.0) + energy
+            if l_idx not in layer_energy:
+                layer_energy[l_idx] = {"layer": l_idx, "total_energy": 0.0, "mlp_energy": 0.0, "attn_energy": 0.0, "modules": []}
+            layer_energy[l_idx]["total_energy"] += energy
+            if "mlp" in mod_name:
+                layer_energy[l_idx]["mlp_energy"] += energy
+            else:
+                layer_energy[l_idx]["attn_energy"] += energy
+            layer_energy[l_idx]["modules"].append({"module": mod_name, "energy": round(energy, 4)})
+
+        layers_sorted = sorted(layer_energy.values(), key=lambda x: x["layer"])
+        for row in layers_sorted:
+            row["total_energy"] = round(row["total_energy"], 4)
+            row["mlp_energy"] = round(row["mlp_energy"], 4)
+            row["attn_energy"] = round(row["attn_energy"], 4)
+
+        return {
+            "book_id": book_id,
+            "fine_tune_type": cfg.get("fine_tune_type", "lora"),
+            "rank": rank,
+            "scale": scale,
+            "adapted_layers_count": num_layers,
+            "target_keys": cfg.get("lora_parameters", {}).get("keys", []),
+            "adapter_params": total_params,
+            "adapter_size_mb": round(sfile.stat().st_size / (1024 * 1024), 2),
+            "module_energy": {k: round(v, 4) for k, v in sorted(module_energy.items(), key=lambda kv: kv[1], reverse=True)},
+            "layers": layers_sorted,
+        }
+
+    def active_architecture_xray(self) -> dict[str, Any]:
+        """Snapshot of exactly which transformer layers & lobes are currently active in MLX."""
+        total_layers = len(self.model.layers) if self.model is not None else 0
+        adapted_layers: list[dict[str, Any]] = []
+        frozen_linear_attn_layers = 0
+        full_attn_adapted = 0
+        mlp_adapted = 0
+
+        if self.model is not None:
+            for idx, layer in enumerate(self.model.layers):
+                mods = []
+                for name, m in layer.named_modules():
+                    if isinstance(m, (LoRALinear, DoRALinear, LoRASwitchLinear)):
+                        mods.append(name)
+                        if "mlp" in name:
+                            mlp_adapted += 1
+                        elif "self_attn" in name:
+                            full_attn_adapted += 1
+                is_linear = bool(getattr(layer, "is_linear", False))
+                if is_linear:
+                    frozen_linear_attn_layers += 1
+                if mods:
+                    adapted_layers.append(
+                        {
+                            "layer": idx,
+                            "block_type": "GatedDeltaNet+MLP" if is_linear else "FullAttn+MLP",
+                            "active_adapters": mods,
+                        }
+                    )
+
+        mem_mb = 0.0
+        try:
+            mem_mb = round(mx.get_active_memory() / (1024 * 1024), 1)
+        except Exception:
+            pass
+
+        return {
+            "base_model": self.model_id,
+            "total_layers": total_layers,
+            "active_lobes": dict(self._active_lobes),
+            "adapted_layer_count": len(adapted_layers),
+            "mlp_adapters_firing": mlp_adapted,
+            "full_attn_adapters_firing": full_attn_adapted,
+            "gated_deltanet_ssm_layers_frozen": frozen_linear_attn_layers,
+            "active_gpu_mem_mb": mem_mb,
+            "adapted_layers_sample": adapted_layers[:8] + (adapted_layers[-4:] if len(adapted_layers) > 8 else []),
+        }
 
     def fuse_lobe_permanently(self, book_id: str) -> dict[str, Any]:
         """

@@ -578,6 +578,7 @@
 
           <div class="card" id="book-detail-card" style="display:none;">
             <h3 id="book-detail-title">Book Inspector</h3>
+            <div id="lobe-xray-panel" style="margin-bottom:14px;"></div>
             <div id="book-entities" style="margin-bottom:12px;"></div>
             <div id="book-chapters" style="display:flex; flex-direction:column; gap:10px; max-height:360px; overflow-y:auto;"></div>
           </div>
@@ -678,6 +679,7 @@
                   ${isSealed ? 'Re-Study' : 'Deep Study (SEAL+RLVR)'}
                 </button>
                 <button class="small" onclick="inspectBook('${esc(b.book_id)}')">Vault</button>
+                ${isSealed ? `<button class="small" onclick="inspectLobeXray('${esc(b.book_id)}')">X-Ray</button>` : ''}
                 ${isSealed ? `<button class="small" onclick="fuseBook('${esc(b.book_id)}')">Fuse</button>` : ''}
                 <button class="small danger" onclick="deleteBook('${esc(b.book_id)}')">✕</button>
               </div>
@@ -866,11 +868,36 @@
       alert(data.ok ? `Fused permanently to:\n${data.fused_path} (${data.elapsed_s}s)` : `Error: ${data.detail}`);
     }
 
+    async function inspectLobeXray(bookId) {
+      await inspectBook(bookId);
+      const res = await fetch(`/api/xray/lobe/${bookId}`);
+      const x = await res.json();
+      const wrap = document.getElementById("lobe-xray-panel");
+      if (x.detail) { wrap.innerHTML = `<div style="color:var(--danger);">${esc(x.detail)}</div>`; return; }
+      const maxE = Math.max(...(x.layers || []).map(l => l.total_energy), 0.001);
+      wrap.innerHTML = `
+        <div class="section-title">Neural Weight X-Ray · ${x.fine_tune_type.toUpperCase()} r=${x.rank} scale=${x.scale} · ${(x.adapter_params/1e6).toFixed(2)}M params (${x.adapter_size_mb} MB)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          ${Object.entries(x.module_energy || {}).map(([k,v]) => `<span class="tag pass">${esc(k)}: ${v}</span>`).join("")}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; font-family:var(--mono); font-size:11px;">
+          ${(x.layers || []).map(l => {
+            const pct = Math.round((l.total_energy / maxE) * 100);
+            return `<div style="display:grid; grid-template-columns:60px 1fr 160px; gap:8px; align-items:center;">
+              <span>L${String(l.layer).padStart(2,'0')}</span>
+              <div class="mastery-bar"><div class="mastery-fill" style="width:${pct}%"></div></div>
+              <span style="color:var(--muted);">tot=${l.total_energy} (mlp ${l.mlp_energy} / attn ${l.attn_energy})</span>
+            </div>`;
+          }).join("")}
+        </div>`;
+    }
+
     async function inspectBook(bookId) {
       const res = await fetch(`/api/books/${bookId}`);
       const data = await res.json();
       switchTab("vault", document.querySelectorAll(".tab-btn")[2]);
       document.getElementById("book-detail-card").style.display = "block";
+      document.getElementById("lobe-xray-panel").innerHTML = "";
       document.getElementById("book-detail-title").textContent =
         `${data.book.title} · ${data.book.word_count.toLocaleString()} words (${data.book.compressed_kb} KB Zstd)`;
       document.getElementById("book-entities").innerHTML =
@@ -971,6 +998,32 @@
               </div>`).join("")}
           </div>` : "";
 
+        const xr = data.learned.xray || {};
+        const cands = data.route.all_candidates || [];
+        const xrayHtml = `
+          <details style="margin-top:10px; border-top:1px solid var(--border); padding-top:8px;">
+            <summary style="cursor:pointer; font-size:11px; font-family:var(--mono); color:var(--accent2);">
+              Architecture X-Ray · ${xr.adapted_layer_count || 0}/${xr.total_layers || 0} layers adapted ·
+              MLP adapters: ${xr.mlp_adapters_firing || 0} · FullAttn adapters: ${xr.full_attn_adapters_firing || 0} ·
+              GatedDeltaNet SSM frozen: ${xr.gated_deltanet_ssm_layers_frozen || 0} · Swap: ${data.learned.swap_info?.swap_ms || 0} ms · GPU: ${xr.active_gpu_mem_mb || 0} MB
+            </summary>
+            <div style="margin-top:8px; font-size:11px; font-family:var(--mono); color:var(--muted);">
+              <div style="margin-bottom:6px; color:var(--text);">Router Decision Table (threshold=${data.route.threshold ?? 0.28}, mode=${esc(data.route.mode)}):</div>
+              ${cands.length ? `<table class="exam-table" style="font-size:11px;">
+                <thead><tr><th>Lobe</th><th>State</th><th>Total</th><th>Title</th><th>Entity</th><th>Semantic</th><th>Matched Signals</th></tr></thead>
+                <tbody>${cands.map(c => `<tr>
+                  <td>${esc(c.title)}</td>
+                  <td><span class="tag ${c.state === 'AWAKE' ? 'pass' : ''}">${c.state} (${c.adapter_size_mb} MB)</span></td>
+                  <td><strong>${c.total_score}</strong></td>
+                  <td>${c.title_score}</td>
+                  <td>${c.entity_score}</td>
+                  <td>${c.semantic_score}</td>
+                  <td>${esc((c.reasons || []).join(", "))}</td>
+                </tr>`).join("")}</tbody>
+              </table>` : '<div>No sealed lobes in Vault yet.</div>'}
+            </div>
+          </details>`;
+
         document.getElementById(pendingId).outerHTML = `
           <div class="msg">
             <div class="msg-badges">
@@ -982,6 +1035,7 @@
             </div>
             ${bodyHtml}
             ${citeHtml}
+            ${xrayHtml}
           </div>`;
       } catch (err) {
         document.getElementById(pendingId).textContent = "Error: " + err;

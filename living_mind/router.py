@@ -19,6 +19,8 @@ class RouteDecision:
     sleeping_lobes: list[str]
     route_ms: float
     mode: str  # "auto_multi", "auto_single", "base_only", "manual_mix"
+    all_candidates: list[dict[str, Any]] = None  # Full per-lobe X-Ray score breakdown
+    threshold: float = 0.28
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -26,6 +28,8 @@ class RouteDecision:
             "sleeping_lobes": self.sleeping_lobes,
             "route_ms": self.route_ms,
             "mode": self.mode,
+            "threshold": self.threshold,
+            "all_candidates": self.all_candidates or [],
         }
 
 
@@ -105,6 +109,9 @@ class GuardedLobeRouter:
             q_vec = v / n if n > 0 else v
 
         scores: dict[str, float] = {bid: 0.0 for bid in trained}
+        title_scores: dict[str, float] = {bid: 0.0 for bid in trained}
+        entity_scores: dict[str, float] = {bid: 0.0 for bid in trained}
+        semantic_scores: dict[str, float] = {bid: 0.0 for bid in trained}
         reasons: dict[str, list[str]] = {bid: [] for bid in trained}
 
         with self.vault._conn() as conn:
@@ -116,7 +123,9 @@ class GuardedLobeRouter:
                 ]
                 hits = [w for w in title_words if w in q_low]
                 if hits:
-                    scores[bid] += 0.65 * (len(hits) / max(len(title_words), 1))
+                    t_sc = 0.65 * (len(hits) / max(len(title_words), 1))
+                    title_scores[bid] += t_sc
+                    scores[bid] += t_sc
                     reasons[bid].append(f"title:{','.join(hits[:3])}")
 
             # 2. Exact Entity Fingerprint match (how "Jesus" -> Bible or "Vaelor" -> Aethelgard in <0.5ms)
@@ -141,6 +150,7 @@ class GuardedLobeRouter:
                     boost = min(0.55, 0.18 * idf * min(tf, 3.5))
                     if er["display_name"] and er["display_name"][0].isupper():
                         boost *= 1.35
+                    entity_scores[bid] += boost
                     scores[bid] += boost
                     reasons[bid].append(f"entity:{er['display_name']}")
 
@@ -157,6 +167,7 @@ class GuardedLobeRouter:
                     sim = float(np.dot(q_vec, c_vec))
                     if sim > 0.35:
                         sem_boost = (sim - 0.32) * 0.9
+                        semantic_scores[bid] += sem_boost
                         scores[bid] += sem_boost
                         reasons[bid].append(f"semantic:{sim:.2f}")
 
@@ -180,6 +191,20 @@ class GuardedLobeRouter:
         ]
         active_ids = {a["book_id"] for a in active_lobes}
         sleeping = [bid for bid in trained if bid not in active_ids]
+        all_candidates = [
+            {
+                "book_id": bid,
+                "title": trained[bid]["title"],
+                "state": "AWAKE" if bid in active_ids else "ASLEEP",
+                "adapter_size_mb": trained[bid].get("adapter_size_mb", 0.0),
+                "total_score": round(sc, 3),
+                "title_score": round(title_scores[bid], 3),
+                "entity_score": round(entity_scores[bid], 3),
+                "semantic_score": round(semantic_scores[bid], 3),
+                "reasons": reasons[bid][:6],
+            }
+            for bid, sc in ranked
+        ]
         mode = (
             "base_only"
             if not active_lobes
@@ -190,4 +215,6 @@ class GuardedLobeRouter:
             sleeping_lobes=sleeping,
             route_ms=round((time.perf_counter() - t0) * 1000, 2),
             mode=mode,
+            all_candidates=all_candidates,
+            threshold=threshold,
         )
