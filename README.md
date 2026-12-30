@@ -74,6 +74,14 @@ Native `qwen4_moe -> qwen4_exp` support (`shared_expert` + `self_attn` dense-pat
 | **Unseen Neon Asteroid Dodger (0 Teacher, Live Chrome Verified)** | **`80/100` → `90/100`** (`4,286` draws, **0 console errors**, live playable score `0 → 1,123`, clean Space restart!) |
 | **Unseen Orbital Gravity Sling (0 Teacher, Live Chrome Verified)** | **`80/100`** (`16,118` draws, **0 console errors**, live orbital physics, planet halo, probe trail, orbs & moons!) |
 | **Zero Catastrophic Forgetting (Book Lobe after Skill ORPO)** | `12.76 MB` Aethelgard lobe recalled *"528 vibrations per second"* & *"exile to the Mistlands"* verbatim (`0%` RAG!) |
+| **Full 66-Book King James Bible (`821,119` words, `24,609` passages)** | `100%` lossless Zstd (`3.33×`), `~70 ms` full-Bible HippoRAG 2 search; **20 Hard Obscure KJV Trivia (`0%` RAG): `14/20 (70%)` → `18/20 (90.0% pass, 95.6% exact KJV fact recall)`** across 6 isolated `12.76 MB` cartridges (`16/20 = 80%` folded into **ONE `12.76 MB` KnOTS SVD Master Cartridge** in `896 ms`!) |
+| **Unseen 6-Volume *Codex of Valdris* Multi-Shard Routing & Forgetting** | **`100%` (`12/12`) Auto-Router accuracy** in `7–10 ms` CPU + `20` cross-volume HippoRAG 2 bridges + **`0.0%` forgetting (`2/2`)** on *Aethelgard* |
+| **Gaming AAA 3D (`branch/gaming-aaa`, `6.39 MB` Blender 5.1 Lobe)** | Unseen Trapper's Timber Cabin **`15/100 → 90/100`** (`218` meshes, `2,920` tris, `.glb`/`.fbx` after 1-line surgical patch); Unseen Modern Rooftop Glass Studio **`84/100` zero-shot Draft 1** (`67` meshes, `17` PBR mats, `probe=True`, zero style leakage!) |
+| **Critical Thinking & Chess (`branch/critical-thinking`, Thinking-Low)** | Hard Thinking-Low (`200`-tok cap) tripled base solve rate (`4.2% → 12.5%`); Blunder-Only ORPO `chess_tactics` (`6.39 MB`, `230–273 tok/s`) tripled legal moves **`29.2% → 87.5%`** |
+| **Qwen 4 Hyper-Connection Gradient Fix (`shadow_forge.py`)** | `mx.stop_gradient(r * inject_attn)` fixed `1,427,684` → **`0.056`** healthy gradients across all 16 trainable layers at **`160–273 tok/s`** |
+
+### Reusable Multi-Branch `data_factory/` & Git Branches
+Every branch's reusable blueprints, JSONL datasets, harvested frontier `"thinking"` traces (`data_factory/frontier_logs/`), Godot 4.7 shaders, Blender 5.1 generators, KJV Bible/Valdris knowledge corpora, and reproduction scripts live cleanly in [`data_factory/`](data_factory/README.md) across three domain git branches (`branch/gaming-aaa`, `branch/critical-thinking`, `branch/knowledge-engineering`) plus `main`.
 
 ---
 
@@ -117,6 +125,10 @@ LIVING_MIND_MODEL="your-org/qwen4-35b-a3b-mlx" .venv/bin/python run.py
 - `living_mind/iq_engine.py` — `10 ms` Two-Hat Society with Hard Monotonicity Rollback Guard + Neuro-Symbolic Python Sandbox
 - `living_mind/daemon.py` — Zero-Click `data/inbox/` watcher, durable SQLite WAL sleep queue, KnOTS low-rank SVD multi-lobe compressor
 - `living_mind/gpu_lease.py` — Crash-safe `fcntl.flock` strict One-Model-at-a-Time GPU Lease
-- `living_mind/server.py` & `living_mind/static/index.html` — FastAPI server + V3 Neural Lab & Forge/IQ Dashboard
+- `living_mind/book_sharding.py` — Bible-scale & multi-volume semantic sub-lobe sharder (`821K` words, 66 books → 6 isolated cartridges + KnOTS SVD Master Lobe)
+- `living_mind/branches.py` & `living_mind/transcript_harvester.py` — First-class 3-branch registry (`gaming_aaa`, `critical_thinking`, `knowledge_engineering`) & automatic frontier `"thinking"` + tool-call trace harvester (`lm_trace_v1`)
+- `living_mind/blender_verifier.py` & `living_mind/chess_arena.py` — Headless Blender 5.1 ground-truth telemetry/probe verifier & Stockfish 19 Lichess Win% blunder-only arena
+- `living_mind/server.py` & `living_mind/static/index.html` — FastAPI server + V3 Neural Lab, 3-Branch Explorer, Harvested Trace Viewer & Forge/IQ Dashboard
+- `data_factory/` — Reusable multi-branch Blender 5.1 AAA scripts, Godot 4.7 shaders, DeepSeek props, Neon Critic rubrics, Chess puzzles/critics, 6-Volume *Codex of Valdris*, KJV Bible corpus & harvested frontier thinking logs (see `data_factory/README.md`)
 - `docs/index.html` — GitHub Pages interactive project site
 - `RESEARCH.md` & `AGENTS.md` — 5-wave 2025–2026 research dossier & multi-agent invariants guide

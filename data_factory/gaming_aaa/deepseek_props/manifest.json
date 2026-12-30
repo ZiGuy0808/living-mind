@@ -1,0 +1,244 @@
+[
+  {
+    "name": "hearth_cauldron_set",
+    "prompt": "Build a medieval stone hearth fireplace insert with iron andirons, stacked firewood logs, glowing ember bed, hanging iron crane, and cast-iron soup cauldron (real metres, +Z up, rich bmesh bevels, 5+ Principled BSDF materials).",
+    "script": "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.76,
+      "metrics": {
+        "name": "hearth_cauldron_set",
+        "tris": 11732,
+        "meshes": 40,
+        "materials": 7,
+        "probe_pass": true
+      },
+      "exports": {
+        "hearth_cauldron_set.glb": {
+          "exists": true,
+          "size_kb": 614.1
+        },
+        "hearth_cauldron_set.fbx": {
+          "exists": true,
+          "size_kb": 263.6
+        }
+      },
+      "error": "",
+      "stdout_tail": "Primitives created: 1\n12:20:08 | INFO: Extracting primitive: CraneChain\n12:20:08 | INFO: Primitives created: 1\n12:20:08 | INFO: Extracting primitive: CraneHook\n12:20:08 | INFO: Primitives created: 1\n12:20:08 | INFO: Extracting primitive: Cauldron\n12:20:08 | INFO: Primitives created: 1\n12:20:08 | INFO: Extracting primitive: CauldronRim\n12:20:08 | INFO: Primitives created: 1\n12:20:08 | INFO: Extracting primitive: CauldronLug\n12:20:08 | INFO: Primitives created: 1\n12:20:08 | INFO: Finished glTF 2.0 export in 0.03879094123840332 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/hearth_cauldron_set.fbx'\nexport finished in 0.0199 sec.\nLM_METRIC {\"name\": \"hearth_cauldron_set\", \"tris\": 11732, \"meshes\": 40, \"materials\": 7, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "oak_trestle_table_bench",
+    "prompt": "Build a medieval heavy oak trestle dining table (2.0m x 0.85m x 0.76m) with mortised trestle legs, stretcher beam, pegged wedges, planked tabletop, two matching wooden benches, plus ceramic plates, wooden tankards, and a bread loaf on top.",
+    "script": "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.8,
+      "metrics": {
+        "name": "oak_trestle_table_bench",
+        "tris": 11804,
+        "meshes": 44,
+        "materials": 6,
+        "probe_pass": true
+      },
+      "exports": {
+        "oak_trestle_table_bench.glb": {
+          "exists": true,
+          "size_kb": 584.0
+        },
+        "oak_trestle_table_bench.fbx": {
+          "exists": true,
+          "size_kb": 245.2
+        }
+      },
+      "error": "",
+      "stdout_tail": "tracting primitive: Tankard_-0.3_-0.28\n12:20:25 | INFO: Primitives created: 1\n12:20:25 | INFO: Extracting primitive: TankardRim_-0.3_-0.28\n12:20:25 | INFO: Primitives created: 1\n12:20:25 | INFO: Extracting primitive: TankardHandle_-0.3_-0.28\n12:20:25 | INFO: Primitives created: 1\n12:20:25 | INFO: Extracting primitive: BreadLoaf\n12:20:25 | INFO: Primitives created: 1\n12:20:25 | INFO: Extracting primitive: BreadBoard\n12:20:25 | INFO: Primitives created: 1\n12:20:25 | INFO: Finished glTF 2.0 export in 0.04113912582397461 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/oak_trestle_table_bench.fbx'\nexport finished in 0.0224 sec.\nLM_METRIC {\"name\": \"oak_trestle_table_bench\", \"tris\": 11804, \"meshes\": 44, \"materials\": 6, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "rustic_box_bed",
+    "prompt": "Build a medieval timber box bed (2.05m x 1.25m x 1.9m) with corner posts, panelled headboard/footboard, woven slat base, straw mattress, linen pillow, folded wool blanket, and carved top rail.",
+    "script": "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.8,
+      "metrics": {
+        "name": "rustic_box_bed",
+        "tris": 4840,
+        "meshes": 54,
+        "materials": 6,
+        "probe_pass": true
+      },
+      "exports": {
+        "rustic_box_bed.glb": {
+          "exists": true,
+          "size_kb": 267.1
+        },
+        "rustic_box_bed.fbx": {
+          "exists": true,
+          "size_kb": 173.8
+        }
+      },
+      "error": "",
+      "stdout_tail": "NFO: Primitives created: 1\n12:20:45 | INFO: Extracting primitive: StrawTuft_4\n12:20:45 | INFO: Primitives created: 1\n12:20:45 | INFO: Extracting primitive: StrawTuft_5\n12:20:45 | INFO: Primitives created: 1\n12:20:45 | INFO: Extracting primitive: Pillow\n12:20:45 | INFO: Primitives created: 1\n12:20:45 | INFO: Extracting primitive: Blanket_Lower\n12:20:45 | INFO: Primitives created: 1\n12:20:45 | INFO: Extracting primitive: Blanket_Upper\n12:20:45 | INFO: Primitives created: 1\n12:20:45 | INFO: Finished glTF 2.0 export in 0.041828155517578125 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/rustic_box_bed.fbx'\nexport finished in 0.0240 sec.\nLM_METRIC {\"name\": \"rustic_box_bed\", \"tris\": 4840, \"meshes\": 54, \"materials\": 6, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "timber_shelving_clutter",
+    "prompt": "Build a wall-mounted medieval oak shelf unit (1.6m wide, 3 tiers) with wooden brackets, stacked ceramic jugs, glass apothecary bottles, leather-bound books, brass candlesticks, and coiled rope.",
+    "script": "data_factory/gaming_aaa/deepseek_props/timber_shelving_clutter.py",
+    "verified": {
+      "ok": false,
+      "blender_ok": false,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.58,
+      "metrics": {},
+      "exports": {
+        "timber_shelving_clutter.glb": {
+          "exists": true,
+          "size_kb": 293.5
+        },
+        "timber_shelving_clutter.fbx": {
+          "exists": true,
+          "size_kb": 153.1
+        }
+      },
+      "error": "",
+      "stdout_tail": "Blender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "iron_banded_barrels_crates",
+    "prompt": "Build a detailed cluster of 3 oak storage barrels (curved bmesh staves, iron hoops, bung plugs) and 2 slatted wooden shipping crates with corner cleats and scattered grain sacks.",
+    "script": "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.79,
+      "metrics": {
+        "name": "iron_banded_barrels_crates",
+        "tris": 10044,
+        "meshes": 5,
+        "materials": 5,
+        "probe_pass": true
+      },
+      "exports": {
+        "iron_banded_barrels_crates.glb": {
+          "exists": true,
+          "size_kb": 414.6
+        },
+        "iron_banded_barrels_crates.fbx": {
+          "exists": true,
+          "size_kb": 152.8
+        }
+      },
+      "error": "",
+      "stdout_tail": "export\n12:21:48 | INFO: Extracting primitive: Barrel_1\n12:21:48 | INFO: Primitives created: 3\n12:21:48 | INFO: Extracting primitive: Barrel_2\n12:21:48 | INFO: Primitives created: 3\n12:21:48 | INFO: Extracting primitive: Barrel_3\n12:21:48 | INFO: Primitives created: 3\n12:21:48 | INFO: Extracting primitive: Shipping_Crates\n12:21:48 | INFO: Primitives created: 1\n12:21:48 | INFO: Extracting primitive: Grain_Sacks\n12:21:48 | INFO: Primitives created: 2\n12:21:48 | INFO: Finished glTF 2.0 export in 0.019795894622802734 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/iron_banded_barrels_crates.fbx'\nexport finished in 0.0086 sec.\nLM_METRIC {\"name\": \"iron_banded_barrels_crates\", \"tris\": 10044, \"meshes\": 5, \"materials\": 5, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "wrought_iron_lantern_rack",
+    "prompt": "Build a hanging wrought-iron medieval wall bracket and hexagonal iron-and-amber-glass lantern with warm emission flame core, chain links, and wall-mounted iron coat/tool hooks.",
+    "script": "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.8,
+      "metrics": {
+        "name": "wrought_iron_lantern_rack",
+        "tris": 6256,
+        "meshes": 42,
+        "materials": 6,
+        "probe_pass": true
+      },
+      "exports": {
+        "wrought_iron_lantern_rack.glb": {
+          "exists": true,
+          "size_kb": 318.4
+        },
+        "wrought_iron_lantern_rack.fbx": {
+          "exists": true,
+          "size_kb": 171.7
+        }
+      },
+      "error": "",
+      "stdout_tail": "itives created: 1\n12:21:57 | INFO: Extracting primitive: HookTip1\n12:21:57 | INFO: Primitives created: 1\n12:21:57 | INFO: Extracting primitive: HookBall1\n12:21:57 | INFO: Primitives created: 1\n12:21:57 | INFO: Extracting primitive: HookArm2\n12:21:57 | INFO: Primitives created: 1\n12:21:57 | INFO: Extracting primitive: HookTip2\n12:21:57 | INFO: Primitives created: 1\n12:21:57 | INFO: Extracting primitive: HookBall2\n12:21:57 | INFO: Primitives created: 1\n12:21:57 | INFO: Finished glTF 2.0 export in 0.03519392013549805 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/wrought_iron_lantern_rack.fbx'\nexport finished in 0.0194 sec.\nLM_METRIC {\"name\": \"wrought_iron_lantern_rack\", \"tris\": 6256, \"meshes\": 42, \"materials\": 6, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "modern_glass_office_desk",
+    "prompt": "Build a sleek modern minimalist architectural desk (1.8m x 0.85m x 0.75m) with brushed aluminum frame, beveled tempered glass top, ergonomic chair, ultrawide monitor with glowing screen emission, desk lamp, and stacked notebooks.",
+    "script": "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.82,
+      "metrics": {
+        "name": "modern_glass_office_desk",
+        "tris": 4000,
+        "meshes": 44,
+        "materials": 8,
+        "probe_pass": true
+      },
+      "exports": {
+        "modern_glass_office_desk.glb": {
+          "exists": true,
+          "size_kb": 207.6
+        },
+        "modern_glass_office_desk.fbx": {
+          "exists": true,
+          "size_kb": 147.3
+        }
+      },
+      "error": "",
+      "stdout_tail": "reated: 1\n12:22:06 | INFO: Extracting primitive: Chair_ArmR\n12:22:06 | INFO: Primitives created: 1\n12:22:06 | INFO: Extracting primitive: Chair_ArmPostL\n12:22:06 | INFO: Primitives created: 1\n12:22:06 | INFO: Extracting primitive: Chair_ArmPostR\n12:22:06 | INFO: Primitives created: 1\n12:22:06 | INFO: Extracting primitive: Keyboard\n12:22:06 | INFO: Primitives created: 1\n12:22:06 | INFO: Extracting primitive: Mouse\n12:22:06 | INFO: Primitives created: 1\n12:22:06 | INFO: Finished glTF 2.0 export in 0.035918235778808594 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/modern_glass_office_desk.fbx'\nexport finished in 0.0206 sec.\nLM_METRIC {\"name\": \"modern_glass_office_desk\", \"tris\": 4000, \"meshes\": 44, \"materials\": 8, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  },
+  {
+    "name": "scifi_hologram_console",
+    "prompt": "Build a detailed sci-fi starship command console (2.2m wide) with angled chamfered dark-titanium housing, recessed status panels, illuminated cyan holographic projector emitter ring, control levers, and floor cable conduits.",
+    "script": "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py",
+    "verified": {
+      "ok": true,
+      "blender_ok": true,
+      "exports_ok": true,
+      "returncode": 0,
+      "elapsed_s": 0.83,
+      "metrics": {
+        "name": "scifi_hologram_console",
+        "tris": 12480,
+        "meshes": 62,
+        "materials": 6,
+        "probe_pass": true
+      },
+      "exports": {
+        "scifi_hologram_console.glb": {
+          "exists": true,
+          "size_kb": 608.9
+        },
+        "scifi_hologram_console.fbx": {
+          "exists": true,
+          "size_kb": 276.6
+        }
+      },
+      "error": "",
+      "stdout_tail": ":18 | INFO: Primitives created: 1\n12:22:18 | INFO: Extracting primitive: Vent_1\n12:22:18 | INFO: Primitives created: 1\n12:22:18 | INFO: Extracting primitive: Vent_2\n12:22:18 | INFO: Primitives created: 1\n12:22:18 | INFO: Extracting primitive: Vent_3\n12:22:18 | INFO: Primitives created: 1\n12:22:18 | INFO: Extracting primitive: Vent_4\n12:22:18 | INFO: Primitives created: 1\n12:22:18 | INFO: Extracting primitive: Vent_5\n12:22:18 | INFO: Primitives created: 1\n12:22:18 | INFO: Finished glTF 2.0 export in 0.048922061920166016 s\n\n\nFBX export starting... '/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs/scifi_hologram_console.fbx'\nexport finished in 0.0284 sec.\nLM_METRIC {\"name\": \"scifi_hologram_console\", \"tris\": 12480, \"meshes\": 62, \"materials\": 6, \"probe_pass\": true}\nBlender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:30:33)\n\nBlender quit\n"
+    }
+  }
+]

@@ -803,19 +803,16 @@ def _fast_backbone_hidden(
                 was_train = la.training
                 if was_train:
                     la.eval()
-                r = mx.stop_gradient(la(x_attn, conv_mask, None))
+                r = la(x_attn, conv_mask, None)
                 if was_train:
                     la.train()
-                h = _inject(h, r, inject_attn)
-                if model.training:
-                    def _q4_mlp_step(params, h_in):
-                        layer.mlp.update(params)
-                        xm, im = layer.mlp_hyper_connection(h_in)
-                        return _inject(h_in, layer.mlp(xm), im)
-                    h = mx.checkpoint(_q4_mlp_step)(layer.mlp.trainable_parameters(), h)
-                else:
-                    x_mlp, inject_mlp = layer.mlp_hyper_connection(h)
-                    h = _inject(h, layer.mlp(x_mlp), inject_mlp)
+                # Detach the ENTIRE frozen linear-attn hyper-connection update (r * inject_attn)
+                # so dh_next/dh = I exactly (prevents unpaired r * d(inject)/dh 5.6x/layer explosion!).
+                attn_delta = (r[..., None, :] * inject_attn[..., None]).reshape(*r.shape[:-1], -1)
+                h = h + mx.stop_gradient(attn_delta)
+                x_mlp, inject_mlp = layer.mlp_hyper_connection(h)
+                mlp_out = layer.mlp(x_mlp)
+                h = h + (mlp_out[..., None, :] * mx.stop_gradient(inject_mlp)[..., None]).reshape(*mlp_out.shape[:-1], -1)
             else:
                 h = layer(h, mask=fa_mask, conv_mask=conv_mask, cache=None, ids=ids_sg)
         return inner.hyper_connection_mixer(h)

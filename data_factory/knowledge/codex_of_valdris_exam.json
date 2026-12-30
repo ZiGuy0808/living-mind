@@ -1,0 +1,119 @@
+{
+  "title": "The Six-Volume Codex of Valdris — Closed-Book Single-Volume, Cross-Volume Multi-Hop & Temporal Update Exam",
+  "single_volume_questions": [
+    {
+      "id": "v1_q1",
+      "volume": "valdris_vol1",
+      "question": "In the Codex of Valdris, who founded the Three-City Compact of the Shattered Archipelago, in what year, and what was its governing charter called?",
+      "expected": ["Kaelen Voss", "412", "Silver Tide"]
+    },
+    {
+      "id": "v1_q2",
+      "volume": "valdris_vol1",
+      "question": "In the Codex of Valdris, who engineered the Coral Conduit aqueduct and how many cubic meters of water could its Kestrel Floodgates discharge?",
+      "expected": ["Maren Hald", "forty thousand"]
+    },
+    {
+      "id": "v2_q1",
+      "volume": "valdris_vol2",
+      "question": "In the Codex of Valdris, what is the exact chemical composition (all three metals and percentages) and resonance tempering temperature of Starbronze?",
+      "expected": ["74%", "19%", "7%", "1,148"]
+    },
+    {
+      "id": "v2_q2",
+      "volume": "valdris_vol2",
+      "question": "Under the 489 E.C. Decree of the Obsidian Seal in Volume II of the Codex of Valdris, which alloy was banned across the Shattered Archipelago?",
+      "expected": ["Sable-Tin"]
+    },
+    {
+      "id": "v3_q1",
+      "volume": "valdris_vol3",
+      "question": "In the Codex of Valdris, what was Admiral Seraphina Marr's flagship called, and what was the exact Tide-Tax rate assessed on Starbronze ingots?",
+      "expected": ["Gilded Osprey", "14.5%"]
+    },
+    {
+      "id": "v3_q2",
+      "volume": "valdris_vol3",
+      "question": "In the Codex of Valdris, who led the Guild of Lanternwrights in Virelia and what diameter Aether-Glass Lens did they grind in 504 E.C.?",
+      "expected": ["Orin Pelk", "92"]
+    },
+    {
+      "id": "v4_q1",
+      "volume": "valdris_vol4",
+      "question": "In the Codex of Valdris, who commanded the defense of Ashspire during the 517 E.C. Battle of Ashspire and what was his weapon called?",
+      "expected": ["Darian Kor", "Dawnbreaker Halberd"]
+    },
+    {
+      "id": "v4_q2",
+      "volume": "valdris_vol4",
+      "question": "In the Codex of Valdris, which rival armada besieged Ashspire in 516-517 E.C. and where were their retreating galleys trapped?",
+      "expected": ["Iron Reach", "Mirror Bay"]
+    },
+    {
+      "id": "v5_q1",
+      "volume": "valdris_vol5",
+      "question": "In the Codex of Valdris, who directed the High Spire Observatory of Virelia and what exact frequency is the Valdris Resonance Constant?",
+      "expected": ["Lyra Chen-Vael", "7.34"]
+    },
+    {
+      "id": "v5_q2",
+      "volume": "valdris_vol5",
+      "question": "In the Codex of Valdris, how many days long is the Twin-Moon Eclipse Cycle calculated at the High Spire Observatory?",
+      "expected": ["193"]
+    },
+    {
+      "id": "v6_q1",
+      "volume": "valdris_vol6",
+      "question": "In the Codex of Valdris, which two chief signatories signed the 521 E.C. Treaty of Mirror Bay representing the Shattered Archipelago?",
+      "expected": ["Seraphina Marr", "Talia Oren"]
+    },
+    {
+      "id": "v6_q2",
+      "volume": "valdris_vol6",
+      "question": "In the Codex of Valdris, how many brass-bound ledgers did the High Archive of Oakhaven hold upon its formal opening in 522 E.C.?",
+      "expected": ["18,400"]
+    }
+  ],
+  "multihop_questions": [
+    {
+      "id": "mh_1_v2_v4",
+      "volumes": ["valdris_vol2", "valdris_vol4"],
+      "hops": 2,
+      "question": "In the Codex of Valdris, who forged the Dawnbreaker Halberd wielded at the Battle of Ashspire, and what exact alloy composition and tempering temperature did he use?",
+      "expected": ["Bramwell Toren", "Starbronze", "74%", "1,148"]
+    },
+    {
+      "id": "mh_2_v1_v4",
+      "volumes": ["valdris_vol1", "valdris_vol4"],
+      "hops": 2,
+      "question": "In the Codex of Valdris, who originally engineered the aqueduct whose floodgates General Darian Kor opened to defeat the Corsairs at the Battle of Ashspire?",
+      "expected": ["Maren Hald", "Coral Conduit", "Kestrel Floodgates"]
+    },
+    {
+      "id": "mh_3_v2_v3",
+      "volumes": ["valdris_vol2", "valdris_vol3"],
+      "hops": 2,
+      "question": "In the Codex of Valdris, why could Admiral Seraphina Marr's flagship The Gilded Osprey sail 14 months without dry-docking, and who invented the metal plating its waterline?",
+      "expected": ["Starbronze", "Bramwell Toren"]
+    },
+    {
+      "id": "mh_4_v3_v5_v6",
+      "volumes": ["valdris_vol3", "valdris_vol5", "valdris_vol6"],
+      "hops": 3,
+      "question": "In the Codex of Valdris, who became First Keeper of the High Archive of Oakhaven, what exact Valdris Resonance Constant did she publish, and which guildmaster's workshop ground her 92-cm Aether-Glass Lens?",
+      "expected": ["Lyra Chen-Vael", "7.34", "Orin Pelk", "Lanternwrights"]
+    }
+  ],
+  "temporal_update_questions": [
+    {
+      "id": "temp_new_ban",
+      "question": "Following the 524 E.C. Revised Metallurgy Edict in the Codex of Valdris, is Sable-Tin still banned, and what alloy is banned instead (with what purity threshold)?",
+      "expected": ["lifted", "Mercury-Brass", "0.8%"]
+    },
+    {
+      "id": "temp_keep_starbronze",
+      "question": "After the 524 E.C. Revised Metallurgy Edict in the Codex of Valdris, what is the exact recipe and tempering temperature of Starbronze?",
+      "expected": ["74%", "19%", "7%", "1,148"]
+    }
+  ]
+}

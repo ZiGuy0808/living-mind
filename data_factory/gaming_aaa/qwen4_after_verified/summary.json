@@ -1,0 +1,24 @@
+{
+  "builder_lobe": {
+    "lobe_id": "aaa_structures_blender",
+    "size_mb": 6.39,
+    "final_loss": 0.8689
+  },
+  "critic_lobe": {
+    "lobe_id": "aaa_critic",
+    "size_mb": 6.39,
+    "heldout_calib_acc": 0.5
+  },
+  "after_trapper_cabin_score": 90,
+  "after_trapper_cabin_tris": 2920,
+  "after_trapper_cabin_ok": true,
+  "after_modern_studio_score": 84,
+  "after_modern_studio_tris": 1348,
+  "after_modern_studio_ok": true,
+  "after_trapper_cabin_materials": 13,
+  "after_trapper_cabin_probe": false,
+  "after_modern_studio_materials": 17,
+  "after_modern_studio_probe": true,
+  "after_trapper_cabin_meshes": 218,
+  "after_modern_studio_meshes": 67
+}

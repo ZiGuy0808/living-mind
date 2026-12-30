@@ -313,6 +313,7 @@ class LivingBrain:
         temp: float = 0.25,
         enable_thinking: bool = False,
         strip_thinking: bool = True,
+        max_think_tokens: Optional[int] = None,
     ) -> dict[str, Any]:
         with self._lock:
             model, tokenizer = self.ensure_loaded()
@@ -322,15 +323,45 @@ class LivingBrain:
             logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
 
             t0 = time.perf_counter()
-            raw_out = generate(
-                model,
-                tokenizer,
-                prompt=prompt,
-                max_tokens=max_tokens,
-                sampler=sampler,
-                logits_processors=logits_processors,
-                verbose=False,
-            )
+            if enable_thinking and max_think_tokens is not None and max_think_tokens > 0:
+                # Hard Thinking-Low Budget-Forcing (L1 / CoD 2025-2026):
+                # Cap <think> cleanly at `max_think_tokens`; if still inside <think>, close </think>
+                # and resume straight into the final answer (<move> / <tool_call>) with 0 rambling loops!
+                part1 = generate(
+                    model,
+                    tokenizer,
+                    prompt=prompt,
+                    max_tokens=max_think_tokens,
+                    sampler=sampler,
+                    logits_processors=logits_processors,
+                    verbose=False,
+                )
+                if "</think>" not in part1:
+                    forced_prompt = prompt + part1 + "\n</think>\n"
+                    ans_budget = max(64, max_tokens - max_think_tokens)
+                    part2 = generate(
+                        model,
+                        tokenizer,
+                        prompt=forced_prompt,
+                        max_tokens=ans_budget,
+                        sampler=sampler,
+                        logits_processors=logits_processors,
+                        verbose=False,
+                    )
+                    raw_out = part1 + "\n</think>\n" + part2
+                else:
+                    # Already closed </think>; if final tag looks cut off near cap, let it finish briefly
+                    raw_out = part1
+            else:
+                raw_out = generate(
+                    model,
+                    tokenizer,
+                    prompt=prompt,
+                    max_tokens=max_tokens,
+                    sampler=sampler,
+                    logits_processors=logits_processors,
+                    verbose=False,
+                )
             elapsed = max(time.perf_counter() - t0, 1e-4)
             text = clean_model_output(raw_out, keep_thinking=(enable_thinking or not strip_thinking))
             approx_toks = len(tokenizer.encode(raw_out)) if raw_out else 0

@@ -634,6 +634,16 @@
           </div>
 
           <div class="card">
+            <h3><span>Cognitive Branch Explorer (Gaming AAA · Critical Thinking · Knowledge Engineering)</span></h3>
+            <div id="v3-branches-box" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; font-size:12px; color:var(--muted);">Loading branches...</div>
+          </div>
+
+          <div class="card">
+            <h3><span>Harvested Frontier &ldquo;Thinking&rdquo; &amp; Tool-Call Traces (<code>data_factory/frontier_logs/</code>)</span></h3>
+            <div id="v3-traces-box" style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted);">Loading harvested traces...</div>
+          </div>
+
+          <div class="card">
             <h3><span>Playable Shadow-Build Forge Arenas (Before vs. DeepSeek Teacher vs. After)</span></h3>
             <div id="v3-forge-runs" style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted);">Loading Forge runs...</div>
           </div>
@@ -1172,13 +1182,63 @@
 
     async function loadV3Dashboard() {
       try {
-        const [dRes, fRes] = await Promise.all([fetch("/api/daemon/status"), fetch("/api/forge/runs")]);
+        const [dRes, fRes, bRes, tRes] = await Promise.all([
+          fetch("/api/daemon/status"),
+          fetch("/api/forge/runs"),
+          fetch("/api/branches"),
+          fetch("/api/traces")
+        ]);
         const d = await dRes.json();
         const f = await fRes.json();
+        const bData = await bRes.json();
+        const tData = await tRes.json();
         const holder = d.gpu_lease ? `${d.gpu_lease.holder} (PID ${d.gpu_lease.pid})` : "FREE (0 models locked)";
         document.getElementById("v3-daemon-box").innerHTML =
           `<div><strong>Inbox Folder:</strong> ${esc(d.inbox_dir)} &nbsp;|&nbsp; <strong>Watcher:</strong> ${d.watcher_running ? "ACTIVE" : "STOPPED"}</div>` +
           `<div style="margin-top:4px;"><strong>GPU Lease:</strong> <span style="color:var(--accent)">${esc(holder)}</span> &nbsp;|&nbsp; <strong>Queued Jobs:</strong> ${(d.recent_sleep_jobs || []).length}</div>`;
+
+        // 3-Branch Explorer
+        const bEl = document.getElementById("v3-branches-box");
+        const branches = bData.branches || [];
+        if (!branches.length) {
+          bEl.textContent = "No cognitive branches registered.";
+        } else {
+          bEl.innerHTML = branches.map(br => {
+            const lobesHtml = (br.lobe_statuses || []).map(l =>
+              `<span class="pill ${l.sealed ? 'good' : ''}" style="font-size:10px; padding:2px 6px;">${esc(l.lobe_id)} ${l.sealed ? '(' + l.size_mb + ' MB)' : '(untrained)'}</span>`
+            ).join(" ");
+            return `<div style="padding:10px; border:1px solid var(--border); border-radius:10px; background:rgba(255,255,255,0.02);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <strong style="color:var(--text);">${esc(br.title)}</strong>
+                <span class="pill accent" style="font-size:10px;">${esc(br.git_branch)}</span>
+              </div>
+              <div style="font-size:11px; margin-bottom:8px;">${esc(br.subtitle)}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;">${lobesHtml}</div>
+              <div style="font-size:10px; font-family:var(--mono); color:var(--accent);">Factory Assets: ${br.factory_file_count} files</div>
+            </div>`;
+          }).join("");
+        }
+
+        // Harvested Frontier Traces
+        const tEl = document.getElementById("v3-traces-box");
+        const traces = tData.traces || [];
+        if (!traces.length) {
+          tEl.textContent = "No harvested frontier thinking traces found yet.";
+        } else {
+          tEl.innerHTML = traces.map(tr => `
+            <div style="padding:8px 10px; border:1px solid var(--border); border-radius:8px;">
+              <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                <strong style="color:var(--text); font-family:var(--mono);">${esc(tr.name)}</strong>
+                <div style="display:flex; gap:6px;">
+                  <span class="pill accent" style="font-size:10px;">${tr.thinking_turns} thinking turns</span>
+                  <span class="pill good" style="font-size:10px;">${tr.surgical_recovery_turns} surgical recoveries</span>
+                  <span class="pill" style="font-size:10px;">${tr.total_records} records · ${tr.size_kb} KB</span>
+                </div>
+              </div>
+              ${tr.sample_thinking ? `<div style="margin-top:5px; font-family:var(--mono); font-size:11px; color:var(--muted);">&ldquo;${esc(tr.sample_thinking)}&hellip;&rdquo;</div>` : ""}
+            </div>`).join("");
+        }
+
         const fEl = document.getElementById("v3-forge-runs");
         if (!f.runs || !f.runs.length) {
           fEl.textContent = "No Shadow-Build Forge runs recorded yet.";

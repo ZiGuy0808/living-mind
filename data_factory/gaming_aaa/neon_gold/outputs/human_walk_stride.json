@@ -1,0 +1,281 @@
+{
+  "clip": "walk",
+  "fps": 30.0,
+  "cycle_frames": 36,
+  "step_m": 0.72,
+  "stride_m": 1.44,
+  "speed_mps": 1.2,
+  "stance_fraction": 0.62,
+  "footsteps": [
+    {
+      "foot": "l",
+      "heel_strike_frame": 1,
+      "toe_off_frame": 23.32
+    },
+    {
+      "foot": "r",
+      "heel_strike_frame": 19.0,
+      "toe_off_frame": 5.32
+    }
+  ],
+  "probe": {
+    "max_foot_slide_m": 0.004366,
+    "min_knee_bend_deg": 9.61,
+    "pelvis_bob_m": 0.0543,
+    "probe_pass": true
+  },
+  "frames": [
+    {
+      "frame": 1,
+      "root_y": 0.0,
+      "pelvis_z": 0.8618,
+      "knee_l_deg": 9.63,
+      "knee_r_deg": 47.91
+    },
+    {
+      "frame": 2,
+      "root_y": -0.04,
+      "pelvis_z": 0.8689,
+      "knee_l_deg": 16.77,
+      "knee_r_deg": 44.6
+    },
+    {
+      "frame": 3,
+      "root_y": -0.08,
+      "pelvis_z": 0.8739,
+      "knee_l_deg": 19.42,
+      "knee_r_deg": 41.6
+    },
+    {
+      "frame": 4,
+      "root_y": -0.12,
+      "pelvis_z": 0.8774,
+      "knee_l_deg": 21.97,
+      "knee_r_deg": 43.42
+    },
+    {
+      "frame": 5,
+      "root_y": -0.16,
+      "pelvis_z": 0.8816,
+      "knee_l_deg": 25.81,
+      "knee_r_deg": 42.75
+    },
+    {
+      "frame": 6,
+      "root_y": -0.2,
+      "pelvis_z": 0.8872,
+      "knee_l_deg": 28.13,
+      "knee_r_deg": 38.95
+    },
+    {
+      "frame": 7,
+      "root_y": -0.24,
+      "pelvis_z": 0.8939,
+      "knee_l_deg": 28.8,
+      "knee_r_deg": 48.05
+    },
+    {
+      "frame": 8,
+      "root_y": -0.28,
+      "pelvis_z": 0.9009,
+      "knee_l_deg": 28.37,
+      "knee_r_deg": 55.24
+    },
+    {
+      "frame": 9,
+      "root_y": -0.32,
+      "pelvis_z": 0.9072,
+      "knee_l_deg": 27.32,
+      "knee_r_deg": 62.28
+    },
+    {
+      "frame": 10,
+      "root_y": -0.36,
+      "pelvis_z": 0.9122,
+      "knee_l_deg": 26.06,
+      "knee_r_deg": 66.62
+    },
+    {
+      "frame": 11,
+      "root_y": -0.4,
+      "pelvis_z": 0.9153,
+      "knee_l_deg": 24.96,
+      "knee_r_deg": 66.99
+    },
+    {
+      "frame": 12,
+      "root_y": -0.44,
+      "pelvis_z": 0.916,
+      "knee_l_deg": 24.3,
+      "knee_r_deg": 62.84
+    },
+    {
+      "frame": 13,
+      "root_y": -0.48,
+      "pelvis_z": 0.9143,
+      "knee_l_deg": 24.12,
+      "knee_r_deg": 54.03
+    },
+    {
+      "frame": 14,
+      "root_y": -0.52,
+      "pelvis_z": 0.9104,
+      "knee_l_deg": 25.51,
+      "knee_r_deg": 47.15
+    },
+    {
+      "frame": 15,
+      "root_y": -0.56,
+      "pelvis_z": 0.9041,
+      "knee_l_deg": 30.05,
+      "knee_r_deg": 37.72
+    },
+    {
+      "frame": 16,
+      "root_y": -0.6,
+      "pelvis_z": 0.895,
+      "knee_l_deg": 35.93,
+      "knee_r_deg": 25.34
+    },
+    {
+      "frame": 17,
+      "root_y": -0.64,
+      "pelvis_z": 0.8821,
+      "knee_l_deg": 41.95,
+      "knee_r_deg": 14.51
+    },
+    {
+      "frame": 18,
+      "root_y": -0.68,
+      "pelvis_z": 0.8664,
+      "knee_l_deg": 47.12,
+      "knee_r_deg": 9.61
+    },
+    {
+      "frame": 19,
+      "root_y": -0.72,
+      "pelvis_z": 0.8618,
+      "knee_l_deg": 47.91,
+      "knee_r_deg": 9.63
+    },
+    {
+      "frame": 20,
+      "root_y": -0.76,
+      "pelvis_z": 0.8689,
+      "knee_l_deg": 44.6,
+      "knee_r_deg": 16.77
+    },
+    {
+      "frame": 21,
+      "root_y": -0.8,
+      "pelvis_z": 0.8739,
+      "knee_l_deg": 41.6,
+      "knee_r_deg": 19.42
+    },
+    {
+      "frame": 22,
+      "root_y": -0.84,
+      "pelvis_z": 0.8774,
+      "knee_l_deg": 43.42,
+      "knee_r_deg": 21.97
+    },
+    {
+      "frame": 23,
+      "root_y": -0.88,
+      "pelvis_z": 0.8816,
+      "knee_l_deg": 42.75,
+      "knee_r_deg": 25.81
+    },
+    {
+      "frame": 24,
+      "root_y": -0.92,
+      "pelvis_z": 0.8872,
+      "knee_l_deg": 38.95,
+      "knee_r_deg": 28.13
+    },
+    {
+      "frame": 25,
+      "root_y": -0.96,
+      "pelvis_z": 0.8939,
+      "knee_l_deg": 48.05,
+      "knee_r_deg": 28.8
+    },
+    {
+      "frame": 26,
+      "root_y": -1.0,
+      "pelvis_z": 0.9009,
+      "knee_l_deg": 55.24,
+      "knee_r_deg": 28.37
+    },
+    {
+      "frame": 27,
+      "root_y": -1.04,
+      "pelvis_z": 0.9072,
+      "knee_l_deg": 62.28,
+      "knee_r_deg": 27.32
+    },
+    {
+      "frame": 28,
+      "root_y": -1.08,
+      "pelvis_z": 0.9122,
+      "knee_l_deg": 66.62,
+      "knee_r_deg": 26.06
+    },
+    {
+      "frame": 29,
+      "root_y": -1.12,
+      "pelvis_z": 0.9153,
+      "knee_l_deg": 66.99,
+      "knee_r_deg": 24.96
+    },
+    {
+      "frame": 30,
+      "root_y": -1.16,
+      "pelvis_z": 0.916,
+      "knee_l_deg": 62.84,
+      "knee_r_deg": 24.3
+    },
+    {
+      "frame": 31,
+      "root_y": -1.2,
+      "pelvis_z": 0.9143,
+      "knee_l_deg": 54.03,
+      "knee_r_deg": 24.12
+    },
+    {
+      "frame": 32,
+      "root_y": -1.24,
+      "pelvis_z": 0.9104,
+      "knee_l_deg": 47.15,
+      "knee_r_deg": 25.51
+    },
+    {
+      "frame": 33,
+      "root_y": -1.28,
+      "pelvis_z": 0.9041,
+      "knee_l_deg": 37.72,
+      "knee_r_deg": 30.05
+    },
+    {
+      "frame": 34,
+      "root_y": -1.32,
+      "pelvis_z": 0.895,
+      "knee_l_deg": 25.34,
+      "knee_r_deg": 35.92
+    },
+    {
+      "frame": 35,
+      "root_y": -1.36,
+      "pelvis_z": 0.8821,
+      "knee_l_deg": 14.52,
+      "knee_r_deg": 41.95
+    },
+    {
+      "frame": 36,
+      "root_y": -1.4,
+      "pelvis_z": 0.8664,
+      "knee_l_deg": 9.61,
+      "knee_r_deg": 47.12
+    }
+  ]
+}

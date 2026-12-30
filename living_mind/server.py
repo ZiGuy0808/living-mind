@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .brain import LivingBrain
+from .branches import DATA_FACTORY_DIR, get_branch_overview
 from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
 from .daemon import AutonomousSleepDaemon, compress_lobes_knots_svd
 from .iq_engine import IQSocietyEngine
@@ -500,6 +501,65 @@ def list_forge_runs():
             }
         )
     return {"runs": runs}
+
+
+@app.get("/api/branches")
+def get_branches():
+    return {"branches": get_branch_overview()}
+
+
+@app.get("/api/traces")
+def list_frontier_traces():
+    import json
+
+    tdir = DATA_FACTORY_DIR / "frontier_logs"
+    if not tdir.exists():
+        return {"traces": []}
+    traces = []
+    for fp in sorted(tdir.glob("*.jsonl")):
+        rows = []
+        for ln in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+            if ln.strip():
+                try:
+                    rows.append(json.loads(ln))
+                except Exception:
+                    pass
+        planner = [r for r in rows if r.get("train_role") != "mask_observation" and r.get("step_type") != "observe_sandbox"]
+        thinking = [r for r in rows if (r.get("thinking_raw") or r.get("thinking") or "").strip()]
+        recoveries = [r for r in rows if r.get("train_role") == "chosen_recovery_turn" or r.get("step_type") == "surgical_fix"]
+        sample_think = (thinking[0].get("thinking_compressed") or thinking[0].get("thinking_raw") or thinking[0].get("thinking") or "")[:260] if thinking else ""
+        traces.append(
+            {
+                "name": fp.name,
+                "size_kb": round(fp.stat().st_size / 1024, 1),
+                "total_records": len(rows),
+                "planner_turns": len(planner),
+                "thinking_turns": len(thinking),
+                "surgical_recovery_turns": len(recoveries),
+                "sample_thinking": sample_think,
+            }
+        )
+    return {"traces": traces}
+
+
+@app.get("/api/traces/{trace_name}")
+def get_frontier_trace(trace_name: str, limit: int = 30):
+    import json
+
+    if "/" in trace_name or ".." in trace_name or not trace_name.endswith(".jsonl"):
+        raise HTTPException(status_code=400, detail="Invalid trace name")
+    fp = (DATA_FACTORY_DIR / "frontier_logs" / trace_name).resolve()
+    base = (DATA_FACTORY_DIR / "frontier_logs").resolve()
+    if not str(fp).startswith(str(base)) or not fp.exists():
+        raise HTTPException(status_code=404, detail="Trace not found")
+    rows = []
+    for ln in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.strip():
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                pass
+    return {"name": trace_name, "total_records": len(rows), "records": rows[:limit]}
 
 
 @app.get("/forge/{run_name}/{filename}")

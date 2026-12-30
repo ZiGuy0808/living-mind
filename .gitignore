@@ -15,4 +15,8 @@ data_qwen4/
 *.db-shm
 *.db-wal
 *.safetensors
+*.glb
+*.fbx
+*.blend
+*.blend1
 .pytest_cache/

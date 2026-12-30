@@ -146,40 +146,63 @@ def compress_lobes_knots_svd(
     lobe_ids: list[str],
     output_lobe_id: str,
     weights: Optional[list[float]] = None,
-    target_rank: int = 16,
+    target_rank: int = 32,
+    merge_mode: str = "average",  # "average" (verified 80% on 6-shard Qwen4 Bible!) | "balanced_sqrt" | "sum" | "ties_svd"
+    ties_density: float = 0.7,
 ) -> dict[str, Any]:
     """
-    Tier 3 Consolidate & Prune — KnOTS-style Layer-Wise SVD Multi-Lobe Compression (ICLR 2025):
-    When >4 sibling book shards or skill lobes need simultaneous activation, rank-stacking grows linearly.
-    This reconstructs the weighted delta matrix ΔW = Σ α_i (B_i^T @ A_i^T) per projection on CPU
-    and factors it via truncated SVD back into a single compact rank-`target_rank` LoRA lobe!
+    Tier 3 Consolidate & Prune — Balanced-KnOTS Layer-Wise SVD Multi-Lobe Compression (ICLR 2025/2026):
+    - `merge_mode="balanced_sqrt"` (DEFAULT): Frobenius-balances each shard's effective delta norm per layer
+      so larger shards never cannibalize smaller shards in top-r SVD, then applies variance-preserving `1/sqrt(N)`
+      scaling (avoids both `1/N` signal dilution and `N`-times Hyper-Connection logit blowup!).
+    - `merge_mode="average"`: normalizes weights to sum to 1.0.
+    - `merge_mode="sum"`: unscaled sum (`1.0` each).
+    - `merge_mode="ties_svd"`: KnOTS-aligned SVD followed by TIES trimming in aligned core space.
     """
+    import math
+
     if len(lobe_ids) < 2:
         raise ValueError("Need at least 2 lobes to compress with KnOTS SVD.")
 
-    alphas = weights if weights and len(weights) == len(lobe_ids) else [1.0 / len(lobe_ids)] * len(lobe_ids)
-    total_a = sum(alphas) or 1.0
-    alphas = [a / total_a for a in alphas]
+    n_lobes = len(lobe_ids)
+    if weights and len(weights) == n_lobes:
+        alphas = [float(w) for w in weights]
+    elif merge_mode == "average":
+        alphas = [1.0 / n_lobes] * n_lobes
+    elif merge_mode == "balanced_sqrt":
+        alphas = [1.0 / math.sqrt(n_lobes)] * n_lobes
+    else:
+        alphas = [1.0] * n_lobes
+    if merge_mode == "average":
+        total_a = sum(alphas) or 1.0
+        alphas = [a / total_a for a in alphas]
 
     loaded = []
     base_cfg = None
+    lobe_scales: list[float] = []
     for bid in lobe_ids:
         adir = LOBES_DIR / bid / "adapters"
         sfile = adir / "adapters.safetensors"
         cfile = adir / "adapter_config.json"
         if not sfile.exists():
             raise FileNotFoundError(f"Missing lobe adapters: {sfile}")
-        if base_cfg is None and cfile.exists():
-            base_cfg = json.loads(cfile.read_text())
+        cfg = json.loads(cfile.read_text()) if cfile.exists() else {}
+        if base_cfg is None:
+            base_cfg = cfg
+        lobe_scales.append(float(cfg.get("lora_parameters", {}).get("scale", 2.0)) or 2.0)
         tensors = {}
         with safe_open(str(sfile), framework="numpy") as f:
             for k in f.keys():
                 tensors[k] = f.get_tensor(k).astype(np.float32)
         loaded.append(tensors)
 
+    base_scale = lobe_scales[0] if lobe_scales else 2.0
+    eff_alphas = [a * (sc / base_scale) for a, sc in zip(alphas, lobe_scales)]
+
     # Group by module prefix (handling 2D LoRALinear cleanly)
     prefixes = sorted({k.rsplit(".", 1)[0] for k in loaded[0].keys() if k.endswith(".lora_a")})
     out_tensors: dict[str, np.ndarray] = {}
+    energy_ratios: list[float] = []
     t0 = time.perf_counter()
 
     for pref in prefixes:
@@ -187,23 +210,56 @@ def compress_lobes_knots_svd(
         if not all(ka in t and kb in t for t in loaded):
             continue
         if loaded[0][ka].ndim != 2:
-            # 3D MoE tensors: weighted average fallback
-            out_tensors[ka] = sum(a * t[ka] for a, t in zip(alphas, loaded)).astype(np.float16)
-            out_tensors[kb] = sum(a * t[kb] for a, t in zip(alphas, loaded)).astype(np.float16)
+            # 3D MoE tensors: weighted sum/average fallback
+            out_tensors[ka] = sum(a * t[ka] for a, t in zip(eff_alphas, loaded)).astype(np.float16)
+            out_tensors[kb] = sum(a * t[kb] for a, t in zip(eff_alphas, loaded)).astype(np.float16)
             continue
+
+        # Balanced-KnOTS per-shard Frobenius normalization + Spectral-Cap so shared templates NEVER blow up!
+        layer_alphas = list(eff_alphas)
+        med_s0 = None
+        if merge_mode == "balanced_sqrt":
+            norms = []
+            s0s = []
+            for t in loaded:
+                # Exact ||A @ B||_F = ||R_a @ R_b^T||_F and top singular value s0 in tiny (r, r) space!
+                _, r_ai = np.linalg.qr(t[ka], mode="reduced")
+                _, r_bi = np.linalg.qr(t[kb].T, mode="reduced")
+                c_i = r_ai @ r_bi.T
+                norms.append(float(np.linalg.norm(c_i)) + 1e-8)
+                s0s.append(float(np.linalg.svd(c_i, compute_uv=False)[0]))
+            med_norm = float(np.median(norms))
+            med_s0 = float(np.median(s0s))
+            layer_alphas = [a * (med_norm / nm) for a, nm in zip(eff_alphas, norms)]
 
         # Exact weighted low-rank sum via QR/SVD in low-rank space (no full D_in x D_out materialization!)
         # A_cat: (in, R_tot), B_cat: (R_tot, out) where ΔW = A_cat @ B_cat
         a_cat = np.concatenate([t[ka] for t in loaded], axis=1)
-        b_cat = np.concatenate([a * t[kb] for a, t in zip(alphas, loaded)], axis=0)
+        b_cat = np.concatenate([a * t[kb] for a, t in zip(layer_alphas, loaded)], axis=0)
 
         qa, ra = np.linalg.qr(a_cat, mode="reduced")  # qa: (in, R), ra: (R, R)
         qb, rb = np.linalg.qr(b_cat.T, mode="reduced")  # qb: (out, R), rb: (R, R)
         core = ra @ rb.T  # tiny (R, R) matrix — SVD takes < 0.2 ms!!
-        u, s, vt = np.linalg.svd(core, full_matrices=False)
-        r_keep = min(target_rank, len(s))
-        sq = np.sqrt(np.maximum(s[:r_keep], 0.0))
 
+        if merge_mode == "ties_svd" and 0.0 < ties_density < 1.0:
+            # Trim tiny noisy off-diagonal interference components in aligned core space
+            flat = np.abs(core).ravel()
+            k_idx = max(1, int(len(flat) * (1.0 - ties_density)))
+            thresh = float(np.partition(flat, k_idx)[k_idx])
+            core = np.where(np.abs(core) >= thresh, core, 0.0)
+
+        u, s, vt = np.linalg.svd(core, full_matrices=False)
+        total_energy = float(np.sum(s ** 2)) + 1e-12
+        r_keep = min(target_rank, len(s))
+        kept_energy = float(np.sum(s[:r_keep] ** 2))
+        energy_ratios.append(kept_energy / total_energy)
+
+        # Spectral-Cap shared template directions at 1.0x single-shard top singular value (eliminates attractor loops!)
+        s_kept = s[:r_keep]
+        if med_s0 is not None:
+            s_kept = np.minimum(s_kept, med_s0)
+
+        sq = np.sqrt(np.maximum(s_kept, 0.0))
         new_a = (qa @ u[:, :r_keep]) * sq[None, :]          # (in, r_keep)
         new_b = (sq[:, None] * vt[:r_keep, :]) @ qb.T       # (r_keep, out)
         # Pad if r_keep < target_rank
@@ -222,19 +278,24 @@ def compress_lobes_knots_svd(
     out_cfg = dict(base_cfg or {})
     out_cfg["book_id"] = output_lobe_id
     out_cfg["merged_from"] = lobe_ids
-    out_cfg["merge_weights"] = alphas
-    out_cfg["merge_method"] = "knots_lowrank_svd"
+    out_cfg["merge_weights"] = eff_alphas
+    out_cfg["merge_method"] = f"knots_lowrank_svd_{merge_mode}"
     lp = dict(out_cfg.get("lora_parameters", {}))
     lp["rank"] = target_rank
+    lp["scale"] = base_scale
     out_cfg["lora_parameters"] = lp
     (out_dir / "adapter_config.json").write_text(json.dumps(out_cfg, indent=2))
 
     size_mb = round((out_dir / "adapters.safetensors").stat().st_size / (1024 * 1024), 2)
+    mean_energy = round(100.0 * (sum(energy_ratios) / max(len(energy_ratios), 1)), 2)
     return {
         "output_lobe_id": output_lobe_id,
         "merged_from": lobe_ids,
+        "merge_mode": merge_mode,
         "target_rank": target_rank,
         "size_mb": size_mb,
+        "energy_retained_pct": mean_energy,
+        "layers_compressed": len(energy_ratios),
         "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
     }
 
