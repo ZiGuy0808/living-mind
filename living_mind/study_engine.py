@@ -651,10 +651,11 @@ class StudyEngine:
                 f"Write 8 diverse, factual Q&A study cards covering EVERY specific character name, year, number, "
                 f"artifact, law, quote, location, and cause-and-effect in this chapter.\n"
                 f"STRICT RULES:\n"
-                f"1. NEVER ask for the title of the book or the title of the chapter.\n"
-                f"2. Use explicit full names (no vague pronouns like 'she' or 'it') and mention '{book_title}' in each question.\n"
-                f"3. Include BOTH forward questions (e.g. 'Who did X and in what year?') AND reverse questions (e.g. 'What is X known for?').\n"
-                f"4. Write concise, natural plain-English answers (1-2 sentences, do NOT wrap answers in single quotes).\n"
+                f"1. ONLY use facts explicitly stated in TEXT above — NEVER invent outside names, history, or facts.\n"
+                f"2. NEVER ask for the title of the book or the title of the chapter.\n"
+                f"3. Use explicit full names (no vague pronouns like 'she' or 'it') and mention '{book_title}' in each question.\n"
+                f"4. Include BOTH forward questions (e.g. 'Who did X and in what year?') AND reverse questions (e.g. 'What is X known for?').\n"
+                f"5. Write concise, natural plain-English answers (1-2 sentences, do NOT wrap answers in single quotes).\n"
                 f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
             )
             res = self.brain.generate_text(

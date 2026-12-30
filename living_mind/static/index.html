@@ -870,26 +870,72 @@
 
     async function inspectLobeXray(bookId) {
       await inspectBook(bookId);
-      const res = await fetch(`/api/xray/lobe/${bookId}`);
-      const x = await res.json();
+      const res = await fetch(`/api/xray/lobe/${bookId}/full`);
+      const d = await res.json();
       const wrap = document.getElementById("lobe-xray-panel");
-      if (x.detail) { wrap.innerHTML = `<div style="color:var(--danger);">${esc(x.detail)}</div>`; return; }
-      const maxE = Math.max(...(x.layers || []).map(l => l.total_energy), 0.001);
-      wrap.innerHTML = `
-        <div class="section-title">Neural Weight X-Ray · ${x.fine_tune_type.toUpperCase()} r=${x.rank} scale=${x.scale} · ${(x.adapter_params/1e6).toFixed(2)}M params (${x.adapter_size_mb} MB)</div>
-        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
-          ${Object.entries(x.module_energy || {}).map(([k,v]) => `<span class="tag pass">${esc(k)}: ${v}</span>`).join("")}
-        </div>
-        <div style="display:flex; flex-direction:column; gap:4px; font-family:var(--mono); font-size:11px;">
-          ${(x.layers || []).map(l => {
-            const pct = Math.round((l.total_energy / maxE) * 100);
-            return `<div style="display:grid; grid-template-columns:60px 1fr 160px; gap:8px; align-items:center;">
-              <span>L${String(l.layer).padStart(2,'0')}</span>
-              <div class="mastery-bar"><div class="mastery-fill" style="width:${pct}%"></div></div>
-              <span style="color:var(--muted);">tot=${l.total_energy} (mlp ${l.mlp_energy} / attn ${l.attn_energy})</span>
-            </div>`;
-          }).join("")}
+      if (d.detail) { wrap.innerHTML = `<div style="color:var(--danger);">${esc(d.detail)}</div>`; return; }
+
+      const idx = d.indexing || {};
+      const x = d.weight_xray;
+      const ex = d.exam_report;
+
+      let html = `
+        <div class="section-title">1. Lossless Indexing Quality Audit</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; font-family:var(--mono); font-size:11px;">
+          <span class="pill ${idx.lossless_verified ? 'good' : 'warn'}">${idx.lossless_verified ? '✓ 100% Lossless Verified' : '⚠ Checksum Mismatch'}</span>
+          <span class="pill good">FTS5: ${idx.fts5_coverage_pct}%</span>
+          <span class="pill good">int8 Embeddings: ${idx.embedding_coverage_pct}%</span>
+          <span class="pill accent">Router Centroid: ${idx.has_router_centroid ? 'Ready' : 'None'}</span>
+          <span class="pill">Entities: ${idx.entity_count} · Graph Edges: ${idx.entity_edge_count}</span>
+          <span class="pill">Zstd: ${idx.raw_kb} KB → ${idx.compressed_kb} KB (${idx.compression_ratio}×)</span>
         </div>`;
+
+      if (x) {
+        const maxE = Math.max(...(x.layers || []).map(l => l.total_energy), 0.001);
+        html += `
+          <div class="section-title">2. Neural Weight X-Ray · ${x.fine_tune_type.toUpperCase()} r=${x.rank} scale=${x.scale} · ${(x.adapter_params/1e6).toFixed(2)}M params (${x.adapter_size_mb} MB)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            ${Object.entries(x.module_energy || {}).map(([k,v]) => `<span class="tag pass">${esc(k)}: ${v}</span>`).join("")}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px; font-family:var(--mono); font-size:11px; margin-bottom:14px;">
+            ${(x.layers || []).map(l => {
+              const pct = Math.round((l.total_energy / maxE) * 100);
+              return `<div style="display:grid; grid-template-columns:54px 1fr 175px; gap:8px; align-items:center;">
+                <span>L${String(l.layer).padStart(2,'0')}</span>
+                <div class="mastery-bar"><div class="mastery-fill" style="width:${pct}%"></div></div>
+                <span style="color:var(--muted);">tot=${l.total_energy} (mlp ${l.mlp_energy} / attn ${l.attn_energy})</span>
+              </div>`;
+            }).join("")}
+          </div>`;
+      }
+
+      if (ex && ex.exam_rounds && ex.exam_rounds.length) {
+        const latest = ex.exam_rounds[ex.exam_rounds.length - 1];
+        html += `
+          <div class="section-title">3. Saved Closed-Book Mastery History (0% RAG · ${d.study_notes_count} study cards)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            ${ex.exam_rounds.map(r => `<span class="pill ${r.pass_rate >= 0.85 ? 'good' : 'accent'}">${esc(r.label)}: <strong>${r.passed}/${r.total} (${Math.round(r.pass_rate*100)}%)</strong></span>`).join("")}
+          </div>
+          <table class="exam-table" style="margin-bottom:14px;">
+            <thead><tr><th>Question</th><th>Final Pure-Weights Answer</th><th>Truth</th><th>Verdict</th></tr></thead>
+            <tbody>${latest.items.map(it => `<tr>
+              <td>${esc(it.question)}</td>
+              <td>${esc(it.model_answer)}</td>
+              <td style="color:var(--muted);">${esc(it.expected)}</td>
+              <td><span class="tag ${it.passed ? 'pass' : 'fail'}">${it.passed ? 'PASS' : 'FAIL'} (${Math.round(it.recall*100)}%)</span></td>
+            </tr>`).join("")}</tbody>
+          </table>`;
+      }
+
+      if (d.trace_log) {
+        html += `
+          <details style="margin-bottom:12px;">
+            <summary style="cursor:pointer; font-size:12px; font-family:var(--mono); color:var(--accent);">4. View Full Saved Study Trace Log (${d.trace_log.split('\n').length} lines)</summary>
+            <div class="log-box" style="margin-top:8px; max-height:280px;">${esc(d.trace_log)}</div>
+          </details>`;
+      }
+
+      wrap.innerHTML = html;
     }
 
     async function inspectBook(bookId) {

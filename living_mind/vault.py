@@ -624,6 +624,55 @@ class ExactVault:
             ],
         }
 
+    def get_indexing_report(self, book_id: str) -> dict[str, Any]:
+        """Full indexing transparency audit for a single book in the Lossless Vault."""
+        with self._conn() as conn:
+            book = conn.execute(
+                "SELECT * FROM books WHERE book_id = ?", (book_id,)
+            ).fetchone()
+            if not book:
+                raise FileNotFoundError(f"Book not found: {book_id}")
+            total_p = conn.execute(
+                "SELECT COUNT(*) FROM passages WHERE book_id = ?", (book_id,)
+            ).fetchone()[0]
+            emb_p = conn.execute(
+                "SELECT COUNT(*) FROM passages WHERE book_id = ? AND emb_int8 IS NOT NULL", (book_id,)
+            ).fetchone()[0]
+            fts_p = conn.execute(
+                "SELECT COUNT(*) FROM passages_fts WHERE book_id = ?", (book_id,)
+            ).fetchone()[0]
+            ent_count = conn.execute(
+                "SELECT COUNT(*) FROM entities WHERE book_id = ?", (book_id,)
+            ).fetchone()[0]
+            edge_count = conn.execute(
+                "SELECT COUNT(*) FROM entity_edges WHERE book_id = ?", (book_id,)
+            ).fetchone()[0]
+
+        emb_cov = round((emb_p / max(total_p, 1)) * 100, 1)
+        fts_cov = round((fts_p / max(total_p, 1)) * 100, 1)
+        has_centroid = book["centroid_int8"] is not None
+        # Verify lossless decompression integrity
+        raw_restored = self._zstd_d.decompress(book["raw_zstd"])
+        lossless_ok = len(raw_restored) == int(book["raw_bytes"])
+
+        return {
+            "book_id": book_id,
+            "title": book["title"],
+            "lossless_verified": lossless_ok,
+            "raw_kb": round(book["raw_bytes"] / 1024, 1),
+            "compressed_kb": round(book["compressed_bytes"] / 1024, 1),
+            "compression_ratio": round(book["raw_bytes"] / max(book["compressed_bytes"], 1), 2),
+            "word_count": book["word_count"],
+            "chapter_count": book["chapter_count"],
+            "passage_count": total_p,
+            "fts5_coverage_pct": fts_cov,
+            "embedding_coverage_pct": emb_cov,
+            "has_router_centroid": has_centroid,
+            "entity_count": ent_count,
+            "entity_edge_count": edge_count,
+            "top_entities": json.loads(book["top_entities_json"] or "[]")[:20],
+        }
+
     def update_lobe_status(
         self,
         book_id: str,

@@ -213,6 +213,53 @@ def xray_lobe(book_id: str):
         raise HTTPException(status_code=404, detail=str(e))
 
 
+@app.get("/api/xray/lobe/{book_id}/full")
+def xray_lobe_full(book_id: str):
+    """Full transparent Lobe Report Card: Indexing Audit + Weight X-Ray + Closed-Book Exam + Study Trace."""
+    import json
+
+    book = vault.get_book(book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+    indexing = vault.get_indexing_report(book_id)
+
+    weight_xray = None
+    try:
+        weight_xray = brain.inspect_lobe_weights(book_id)
+    except FileNotFoundError:
+        pass
+
+    lobe_dir = LOBES_DIR / book_id
+    exam_report = None
+    if (lobe_dir / "exam_report.json").exists():
+        exam_report = json.loads((lobe_dir / "exam_report.json").read_text())
+
+    trace_text = ""
+    if (lobe_dir / "study_trace.log").exists():
+        trace_text = (lobe_dir / "study_trace.log").read_text(encoding="utf-8", errors="replace")
+
+    notes_count = 0
+    notes_sample = []
+    if (lobe_dir / "study_notes.jsonl").exists():
+        lines = (lobe_dir / "study_notes.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()
+        notes_count = len(lines)
+        for ln in lines[:12]:
+            try:
+                notes_sample.append(json.loads(ln))
+            except Exception:
+                pass
+
+    return {
+        "book": book,
+        "indexing": indexing,
+        "weight_xray": weight_xray,
+        "exam_report": exam_report,
+        "study_notes_count": notes_count,
+        "study_notes_sample": notes_sample,
+        "trace_log": trace_text,
+    }
+
+
 @app.get("/api/xray/active")
 def xray_active():
     return brain.active_architecture_xray()
