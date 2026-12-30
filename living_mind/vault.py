@@ -35,6 +35,9 @@ STOPWORDS = {
     "very", "just", "more", "most", "some", "such", "only", "other", "each",
     "your", "ours", "ourselves", "himself", "herself", "itself", "will", "shall",
     "unto", "upon", "said", "says", "chapter", "book", "page", "part", "section",
+    "every", "during", "unlike", "following", "against", "avoid", "remember",
+    "moving", "games", "members", "citizens", "forty", "seven", "three", "first",
+    "second", "third", "within", "without", "because", "however", "although",
 }
 
 CHAPTER_RE = re.compile(

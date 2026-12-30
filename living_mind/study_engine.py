@@ -639,12 +639,12 @@ class StudyEngine:
             train_ds = CacheDataset(ChatDataset(train_records, tokenizer, mask_prompt=True))
             val_ds = CacheDataset(ChatDataset(val_records, tokenizer, mask_prompt=True))
 
-            peak_lr = cfg.learning_rate * (0.75 if resume else 1.0)
-            warmup_steps = max(3, min(8, iters // 6))
+            peak_lr = cfg.learning_rate * (0.45 if resume else 1.0)
+            warmup_steps = max(3, min(8, iters // 5))
             warmup = optim.schedulers.linear_schedule(peak_lr * 0.1, peak_lr, warmup_steps)
-            cosine = optim.schedulers.cosine_decay(peak_lr, max(1, iters - warmup_steps), peak_lr * 0.1)
+            cosine = optim.schedulers.cosine_decay(peak_lr, max(1, iters - warmup_steps), peak_lr * 0.15)
             lr_sched = optim.schedulers.join_schedules([warmup, cosine], [warmup_steps])
-            optimizer = optim.AdamW(learning_rate=lr_sched, weight_decay=0.01)
+            optimizer = optim.AdamW(learning_rate=lr_sched, weight_decay=0.02)
 
             training_args = TrainingArgs(
                 batch_size=cfg.batch_size,
@@ -733,6 +733,15 @@ class StudyEngine:
             exam, lobe_weights={job.book_id: 1.0}, label="After SEAL Study", job=job
         )
 
+        # Best-checkpoint guard: never allow an RLVR round to regress below our best closed-book score!
+        import shutil
+        adapter_file = LOBES_DIR / job.book_id / "adapters" / "adapters.safetensors"
+        best_file = LOBES_DIR / job.book_id / "adapters" / "best_adapters.safetensors"
+        best_score = (cur_res["pass_rate"], cur_res["avg_recall"])
+        best_res = cur_res
+        if adapter_file.exists():
+            shutil.copy2(adapter_file, best_file)
+
         for rl_round in range(1, cfg.max_rl_rounds + 1):
             if cur_res["pass_rate"] >= cfg.mastery_target:
                 job.log(
@@ -749,9 +758,13 @@ class StudyEngine:
             corrective_records = self._generate_targeted_weak_spot_notes(
                 job.book_title, exam_by_id, missed, passed, job
             )
+            # Mix corrective notes WITH broad SEAL notes + general replay to prevent repetition collapse!
+            mixed_rl_records = corrective_records + random.Random(100 + rl_round).sample(
+                study_records, k=min(len(study_records), max(12, len(corrective_records)))
+            )
             size_mb = self._train_isolated_lobe(
                 book_id=job.book_id,
-                dataset_records=corrective_records,
+                dataset_records=mixed_rl_records,
                 cfg=cfg,
                 iters=cfg.rl_iters_per_round,
                 resume=True,
@@ -764,6 +777,25 @@ class StudyEngine:
                 label=f"After RLVR Round {rl_round}",
                 job=job,
             )
+            cand_score = (cur_res["pass_rate"], cur_res["avg_recall"])
+            if cand_score >= best_score:
+                best_score = cand_score
+                best_res = cur_res
+                if adapter_file.exists():
+                    shutil.copy2(adapter_file, best_file)
+            else:
+                job.log(
+                    f"RLVR Round {rl_round} regressed ({int(cur_res['pass_rate']*100)}% < best {int(best_res['pass_rate']*100)}%); "
+                    f"restoring best isolated checkpoint."
+                )
+                if best_file.exists():
+                    shutil.copy2(best_file, adapter_file)
+                    cur_res = best_res
+
+        if best_file.exists():
+            shutil.copy2(best_file, adapter_file)
+            best_file.unlink(missing_ok=True)
+        cur_res = best_res
 
         # Seal the isolated lobe permanently on disk
         job.mastery_post = cur_res["pass_rate"]

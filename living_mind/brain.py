@@ -12,7 +12,7 @@ import mlx.core as mx
 import mlx.nn as nn
 from mlx.utils import tree_flatten, tree_unflatten
 from mlx_lm import generate, load
-from mlx_lm.sample_utils import make_sampler
+from mlx_lm.sample_utils import make_logits_processors, make_sampler
 from mlx_lm.tuner.dora import DoRAEmbedding, DoRALinear
 from mlx_lm.tuner.lora import LoRAEmbedding, LoRALinear, LoRASwitchLinear
 from mlx_lm.tuner.utils import linear_to_lora_layers, load_adapters
@@ -269,6 +269,7 @@ class LivingBrain:
             swap_info = self.activate_lobes(lobe_weights or {})
             prompt = format_chat_prompt(tokenizer, messages, enable_thinking=enable_thinking)
             sampler = make_sampler(temp=temp, top_p=0.9)
+            logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
 
             t0 = time.perf_counter()
             raw_out = generate(
@@ -277,6 +278,7 @@ class LivingBrain:
                 prompt=prompt,
                 max_tokens=max_tokens,
                 sampler=sampler,
+                logits_processors=logits_processors,
                 verbose=False,
             )
             elapsed = max(time.perf_counter() - t0, 1e-4)

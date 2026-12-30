@@ -41,13 +41,16 @@ def main() -> None:
         fine_tune_type="lora",
         rank=16,
         scale=16.0,
+        dropout=0.05,
         num_layers=16,
-        learning_rate=1.2e-4,
-        initial_iters=50,
-        max_rl_rounds=2,
-        rl_iters_per_round=35,
+        learning_rate=8e-5,
+        batch_size=2,
+        grad_checkpoint=False,
+        initial_iters=45,
+        max_rl_rounds=3,
+        rl_iters_per_round=25,
         exam_questions=6,
-        mastery_target=0.83,
+        mastery_target=0.99,
     )
     job1 = engine.run_study_sync(b1["book_id"], cfg1)
     for line in job1.logs:
@@ -63,13 +66,16 @@ def main() -> None:
         fine_tune_type="lora",
         rank=16,
         scale=16.0,
+        dropout=0.05,
         num_layers=16,
-        learning_rate=1.2e-4,
+        learning_rate=8e-5,
+        batch_size=2,
+        grad_checkpoint=False,
         initial_iters=35,
-        max_rl_rounds=1,
-        rl_iters_per_round=25,
+        max_rl_rounds=2,
+        rl_iters_per_round=20,
         exam_questions=4,
-        mastery_target=0.85,
+        mastery_target=0.99,
     )
     job2 = engine.run_study_sync(b2["book_id"], cfg2)
     print(
