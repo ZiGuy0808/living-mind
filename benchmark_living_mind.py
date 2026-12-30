@@ -38,20 +38,21 @@ def main() -> None:
 
     print("\n=== 2. SEAL + RLVR CLOSED-BOOK STUDY ON UNSEEN BOOK (AETHELGARD) ===")
     cfg1 = StudyConfig(
-        fine_tune_type="lora",
         rank=16,
-        scale=16.0,
+        scale=2.0,
         dropout=0.05,
         num_layers=16,
-        learning_rate=9e-5,
+        learning_rate=1.0e-4,
+        rl_learning_rate=4.5e-5,
         batch_size=1,
         grad_accumulation_steps=2,
         grad_checkpoint=True,
-        initial_iters=48,
+        initial_iters=60,
         max_rl_rounds=3,
-        rl_iters_per_round=22,
+        rl_iters_per_round=30,
         exam_questions=6,
         mastery_target=0.99,
+        use_context_distillation=True,
     )
     job1 = engine.run_study_sync(b1["book_id"], cfg1)
     print(
@@ -62,20 +63,21 @@ def main() -> None:
 
     print("\n=== 3. SEAL + RLVR STUDY ON BOOK 2 (CHESS MANUAL) ===")
     cfg2 = StudyConfig(
-        fine_tune_type="lora",
         rank=16,
-        scale=16.0,
+        scale=2.0,
         dropout=0.05,
         num_layers=16,
-        learning_rate=9e-5,
+        learning_rate=1.0e-4,
+        rl_learning_rate=4.5e-5,
         batch_size=1,
         grad_accumulation_steps=2,
         grad_checkpoint=True,
-        initial_iters=36,
+        initial_iters=40,
         max_rl_rounds=2,
-        rl_iters_per_round=18,
+        rl_iters_per_round=24,
         exam_questions=4,
         mastery_target=0.99,
+        use_context_distillation=True,
     )
     job2 = engine.run_study_sync(b2["book_id"], cfg2)
     print(

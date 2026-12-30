@@ -226,13 +226,14 @@ class LivingBrain:
                     continue
                 leaf = key.rsplit(".", 1)[-1]
                 if leaf == "lora_a":
-                    # shape: (in_dims, rank) -> concat along axis=1
+                    # LoRALinear: (in_dims, r) -> axis=1 | LoRASwitchLinear (MoE 3D): (experts, r, in_dims) -> axis=1
                     arr = mx.concatenate([t[key] for _, _, t in loaded_tensors], axis=1)
                 elif leaf == "lora_b":
-                    # shape: (rank, out_dims) -> scale each by alpha_i and concat along axis=0
+                    # LoRALinear: (r, out_dims) -> axis=0 | LoRASwitchLinear (MoE 3D): (experts, out_dims, r) -> axis=2
+                    concat_axis = 2 if loaded_tensors[0][2][key].ndim == 3 else 0
                     arr = mx.concatenate(
                         [t[key] * mx.array(alpha, dtype=t[key].dtype) for _, alpha, t in loaded_tensors],
-                        axis=0,
+                        axis=concat_axis,
                     )
                 elif leaf == "m":
                     # DoRA magnitude vector: weighted average

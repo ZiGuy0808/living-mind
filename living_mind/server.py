@@ -33,12 +33,14 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 class StudyRequest(BaseModel):
     fine_tune_type: str = "lora"
     rank: int = 16
+    scale: float = 2.0
     num_layers: int = 16
-    initial_iters: int = 50
-    max_rl_rounds: int = 2
-    rl_iters_per_round: int = 35
-    exam_questions: int = 8
-    mastery_target: float = 0.85
+    initial_iters: int = 60
+    max_rl_rounds: int = 3
+    rl_iters_per_round: int = 30
+    exam_questions: int = 6
+    mastery_target: float = 0.99
+    use_context_distillation: bool = True
 
 
 class ChatRequest(BaseModel):
@@ -171,15 +173,16 @@ def start_study(book_id: str, req: StudyRequest):
     if not vault.get_book(book_id):
         raise HTTPException(status_code=404, detail="Book not found")
     cfg = StudyConfig(
-        fine_tune_type=req.fine_tune_type,
+        fine_tune_type="lora",
         rank=req.rank,
-        scale=float(req.rank),
+        scale=req.scale,
         num_layers=req.num_layers,
         initial_iters=req.initial_iters,
         max_rl_rounds=req.max_rl_rounds,
         rl_iters_per_round=req.rl_iters_per_round,
         exam_questions=req.exam_questions,
         mastery_target=req.mastery_target,
+        use_context_distillation=req.use_context_distillation,
     )
     job = study_engine.start_study_async(book_id, cfg)
     return {"job": job.to_dict()}

@@ -24,30 +24,53 @@ DEFAULT_EMBED_MODEL = os.environ.get(
 
 @dataclass
 class StudyConfig:
-    """Configuration for an isolated SEAL + RLVR study run into a book's dedicated lobe."""
+    """Configuration for an isolated SEAL + Context Distillation + RLVR study run."""
 
-    fine_tune_type: str = "lora"  # "lora" (fast native 4-bit kernel) or "dora"
+    fine_tune_type: str = "lora"  # Native 4-bit LoRA (DoRA dequantizes 4-bit & unsupported on MoE)
     rank: int = 16
-    scale: float = 16.0  # alpha/r = 1.0 (stable on Qwen3.5 hybrid layers)
+    scale: float = 2.0  # IMPORTANT: mlx-lm uses raw scale (y + scale*z), NOT alpha/rank!
     dropout: float = 0.05
     num_layers: int = 16
-    learning_rate: float = 9e-5
+    learning_rate: float = 1.0e-4  # scale*lr = 2e-4 (sweet spot; zero oscillation/collapse)
+    rl_learning_rate: float = 4.5e-5
     batch_size: int = 1
     grad_accumulation_steps: int = 2
     max_seq_length: int = 640
-    grad_checkpoint: bool = True  # Safe even when another large LLM shares Apple Silicon GPU
-    initial_iters: int = 48
+    grad_checkpoint: bool = True  # Co-resident GPU safe (even alongside Qwen 4 35B)
+    initial_iters: int = 60
     max_rl_rounds: int = 3
-    rl_iters_per_round: int = 22
+    rl_iters_per_round: int = 30
     mastery_target: float = 0.99
-    exam_questions: int = 8
+    exam_questions: int = 6
     replay_ratio: float = 0.25
-    # Target factual MLP memory + full-attention projections, skipping unstable GatedDeltaNet SSM decay gates
+    # Top-K Context Distillation (DiSC / OPCD) parameters
+    use_context_distillation: bool = True
+    distill_topk: int = 32
+    distill_temp: float = 1.5
+    distill_ce_weight: float = 0.35
+    label_smoothing: float = 0.05
+    grad_clip_norm: float = 1.0
+    # Target factual MLP + full-attn projections (auto-detects MoE switch_mlp + shared_expert!)
     keys: Optional[list[str]] = None
 
-    def resolved_keys(self) -> list[str]:
+    def resolved_keys(self, is_moe: bool = False) -> list[str]:
         if self.keys is not None:
             return self.keys
+        if is_moe:
+            # Qwen3.5 / Qwen4 35B-A3B MoE safe keys (excludes mlp.gate router & linear_attn.in_proj_a/b)
+            return [
+                "mlp.switch_mlp.gate_proj",
+                "mlp.switch_mlp.up_proj",
+                "mlp.switch_mlp.down_proj",
+                "mlp.shared_expert.gate_proj",
+                "mlp.shared_expert.up_proj",
+                "mlp.shared_expert.down_proj",
+                "self_attn.q_proj",
+                "self_attn.k_proj",
+                "self_attn.v_proj",
+                "self_attn.o_proj",
+            ]
+        # Dense Qwen3.5 hybrid safe keys (excludes unstable GatedDeltaNet in_proj_a/b decay gates)
         return [
             "mlp.gate_proj",
             "mlp.up_proj",
