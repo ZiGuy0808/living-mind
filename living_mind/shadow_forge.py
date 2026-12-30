@@ -242,11 +242,37 @@ def extract_agent_artifacts(raw_text: str) -> dict[str, Any]:
     }
 
 
-def compress_teacher_for_student(raw_text: str, max_think_chars: int = 700) -> str:
+def compact_html_for_training(html: str) -> str:
+    """Safely strip blank lines & full-line JS comments to keep 100/100 games compact without breaking JS."""
+    lines = []
+    for ln in html.splitlines():
+        s = ln.strip()
+        if not s or s.startswith("//"):
+            continue
+        lines.append(s)
+    compacted = "\n".join(lines)
+    # Verify compacted JS still passes node --check; fall back to original if anything looks off
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", compacted, re.DOTALL | re.IGNORECASE)
+    if scripts:
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+            tf.write("\n".join(scripts))
+            tmp = Path(tf.name)
+        try:
+            proc = subprocess.run(["node", "--check", str(tmp)], capture_output=True, timeout=5)
+            if proc.returncode != 0:
+                return html
+        except Exception:
+            return html
+        finally:
+            tmp.unlink(missing_ok=True)
+    return compacted
+
+
+def compress_teacher_for_student(raw_text: str, max_think_chars: int = 550) -> str:
     """
     CRISP / Agent Distillation (2025-2026):
-    Compress verbose 552B <think> monologues into a crisp <=160-word architectural plan
-    while keeping <tool_call> + complete game.html + closing summary 100% intact (zero EOS truncation!).
+    Compress verbose 552B <think> monologues into a crisp <=120-word architectural plan
+    and safely compact blank lines/comments in game.html so <tool_call> + <EOS> are NEVER truncated!
     """
     art = extract_agent_artifacts(raw_text)
     if not art["html"]:
@@ -264,10 +290,11 @@ def compress_teacher_for_student(raw_text: str, max_think_chars: int = 700) -> s
         think = "\n".join(kept) if kept else think[:max_think_chars].rsplit(" ", 1)[0]
     if not think:
         think = "- Delta-time requestAnimationFrame physics, READY/PLAYING/GAME_OVER FSM, forgiving hitboxes, particles, and WebAudio SFX."
+    clean_html = compact_html_for_training(art["html"])
     return (
         f"<think>\n{think}\n</think>\n\n"
         f'<tool_call name="write_file" path="game.html">\n'
-        f"{art['html']}\n"
+        f"{clean_html}\n"
         f"</tool_call>\n\n"
         f"Verified self-contained game.html with delta-time loop, state machine, collision checks, localStorage score, and WebAudio SFX."
     )
@@ -444,7 +471,7 @@ class ShadowBuildForge:
         self.brain = brain
         self.gpu_lease = OneModelGPULease()
 
-    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 3400) -> dict[str, Any]:
+    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 4400) -> dict[str, Any]:
         return self.brain.generate_text(
             messages=[
                 {"role": "system", "content": AGENT_GAME_SYSTEM_PROMPT},
@@ -524,8 +551,8 @@ class ShadowBuildForge:
                 strip_adapter_layers(model)
 
                 is_moe = _detect_is_moe(model)
-                # Optimal Skill-Lobe config (LoRA Without Regret): r=8, scale=2.0, max_seq_length=3800 (zero </tool_call> clipping!)
-                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=8e-5, max_seq_length=3800)
+                # Optimal Skill-Lobe config (LoRA Without Regret): r=8, scale=2.0, max_seq_length=4800 (zero </tool_call> clipping!)
+                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=1.0e-4, max_seq_length=4800)
                 resolved_keys = cfg.resolved_keys(is_moe=is_moe)
                 lora_params = {
                     "rank": cfg.rank,
@@ -571,8 +598,8 @@ class ShadowBuildForge:
                     if tokenizer.eos_token_id is not None and c_ids[-1] != tokenizer.eos_token_id:
                         log(f"  [WARN] Skipped truncated Chosen pair for {p['task_id']} ({len(c_ids)} toks)")
                         continue
-                    # Add pair twice so full agentic code trajectories get strong signal
-                    for _ in range(2):
+                    # Add pair 4x so full agentic <think>+<tool_call>+code trajectories dominate over short prose replay!
+                    for _ in range(4):
                         dataset.append(
                             {
                                 "kind": "orpo_pair",
@@ -824,6 +851,113 @@ class ShadowBuildForge:
         }
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
         log(f"\n=== COMPLETE ===\n{json.dumps(summary, indent=2)}")
+        return summary
+
+    def replay_orpo_from_saved_run(
+        self,
+        run_dir: Path,
+        lobe_id: str = "game_craft_deepseek",
+        iters: int = 36,
+    ) -> dict[str, Any]:
+        """
+        $0 API Replay: Re-train isolated ORPO directly from already-saved 100/100 Teacher games
+        and Student BEFORE attempts in `run_dir`, then re-run AFTER Flappy Bird + UNSEEN Asteroid Dodger!
+        """
+        run_dir = Path(run_dir)
+        trace_log = run_dir / "forge_replay_trace.log"
+        trace_log.write_text("", encoding="utf-8")
+
+        def log(msg: str):
+            line = f"[{time.strftime('%H:%M:%S')}] {msg}"
+            print(line, flush=True)
+            with trace_log.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+
+        student_before: dict[str, Any] = {}
+        teacher_runs: dict[str, Any] = {}
+        pref_pairs: list[dict[str, Any]] = []
+
+        for task in CURRICULUM_TASKS + [UNSEEN_TEST_TASK]:
+            bf = run_dir / f"raw_before_{task['id']}.txt"
+            raw_b = bf.read_text(encoding="utf-8") if bf.exists() else ""
+            student_before[task["id"]] = {"raw": raw_b, "eval": evaluate_game_html(raw_b)}
+
+        for task in CURRICULUM_TASKS:
+            tf = run_dir / f"raw_teacher_{task['id']}.txt"
+            if not tf.exists():
+                continue
+            raw_t = tf.read_text(encoding="utf-8")
+            t_ev = evaluate_game_html(raw_t)
+            teacher_runs[task["id"]] = {"raw": raw_t, "eval": t_ev}
+            s_ev = student_before[task["id"]]["eval"]
+            if t_ev["js_syntax_valid"] and t_ev["score"] >= s_ev["score"] + 10:
+                clean_chosen = compress_teacher_for_student(raw_t)
+                pref_pairs.append(
+                    {
+                        "task_id": task["id"],
+                        "prompt": task["prompt"],
+                        "chosen": clean_chosen,
+                        "rejected": student_before[task["id"]]["raw"],
+                    }
+                )
+                log(
+                    f"Loaded saved 100/100 pair '{task['id']}': "
+                    f"teacher={t_ev['score']} vs before={s_ev['score']} | compacted_chosen={len(clean_chosen)} chars"
+                )
+
+        # Keep craft lessons minimal (2 high-signal protocol cards) so ORPO focuses 80% on full playable code + tool calls!
+        lessons = [
+            {
+                "q": "When asked to build an HTML5 game, what exact protocol must you output?",
+                "a": "Always output a short <think> plan (4-6 bullets), followed immediately by <tool_call name=\"write_file\" path=\"game.html\"> containing the complete self-contained HTML5 Canvas game with delta-time loop, FSM, WebAudio SFX, and localStorage best score, closing with </tool_call>.",
+            }
+        ]
+
+        train_meta = self._train_orpo_lobe(lobe_id, pref_pairs, lessons, trace_log, iters=iters)
+
+        log("\n=== PHASE 4 (REPLAY): AFTER TEST (PURE `game_craft_deepseek` LOBE WEIGHTS, 0 TEACHER, 0 RAG!) ===")
+        student_after: dict[str, Any] = {}
+        with self.gpu_lease.acquire("student_after_replay", self.brain.model_id):
+            for task in [CURRICULUM_TASKS[0], UNSEEN_TEST_TASK]:
+                out = self._run_student(task["prompt"], lobe_weights={lobe_id: 1.0})
+                (run_dir / f"raw_after_{task['id']}.txt").write_text(out["text"], encoding="utf-8")
+                ev = evaluate_game_html(out["text"])
+                student_after[task["id"]] = {"raw": out["text"], "eval": ev, "tok_s": out["tok_per_s"]}
+                if ev["html"]:
+                    (run_dir / f"after_{task['id']}.html").write_text(ev["html"], encoding="utf-8")
+                b_sc = student_before[task["id"]]["eval"]["score"]
+                log(
+                    f"  [AFTER]  {task['title']:<28} | score={b_sc:3d} -> {ev['score']:3d}/100 "
+                    f"| js_ok={ev['js_syntax_valid']} | tool_ok={ev['tool_valid']} | html={ev['html_len']}c | {out['tok_per_s']} tok/s"
+                )
+                log(f"           checks: { {k: v['passed'] for k, v in ev['checks'].items()} }")
+
+        self.vault.update_lobe_status(
+            lobe_id,
+            status="sealed",
+            mastery_pre=student_before["flappy_bird"]["eval"]["score"] / 100.0,
+            mastery_post=student_after["flappy_bird"]["eval"]["score"] / 100.0,
+            meta={
+                "adapter_size_mb": train_meta["size_mb"],
+                "training_method": "shadow_build_orpo",
+                "unseen_pre": student_before["unseen_asteroid_dodger"]["eval"]["score"],
+                "unseen_post": student_after["unseen_asteroid_dodger"]["eval"]["score"],
+                "arena_html": str(run_dir / "arena.html"),
+            },
+        )
+        self._write_arena_html(run_dir, student_before, student_after, teacher_runs)
+        summary = {
+            "run_dir": str(run_dir),
+            "arena_html": str(run_dir / "arena.html"),
+            "flappy_before": student_before["flappy_bird"]["eval"]["score"],
+            "flappy_after": student_after["flappy_bird"]["eval"]["score"],
+            "flappy_teacher": teacher_runs["flappy_bird"]["eval"]["score"],
+            "unseen_before": student_before["unseen_asteroid_dodger"]["eval"]["score"],
+            "unseen_after": student_after["unseen_asteroid_dodger"]["eval"]["score"],
+            "lobe_size_mb": train_meta["size_mb"],
+        }
+        (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+        log(f"\n=== REPLAY COMPLETE ===\n{json.dumps(summary, indent=2)}")
         return summary
 
     def _write_arena_html(
