@@ -138,11 +138,15 @@ class IQSocietyEngine:
             # Step 3: Surgical Local Revision + Hard Monotonicity Rollback Guard
             if critique["verdict"] == "REVISE_LOCAL" or (current["eval"]["score"] < 90 and critique["verdict"] != "SHIP"):
                 failed_list = [f"- {k}: {v['desc']}" for k, v in current["eval"]["checks"].items() if not v["passed"]]
+                draft_snippet = (current["eval"]["html"] or current["raw"])[:9500]
                 rev_prompt = (
                     f"Original request:\n{task_prompt}\n\n"
-                    f"Fix ONLY these issues identified by the sandbox + critic:\n"
+                    f"Previous draft (score={current['eval']['score']}/100, runtime_ok={current['eval']['runtime_ok']}, "
+                    f"error={current['eval']['js_error'] or current['eval']['runtime_error'] or 'none'}):\n"
+                    f"```html\n{draft_snippet}\n```\n\n"
+                    f"Fix ONLY these exact issues identified by the sandbox + critic:\n"
                     f"{critique['issues'] or chr(10).join(failed_list)}\n\n"
-                    f"Output the complete, clean <think> + <tool_call name=\"write_file\" path=\"game.html\">...</tool_call>."
+                    f"Output the complete, fixed <think> + <tool_call name=\"write_file\" path=\"game.html\">...</tool_call>."
                 )
                 rev_out = self.brain.generate_text(
                     messages=[

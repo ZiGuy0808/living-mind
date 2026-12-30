@@ -11,15 +11,60 @@ from typing import Any, Optional
 import mlx.core as mx
 import mlx.nn as nn
 from mlx.utils import tree_flatten, tree_unflatten
+import mlx_lm.models as _mlx_models
 from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_logits_processors, make_sampler
 from mlx_lm.tuner.dora import DoRAEmbedding, DoRALinear
 from mlx_lm.tuner.lora import LoRAEmbedding, LoRALinear, LoRASwitchLinear
 from mlx_lm.tuner.utils import linear_to_lora_layers, load_adapters
 
+# Native Qwen4-35B-A3B (`qwen4_moe`) registration + PR #2207 stop_gradient(ids) fix for LoRA grad checkpointing
+_mlx_models.MODEL_REMAPPING.setdefault("qwen4_moe", "qwen4_exp")
+try:
+    from mlx_lm.models.qwen4_exp import layers as _q4_layers
+
+    if not getattr(_q4_layers.DecoderLayer, "_lm_stop_grad_patched", False):
+        _orig_q4_call = _q4_layers.DecoderLayer.__call__
+
+        def _patched_q4_call(self, h, *, mask, conv_mask, cache, ids):
+            return _orig_q4_call(
+                self, h, mask=mask, conv_mask=conv_mask, cache=cache, ids=mx.stop_gradient(ids)
+            )
+
+        _q4_layers.DecoderLayer.__call__ = _patched_q4_call
+        _q4_layers.DecoderLayer._lm_stop_grad_patched = True
+except Exception:
+    pass
+
 from .config import DEFAULT_MODEL_ID, FUSED_DIR, LOBES_DIR, SCRATCH_DIR, ensure_dirs
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+
+
+def enable_training_grad_checkpoint(model: nn.Module) -> None:
+    """
+    Safe training-only gradient checkpointing: wraps DecoderLayer.__call__ with mx.checkpoint
+    STRICTLY when `self.training` is True, so post-training `generate_text()` runs at 100% full speed
+    with ZERO checkpoint overhead!
+    """
+    layer_cls = type(model.layers[0])
+    if getattr(layer_cls, "_living_mind_safe_ckpt", False):
+        return
+    orig_call = layer_cls.__call__
+
+    def _safe_ckpt_call(self, *args, **kwargs):
+        if not self.training:
+            return orig_call(self, *args, **kwargs)
+        from mlx_lm.tuner.trainer import grad_checkpoint
+
+        def _inner(params, *a, **kw):
+            self.update(params)
+            return orig_call(self, *a, **kw)
+
+        return mx.checkpoint(_inner)(self.trainable_parameters(), *args, **kwargs)
+
+    layer_cls.__call__ = _safe_ckpt_call
+    setattr(layer_cls, "_living_mind_safe_ckpt", True)
 
 
 def strip_adapter_layers(model: nn.Module) -> nn.Module:
@@ -205,6 +250,7 @@ class LivingBrain:
             fine_tune_type = base_cfg.get("fine_tune_type", "lora")
             num_layers = int(base_cfg.get("num_layers", 16))
             lora_params = dict(base_cfg.get("lora_parameters", {}))
+            base_scale = float(lora_params.get("scale", 2.0)) or 2.0
             total_rank = sum(
                 int(cfg.get("lora_parameters", {}).get("rank", 16))
                 for _, _, cfg in loaded_configs
@@ -218,7 +264,7 @@ class LivingBrain:
                 use_dora=(fine_tune_type == "dora"),
             )
 
-            # Merge tensors by exact rank concatenation
+            # Merge tensors by exact rank concatenation (normalizing cross-lobe scales cleanly!)
             all_keys = set(loaded_tensors[0][2].keys())
             mixed_weights: list[tuple[str, mx.array]] = []
             for key in sorted(all_keys):
@@ -231,10 +277,12 @@ class LivingBrain:
                 elif leaf == "lora_b":
                     # LoRALinear: (r, out_dims) -> axis=0 | LoRASwitchLinear (MoE 3D): (experts, out_dims, r) -> axis=2
                     concat_axis = 2 if loaded_tensors[0][2][key].ndim == 3 else 0
-                    arr = mx.concatenate(
-                        [t[key] * mx.array(alpha, dtype=t[key].dtype) for _, alpha, t in loaded_tensors],
-                        axis=concat_axis,
-                    )
+                    scaled_bs = []
+                    for (_, alpha, t), (_, _, cfg) in zip(loaded_tensors, loaded_configs):
+                        lobe_scale = float(cfg.get("lora_parameters", {}).get("scale", base_scale))
+                        eff_alpha = alpha * (lobe_scale / base_scale)
+                        scaled_bs.append(t[key] * mx.array(eff_alpha, dtype=t[key].dtype))
+                    arr = mx.concatenate(scaled_bs, axis=concat_axis)
                 elif leaf == "m":
                     # DoRA magnitude vector: weighted average
                     wsum = sum(alpha for _, alpha, _ in loaded_tensors) or 1.0
@@ -381,7 +429,7 @@ class LivingBrain:
                             mlp_adapted += 1
                         elif "self_attn" in name:
                             full_attn_adapted += 1
-                is_linear = bool(getattr(layer, "is_linear", False))
+                is_linear = bool(getattr(layer, "is_linear", False) or getattr(layer, "layer_type", "") == "linear_attention")
                 if is_linear:
                     frozen_linear_attn_layers += 1
                 if mods:

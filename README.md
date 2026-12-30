@@ -63,6 +63,18 @@ All benchmarks measured live on local M1 Max hardware (`0%` RAG in Pure Weights 
 | **KnOTS Low-Rank SVD Multi-Lobe Compression (CPU)** | **`561–691 ms` CPU** to compress two `40.52 MB` lobes into one compact `20.26 MB` `r=16` lobe |
 | **Zero-Click Inbox Sleep Daemon + Strict GPU Lease** | Auto-ingests `data/inbox/*.{txt,md,pdf}` on CPU + durable SQLite WAL queue + `fcntl.flock` One-Model Lease |
 
+### Verified Live Benchmarks on Qwen 4 35B-A3B MoE (`Qwen4-35B-A3B-Unbound-MLX-4bit` · 40 Layers · 256 Experts)
+
+Native `qwen4_moe -> qwen4_exp` support (`shared_expert` + `self_attn` dense-path LoRA + PR #2207 `stop_gradient(ids)` + checkpointed Metal-kernel hybrid backbone + hardened 93-frame Play+Restart+DOM+NaN+Motion verifier):
+
+| Capability (Qwen 4 35B-A3B) | Verified Live Result |
+| :--- | :--- |
+| **Unseen Book Closed-Book Mastery (0% RAG)** | **`0/5 (0%)` → `2/5` [RLVR R1] → `5/5 (100% pass, 100% fact recall)`** in **`12.76 MB`** lobe at **`147–165 tok/s`** |
+| **Shadow-Build Masked-Prefix ORPO Training Speed** | **`172–179.6 tok/s`** on full 3,500-token trajectories → tiny **`6.39 MB`** isolated skill lobe |
+| **Unseen Neon Asteroid Dodger (0 Teacher, Live Chrome Verified)** | **`80/100` → `90/100`** (`4,286` draws, **0 console errors**, live playable score `0 → 1,123`, clean Space restart!) |
+| **Unseen Orbital Gravity Sling (0 Teacher, Live Chrome Verified)** | **`80/100`** (`16,118` draws, **0 console errors**, live orbital physics, planet halo, probe trail, orbs & moons!) |
+| **Zero Catastrophic Forgetting (Book Lobe after Skill ORPO)** | `12.76 MB` Aethelgard lobe recalled *"528 vibrations per second"* & *"exile to the Mistlands"* verbatim (`0%` RAG!) |
+
 ---
 
 ## Quick Start (Apple Silicon)

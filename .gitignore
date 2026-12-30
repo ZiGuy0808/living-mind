@@ -9,6 +9,7 @@ __pycache__/
 dist/
 build/
 data/
+data_qwen4/
 .DS_Store
 *.db
 *.db-shm

@@ -21,7 +21,7 @@ from mlx_lm.tuner.trainer import grad_checkpoint as apply_grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import save_config
 
-from .brain import LivingBrain, format_chat_prompt, strip_adapter_layers
+from .brain import LivingBrain, enable_training_grad_checkpoint, format_chat_prompt, strip_adapter_layers
 from .config import DATA_DIR, LOBES_DIR, StudyConfig, ensure_dirs
 from .gpu_lease import OneModelGPULease
 from .study_engine import GENERAL_REPLAY_ANCHORS, _detect_is_moe, _tokenize_chat_example
@@ -304,15 +304,22 @@ NODE_SMOKE_HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 const code = fs.readFileSync(process.argv[2], 'utf8');
+const domSpec = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : { ids: {}, canvasIds: [], canvasW: 300, canvasH: 150 };
 
 let drawCalls = 0;
+let frameCoords = [];
+let movedFrames = 0;
+let prevFrameSig = '';
 let rafCbs = [];
 let listeners = {};
 let store = {};
 
 const noop = () => {};
-const makeCtx = () => new Proxy({
-  canvas: { width: 480, height: 640 },
+const COORD_METHODS = new Set(['fillRect','strokeRect','arc','moveTo','lineTo','translate','ellipse','roundRect']);
+const DRAW_METHODS = new Set(['fillRect','strokeRect','arc','fill','stroke','fillText','strokeText','lineTo','drawImage','ellipse','roundRect']);
+
+const makeCtx = (cEl) => new Proxy({
+  canvas: cEl,
   fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '16px sans-serif',
   textAlign: 'left', textBaseline: 'top', globalAlpha: 1, shadowBlur: 0, shadowColor: '#000',
   createLinearGradient: () => ({ addColorStop: noop }),
@@ -322,30 +329,58 @@ const makeCtx = () => new Proxy({
   get(target, prop) {
     if (prop in target) return target[prop];
     return (...args) => {
-      if (['fillRect','strokeRect','arc','fill','stroke','fillText','strokeText','lineTo','drawImage','ellipse','roundRect'].includes(String(prop))) {
+      const p = String(prop);
+      if (COORD_METHODS.has(p) || p === 'rotate' || p === 'scale') {
+        for (const a of args) {
+          if (typeof a === 'number' && !Number.isFinite(a)) {
+            throw new Error(`Non-finite Canvas coordinate (${a}) passed to ctx.${p}()`);
+          }
+        }
+      }
+      if (DRAW_METHODS.has(p)) {
         drawCalls++;
+        if (frameCoords.length < 40 && args.length >= 2 && typeof args[0] === 'number' && typeof args[1] === 'number') {
+          frameCoords.push(`${p}:${Math.round(args[0])},${Math.round(args[1])}`);
+        }
       }
       return undefined;
     };
   }
 });
 
-const makeEl = (tag) => ({
-  tagName: String(tag || 'DIV').toUpperCase(),
-  width: 480, height: 640,
-  style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
-  dataset: {}, innerHTML: '', textContent: '',
-  getContext: () => makeCtx(),
-  getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 640, right: 480, bottom: 640 }),
-  addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
-  removeEventListener: noop,
-  appendChild: (c) => c,
-  querySelector: () => makeEl('div'),
-  querySelectorAll: () => [],
-  focus: noop,
-});
+const makeEl = (tag, isCanvas = false) => {
+  const el = {
+    tagName: String(tag || 'DIV').toUpperCase(),
+    width: isCanvas ? (domSpec.canvasW || 300) : 0,
+    height: isCanvas ? (domSpec.canvasH || 150) : 0,
+    style: {},
+    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+    dataset: {}, innerHTML: '', textContent: '', innerText: '',
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: el.width || 480, height: el.height || 640, right: el.width || 480, bottom: el.height || 640 }),
+    addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+    removeEventListener: noop,
+    appendChild: (c) => c,
+    querySelector: () => makeEl('div', false),
+    querySelectorAll: () => [],
+    focus: noop,
+  };
+  if (isCanvas) {
+    const ctx = makeCtx(el);
+    el.getContext = () => ctx;
+  }
+  return el;
+};
 
-const canvasEl = makeEl('canvas');
+const elById = {};
+const canvasList = [];
+for (const [id, tag] of Object.entries(domSpec.ids || {})) {
+  const isC = tag.toLowerCase() === 'canvas';
+  elById[id] = makeEl(tag, isC);
+  if (isC) canvasList.push(elById[id]);
+}
+const defaultCanvas = canvasList[0] || makeEl('canvas', true);
+const hasStrictDom = Object.keys(elById).length > 0;
+
 const makeAudio = () => ({
   state: 'running', currentTime: 0, sampleRate: 44100, destination: { connect: (d) => d },
   resume: () => Promise.resolve(),
@@ -375,12 +410,17 @@ const sandbox = {
   addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
   removeEventListener: noop,
   document: {
-    getElementById: (id) => (String(id).toLowerCase().includes('c') || String(id).toLowerCase().includes('game') ? canvasEl : makeEl('div')),
-    querySelector: (sel) => (String(sel).includes('canvas') ? canvasEl : makeEl('div')),
-    querySelectorAll: () => [canvasEl],
-    createElement: (tag) => (String(tag).toLowerCase() === 'canvas' ? canvasEl : makeEl(tag)),
-    body: makeEl('body'),
-    documentElement: makeEl('html'),
+    getElementById: (id) => (id in elById ? elById[id] : (hasStrictDom ? null : defaultCanvas)),
+    querySelector: (sel) => {
+      if (String(sel).includes('canvas')) return defaultCanvas;
+      const m = String(sel).match(/^#([A-Za-z0-9_-]+)$/);
+      if (m && m[1] in elById) return elById[m[1]];
+      return hasStrictDom ? null : makeEl('div', false);
+    },
+    querySelectorAll: (sel) => (String(sel).includes('canvas') ? [defaultCanvas] : []),
+    createElement: (tag) => makeEl(tag, String(tag).toLowerCase() === 'canvas'),
+    body: makeEl('body', false),
+    documentElement: makeEl('html', false),
     addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
     removeEventListener: noop,
   },
@@ -389,39 +429,106 @@ sandbox.window = sandbox;
 sandbox.self = sandbox;
 sandbox.globalThis = sandbox;
 
-try {
-  vm.runInNewContext(code, sandbox, { timeout: 1200 });
-  // Simulate Space + pointerdown + 6 animation frames at 60fps
-  const keyEv = { code: 'Space', key: ' ', keyCode: 32, preventDefault: noop, clientX: 240, clientY: 300 };
-  (listeners['keydown'] || []).forEach(fn => fn(keyEv));
-  (listeners['pointerdown'] || []).forEach(fn => fn(keyEv));
-  (listeners['mousedown'] || []).forEach(fn => fn(keyEv));
-  (listeners['click'] || []).forEach(fn => fn(keyEv));
-  for (let frame = 0; frame < 6; frame++) {
+function tick(n) {
+  for (let i = 0; i < n; i++) {
     nowMs += 16.67;
+    frameCoords = [];
     const batch = rafCbs.splice(0, rafCbs.length);
     for (const cb of batch) cb(nowMs);
+    const sig = frameCoords.join('|');
+    if (sig && prevFrameSig && sig !== prevFrameSig) movedFrames++;
+    if (sig) prevFrameSig = sig;
   }
-  process.stdout.write(JSON.stringify({ runtime_ok: true, draw_calls: drawCalls, frames_ticked: 6 }));
+}
+
+function fireInput(code, key, x, y) {
+  const ev = { code, key, keyCode: code === 'Space' ? 32 : 39, preventDefault: noop, clientX: x, clientY: y, touches: [{ clientX: x, clientY: y }] };
+  (listeners['keydown'] || []).forEach(fn => fn(ev));
+  (listeners['pointerdown'] || []).forEach(fn => fn(ev));
+  (listeners['mousedown'] || []).forEach(fn => fn(ev));
+  (listeners['click'] || []).forEach(fn => fn(ev));
+  (listeners['keyup'] || []).forEach(fn => fn(ev));
+}
+
+try {
+  // Phase 1: Boot & Initial render (3 frames)
+  vm.runInNewContext(code, sandbox, { timeout: 1500 });
+  tick(3);
+  const bootDraws = drawCalls;
+
+  // Phase 2: Start + 45 frames of active play with periodic inputs (catches NaN, init, & physics bugs!)
+  fireInput('Space', ' ', 240, 300);
+  for (let seg = 0; seg < 3; seg++) {
+    tick(15);
+    fireInput(seg % 2 === 0 ? 'Space' : 'ArrowRight', seg % 2 === 0 ? ' ' : 'ArrowRight', 260 + seg * 30, 280);
+  }
+  const activeDraws = drawCalls - bootDraws;
+
+  // Phase 3: Coast 30 frames (collision/Game Over) + Restart cycle + 15 post-restart frames!
+  tick(30);
+  const preRestartDraws = drawCalls;
+  fireInput('Space', ' ', 240, 300);
+  fireInput('Enter', 'Enter', 240, 300);
+  tick(15);
+  const postRestartDraws = drawCalls - preRestartDraws;
+
+  const animated = movedFrames >= 2 && activeDraws > 0 && postRestartDraws > 0;
+  process.stdout.write(JSON.stringify({
+    runtime_ok: true,
+    animated,
+    draw_calls: drawCalls,
+    active_draws: activeDraws,
+    post_restart_draws: postRestartDraws,
+    moved_frames: movedFrames,
+    frames_ticked: 93,
+  }));
 } catch (err) {
-  process.stdout.write(JSON.stringify({ runtime_ok: false, draw_calls: drawCalls, error: String(err && err.message || err).slice(0, 220) }));
+  process.stdout.write(JSON.stringify({
+    runtime_ok: false,
+    animated: false,
+    draw_calls: drawCalls,
+    error: String(err && err.message || err).slice(0, 240),
+  }));
 }
 """
 
 
-def run_headless_js_smoke(js_code: str) -> dict[str, Any]:
-    """Execute game JS inside a lightweight Node VM Canvas/Audio/RAF mock to catch real runtime bugs!"""
+def _parse_html_dom_spec(html_source: str) -> dict[str, Any]:
+    """Extract real HTML element IDs and canvas width/height so Node VM matches Chrome DOM strictly."""
+    ids: dict[str, str] = {}
+    canvas_w, canvas_h = 300, 150
+    for m in re.finditer(r"<([a-zA-Z0-9]+)\b([^>]*)>", html_source or ""):
+        tag = m.group(1).lower()
+        attrs = m.group(2)
+        id_m = re.search(r'\bid=["\']([^"\']+)["\']', attrs)
+        if id_m:
+            ids[id_m.group(1)] = tag
+        if tag == "canvas":
+            wm = re.search(r'\bwidth=["\']?(\d+)', attrs)
+            hm = re.search(r'\bheight=["\']?(\d+)', attrs)
+            if wm:
+                canvas_w = int(wm.group(1))
+            if hm:
+                canvas_h = int(hm.group(1))
+    return {"ids": ids, "canvasW": canvas_w, "canvasH": canvas_h}
+
+
+def run_headless_js_smoke(js_code: str, html_source: str = "") -> dict[str, Any]:
+    """Execute game JS inside a strict 93-frame Play+Restart+DOM+Finite-Number Node VM harness!"""
+    dom_spec = _parse_html_dom_spec(html_source)
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf_game, \
-         tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf_harness:
+         tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf_harness, \
+         tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf_dom:
         tf_game.write(js_code)
         tf_harness.write(NODE_SMOKE_HARNESS)
-        p_game, p_harness = Path(tf_game.name), Path(tf_harness.name)
+        tf_dom.write(json.dumps(dom_spec))
+        p_game, p_harness, p_dom = Path(tf_game.name), Path(tf_harness.name), Path(tf_dom.name)
     try:
         proc = subprocess.run(
-            ["node", str(p_harness), str(p_game)],
+            ["node", str(p_harness), str(p_game), str(p_dom)],
             capture_output=True,
             text=True,
-            timeout=4,
+            timeout=5,
         )
         out = (proc.stdout or "").strip()
         if out.startswith("{"):
@@ -432,6 +539,7 @@ def run_headless_js_smoke(js_code: str) -> dict[str, Any]:
     finally:
         p_game.unlink(missing_ok=True)
         p_harness.unlink(missing_ok=True)
+        p_dom.unlink(missing_ok=True)
 
 
 def evaluate_game_html(raw_text: str) -> dict[str, Any]:
@@ -455,6 +563,7 @@ def evaluate_game_html(raw_text: str) -> dict[str, Any]:
     js_ok = False
     js_err = ""
     runtime_ok = False
+    animated = False
     draw_calls = 0
     runtime_err = ""
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.DOTALL | re.IGNORECASE)
@@ -473,16 +582,19 @@ def evaluate_game_html(raw_text: str) -> dict[str, Any]:
         finally:
             tmp_js.unlink(missing_ok=True)
         if js_ok:
-            smoke = run_headless_js_smoke(joined_js)
+            smoke = run_headless_js_smoke(joined_js, html_source=html)
             runtime_ok = bool(smoke.get("runtime_ok"))
+            animated = bool(smoke.get("animated", runtime_ok))
             draw_calls = int(smoke.get("draw_calls", 0))
             runtime_err = str(smoke.get("error", ""))
 
     checks["js_syntax_valid"] = (js_ok, 14, f"Zero JS syntax errors{(' (' + js_err + ')') if js_err else ''}")
     checks["js_runtime_draws"] = (
-        runtime_ok and draw_calls > 0,
+        runtime_ok and animated and draw_calls > 0,
         10,
-        f"Headless 6-frame runtime OK ({draw_calls} canvas draws)" if runtime_ok else f"Runtime error: {runtime_err or 'not run'}",
+        f"93-frame Play+Restart runtime OK ({draw_calls} draws, animated={animated})"
+        if (runtime_ok and animated)
+        else f"93-frame Play+Restart FAIL: {runtime_err or f'animated={animated}, draws={draw_calls}'}",
     )
 
     # 3. Delta-time requestAnimationFrame loop
@@ -573,31 +685,62 @@ def _project_hidden(model: nn.Module, h: mx.array) -> mx.array:
     return lm.model.embed_tokens.as_linear(h)
 
 
+def _import_mask_helpers():
+    try:
+        from mlx_lm.layers.attention import create_attention_mask
+        from mlx_lm.layers.recurrent import create_ssm_mask
+        return create_attention_mask, create_ssm_mask
+    except ImportError:
+        from mlx_lm.models.base import create_attention_mask, create_ssm_mask
+        return create_attention_mask, create_ssm_mask
+
+
+def _is_linear_layer(layer: Any) -> bool:
+    return bool(getattr(layer, "is_linear", False) or getattr(layer, "layer_type", "") == "linear_attention")
+
+
 def _run_frozen_bottom(model: nn.Module, inp: mx.array, num_trainable_layers: int = 16) -> Optional[mx.array]:
     """
     Run ONLY the bottom frozen layers (0 .. N - num_trainable_layers - 1) in pure Metal-kernel eval mode
     OUTSIDE `value_and_grad` so macOS Metal command buffers stay short (never hits GPU interactivity timeout!)
-    and zero frozen-layer graph enters autograd!
+    and zero frozen-layer graph enters autograd! Supports BOTH Qwen3.5 AND Qwen4-35B-A3B (qwen4_exp)!
     """
     lm = getattr(model, "language_model", model)
     inner = lm.model
     layers = getattr(inner, "layers", None)
-    if not layers or not any(getattr(l, "is_linear", False) for l in layers):
+    if not layers or not any(_is_linear_layer(l) for l in layers):
         return None
 
-    from mlx_lm.models.base import create_attention_mask, create_ssm_mask
+    create_attention_mask, create_ssm_mask = _import_mask_helpers()
 
+    is_qwen4 = hasattr(inner, "hyper_connection_mixer")
     h = inner.embed_tokens(inp)
+    split_idx = max(0, len(layers) - num_trainable_layers)
+
+    if is_qwen4:
+        fa_mask = create_attention_mask(h, cache=None)
+        conv_mask = create_ssm_mask(h, cache=None)
+        h = mx.tile(h, (1, 1, inner.hc))
+        for idx in range(split_idx):
+            layer = layers[idx]
+            was_train = layer.training
+            if was_train:
+                layer.eval()
+            h = layer(h, mask=fa_mask, conv_mask=conv_mask, cache=None, ids=mx.stop_gradient(inp))
+            if was_train:
+                layer.train()
+        mx.eval(h)
+        return h
+
     fa_mask = create_attention_mask(h, None) if getattr(inner, "fa_idx", None) is not None else None
     ssm_mask = create_ssm_mask(h, None) if getattr(inner, "ssm_idx", None) is not None else None
-    split_idx = max(0, len(layers) - num_trainable_layers)
 
     for idx in range(split_idx):
         layer = layers[idx]
         was_train = layer.training
         if was_train:
             layer.eval()
-        mask = ssm_mask if getattr(layer, "is_linear", False) else fa_mask
+        mask = ssm_mask if _is_linear_layer(layer) else fa_mask
         h = layer(h, mask=mask, cache=None)
         if was_train:
             layer.train()
@@ -612,22 +755,71 @@ def _fast_backbone_hidden(
     frozen_h: Optional[mx.array] = None,
 ) -> mx.array:
     """
-    100x Faster Metal-Kernel Backbone for Hybrid GatedDeltaNet Models (Qwen3.5 / Qwen 4 MoE):
+    100x Faster Metal-Kernel Backbone for Hybrid GatedDeltaNet Models (Qwen3.5 AND Qwen4-35B-A3B MoE!):
     - Accepts pre-evaluated `frozen_h` from `_run_frozen_bottom` (splits Metal command buffers cleanly!).
     - Top GatedDeltaNet layers run frozen `linear_attn` via the Metal kernel (bit-exact forward!),
       wrapping ONLY the frozen `linear_attn` residual in stop_gradient so gradients flow 100% cleanly
-      through the residual stream, all Full-Attention (`self_attn`) LoRAs, and all MLP/MoE LoRAs!
+      through the residual/hyper-connection stream, all Full-Attention (`self_attn`) LoRAs, and all MLP/shared_expert LoRAs!
     - Falls back transparently to `lm.model(inp)` on pure-Attention models.
     """
     lm = getattr(model, "language_model", model)
     inner = lm.model
     layers = getattr(inner, "layers", None)
-    if not layers or not any(getattr(l, "is_linear", False) for l in layers):
+    if not layers or not any(_is_linear_layer(l) for l in layers):
         return inner(inp)
 
-    from mlx_lm.models.base import create_attention_mask, create_ssm_mask
+    create_attention_mask, create_ssm_mask = _import_mask_helpers()
 
+    is_qwen4 = hasattr(inner, "hyper_connection_mixer")
     split_idx = max(0, len(layers) - num_trainable_layers)
+
+    if is_qwen4:
+        from mlx_lm.models.qwen4_exp.layers import _inject
+
+        if frozen_h is not None:
+            h = mx.stop_gradient(frozen_h)
+            start_idx = split_idx
+        else:
+            h = mx.tile(inner.embed_tokens(inp), (1, 1, inner.hc))
+            start_idx = 0
+        fa_mask = create_attention_mask(h, cache=None)
+        conv_mask = create_ssm_mask(h, cache=None)
+        ids_sg = mx.stop_gradient(inp)
+
+        for idx in range(start_idx, len(layers)):
+            layer = layers[idx]
+            if idx < split_idx:
+                was_train = layer.training
+                if was_train:
+                    layer.eval()
+                h = mx.stop_gradient(layer(h, mask=fa_mask, conv_mask=conv_mask, cache=None, ids=ids_sg))
+                if was_train:
+                    layer.train()
+            elif _is_linear_layer(layer):
+                if layer.ple is not None:
+                    h = h + mx.stop_gradient(layer.ple(h, ids_sg, None, mask=conv_mask))
+                x_attn, inject_attn = layer.attn_hyper_connection(h)
+                la = layer.linear_attn
+                was_train = la.training
+                if was_train:
+                    la.eval()
+                r = mx.stop_gradient(la(x_attn, conv_mask, None))
+                if was_train:
+                    la.train()
+                h = _inject(h, r, inject_attn)
+                if model.training:
+                    def _q4_mlp_step(params, h_in):
+                        layer.mlp.update(params)
+                        xm, im = layer.mlp_hyper_connection(h_in)
+                        return _inject(h_in, layer.mlp(xm), im)
+                    h = mx.checkpoint(_q4_mlp_step)(layer.mlp.trainable_parameters(), h)
+                else:
+                    x_mlp, inject_mlp = layer.mlp_hyper_connection(h)
+                    h = _inject(h, layer.mlp(x_mlp), inject_mlp)
+            else:
+                h = layer(h, mask=fa_mask, conv_mask=conv_mask, cache=None, ids=ids_sg)
+        return inner.hyper_connection_mixer(h)
+
     if frozen_h is not None:
         h = mx.stop_gradient(frozen_h)
         start_idx = split_idx
@@ -644,11 +836,11 @@ def _fast_backbone_hidden(
             was_train = layer.training
             if was_train:
                 layer.eval()
-            mask = ssm_mask if getattr(layer, "is_linear", False) else fa_mask
+            mask = ssm_mask if _is_linear_layer(layer) else fa_mask
             h = mx.stop_gradient(layer(h, mask=mask, cache=None))
             if was_train:
                 layer.train()
-        elif getattr(layer, "is_linear", False):
+        elif _is_linear_layer(layer):
             la = layer.linear_attn
             was_train = la.training
             if was_train:
@@ -710,13 +902,15 @@ def _chunked_ce_and_logp(
 def _split_pass_orpo_step(
     model: nn.Module,
     ex: dict[str, Any],
-    lambda_or: float = 0.25,
-    label_smoothing: float = 0.05,
+    lambda_or: float = 0.08,
+    label_smoothing: float = 0.03,
+    num_trainable_layers: int = 16,
 ) -> tuple[float, Any]:
     """
-    8x Faster Exact 2-Pass Chain-Rule ORPO (18x lower logits RAM):
-    - Caps Rejected prefix to <= 768 tokens (where 100% of Student's bad <think>/<tool_call> habits start!)
-    - Eliminates the redundant no-grad Chosen pass by computing Chosen CE + ORPO grad in ONE pass!
+    Exact 2-Pass Chain-Rule Masked-Prefix ORPO (18x lower logits RAM, zero 248K label-smoothing bias):
+    - Captures exact `avg_lp_c` via nonlocal inside `chosen_orpo_fn` (zero extra forward pass!)
+    - Uses full valid conditioning for Rejected while computing `avg_lp_r` strictly AFTER any shared
+      `<tool_call>` + `<!DOCTYPE html>` header (`rejected_off`), preventing shared-prefix collapse!
     - Chosen and Rejected NEVER coexist in Metal GPU RAM!
     """
     import math
@@ -726,17 +920,23 @@ def _split_pass_orpo_step(
 
     # Pure SFT path (craft lessons / packed replay)
     if r_ids is None or int(r_ids.shape[1]) - r_off < 4:
-        c_frozen = _run_frozen_bottom(model, c_ids[:, :-1])
+        c_frozen = _run_frozen_bottom(model, c_ids[:, :-1], num_trainable_layers=num_trainable_layers)
         def sft_fn(m):
-            ce, _ = _chunked_ce_and_logp(m, c_ids, c_off, label_smoothing=label_smoothing, frozen_h=c_frozen)
+            ce, _ = _chunked_ce_and_logp(
+                m, c_ids, c_off, label_smoothing=label_smoothing,
+                num_trainable_layers=num_trainable_layers, frozen_h=c_frozen,
+            )
             return ce
         val, grads = nn.value_and_grad(model, sft_fn)(model)
         mx.eval(val, grads)
         return float(val.item()), grads
 
-    # Pass 1 (tiny <=768-tok no-grad Rejected): get exact lp_r scalar in ~0.3s!
-    r_frozen = _run_frozen_bottom(model, r_ids[:, :-1])
-    _, lp_r_arr = _chunked_ce_and_logp(model, r_ids, r_off, label_smoothing=0.0, frozen_h=r_frozen)
+    # Pass 1 (no-grad Masked-Prefix Rejected): get exact lp_r scalar in ~0.3s!
+    r_frozen = _run_frozen_bottom(model, r_ids[:, :-1], num_trainable_layers=num_trainable_layers)
+    _, lp_r_arr = _chunked_ce_and_logp(
+        model, r_ids, r_off, label_smoothing=0.0,
+        num_trainable_layers=num_trainable_layers, frozen_h=r_frozen,
+    )
     mx.eval(lp_r_arr)
     lp_r = min(float(lp_r_arr.item()), -1e-5)
     er = math.exp(lp_r)
@@ -744,33 +944,40 @@ def _split_pass_orpo_step(
     log_odds_r_const = lp_r - math.log(one_m_er)
     mx.clear_cache()
 
-    # Pass 2 (Single Chosen Forward + Backward): pre-evaluate frozen bottom outside grad so Metal command buffers stay short!
-    c_frozen = _run_frozen_bottom(model, c_ids[:, :-1])
+    # Pass 2 (Single Chosen Forward + Backward): captures exact `avg_lp_c` via nonlocal!
+    c_frozen = _run_frozen_bottom(model, c_ids[:, :-1], num_trainable_layers=num_trainable_layers)
+    exact_lp_c_box: list[mx.array] = []
 
     def chosen_orpo_fn(m):
-        ce_c, avg_lp_c = _chunked_ce_and_logp(m, c_ids, c_off, label_smoothing=label_smoothing, frozen_h=c_frozen)
+        ce_c, avg_lp_c = _chunked_ce_and_logp(
+            m, c_ids, c_off, label_smoothing=label_smoothing,
+            num_trainable_layers=num_trainable_layers, frozen_h=c_frozen,
+        )
+        exact_lp_c_box.clear()
+        exact_lp_c_box.append(mx.stop_gradient(avg_lp_c))
         lp_c_safe = mx.minimum(avg_lp_c, mx.array(-1e-5, dtype=mx.float32))
         log_odds_c = lp_c_safe - mx.log(mx.maximum(1.0 - mx.exp(lp_c_safe), 1e-6))
         or_term = -nn.log_sigmoid(log_odds_c - mx.array(log_odds_r_const, dtype=mx.float32))
         return ce_c + mx.array(lambda_or, dtype=mx.float32) * or_term
 
     loss_val, g_c = nn.value_and_grad(model, chosen_orpo_fn)(model)
-    mx.eval(loss_val, g_c)
+    mx.eval(loss_val, g_c, *exact_lp_c_box)
+    lp_c_exact = min(float(exact_lp_c_box[0].item()), -1e-5) if exact_lp_c_box else min(-float(loss_val.item()), -1e-5)
     mx.clear_cache()
 
-    # Recompute lightweight scalar log_odds_c estimate from loss (or exact tiny delta) for Rejected pass:
-    # Exact rejected weight w_r = lambda_or * sigmoid(-delta) / (1 - exp(lp_r))
-    # Approximate delta cleanly from lp_r and ce_c (avg_lp_c ≈ -loss_val) — avoids a 2nd 4,000-tok Chosen pass!
-    lp_c_est = min(-max(float(loss_val.item()) * 0.85, 0.05), -1e-5)
-    ec = math.exp(lp_c_est)
-    log_odds_c_est = lp_c_est - math.log(max(1.0 - ec, 1e-6))
-    delta = log_odds_c_est - log_odds_r_const
+    # Exact rejected gradient weight w_r = lambda_or * sigmoid(-delta) / (1 - exp(lp_r))
+    ec = math.exp(lp_c_exact)
+    log_odds_c_exact = lp_c_exact - math.log(max(1.0 - ec, 1e-6))
+    delta = log_odds_c_exact - log_odds_r_const
     sig_neg = 1.0 / (1.0 + math.exp(max(min(delta, 40.0), -40.0)))
     w_r = lambda_or * sig_neg * min(1.0 / one_m_er, 8.0)
 
-    # Pass 3 (Tiny <=768-tok Rejected Backward): suppresses Student's exact bad habits!
+    # Pass 3 (Masked-Prefix Rejected Backward): suppresses Student's exact divergent error habits!
     def rej_fn(m):
-        _, avg_lp_r = _chunked_ce_and_logp(m, r_ids, r_off, label_smoothing=0.0, frozen_h=r_frozen)
+        _, avg_lp_r = _chunked_ce_and_logp(
+            m, r_ids, r_off, label_smoothing=0.0,
+            num_trainable_layers=num_trainable_layers, frozen_h=r_frozen,
+        )
         return mx.array(w_r, dtype=mx.float32) * avg_lp_r
 
     _, g_r = nn.value_and_grad(model, rej_fn)(model)
@@ -883,8 +1090,8 @@ class ShadowBuildForge:
                 strip_adapter_layers(model)
 
                 is_moe = _detect_is_moe(model)
-                # Optimal Skill-Lobe config (LoRA Without Regret + Calibrated Skill Alpha): r=8, scale=2.0, lr=4.5e-5
-                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=4.5e-5, max_seq_length=5400)
+                # Optimal Skill-Lobe config (LoRA Without Regret + Calibrated Skill Alpha; gentler 3.5e-5 on Qwen4 4-stream MoE!)
+                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=(3.5e-5 if is_moe else 4.5e-5), max_seq_length=5400)
                 resolved_keys = cfg.resolved_keys(is_moe=is_moe)
                 lora_params = {
                     "rank": cfg.rank,
@@ -895,11 +1102,7 @@ class ShadowBuildForge:
                 num_layers = min(16, len(model.layers))
                 model.freeze()
                 linear_to_lora_layers(model, num_layers, lora_params, use_dora=False)
-
-                layer_cls = type(model.layers[0])
-                if not getattr(layer_cls, "_living_mind_ckpt", False):
-                    apply_grad_checkpoint(model.layers[0])
-                    setattr(layer_cls, "_living_mind_ckpt", True)
+                enable_training_grad_checkpoint(model)
 
                 save_config(
                     {
@@ -915,7 +1118,7 @@ class ShadowBuildForge:
                 )
 
                 # Build tokenized ORPO dataset:
-                # 1) Full Contrastive Game-Build Pairs (Chosen=Teacher, Rejected=Student)
+                # 1) Full Contrastive Game-Build Pairs (Chosen=Teacher, Rejected=Student with Masked-Prefix ORPO)
                 # 2) Atomic Reusable Game-Craft Lessons (SFT)
                 # 3) Diverse General Replay Anchors (SFT — prevents forgetting general skills)
                 dataset: list[dict[str, Any]] = []
@@ -927,21 +1130,19 @@ class ShadowBuildForge:
                     if tokenizer.eos_token_id is not None and c_ids[-1] != tokenizer.eos_token_id:
                         log(f"  [WARN] Skipped truncated Chosen pair for {p['task_id']} ({len(c_ids)} toks)")
                         continue
-                    # Tail-Safe Contrastive ORPO: NEVER penalize a shared valid `<tool_call>` + `<!DOCTYPE html>` header!
-                    # Only attach Rejected contrastive push when Rejected actually violated `<tool_call>` protocol
-                    # (or slice strictly to the broken tail), preventing shared-prefix likelihood collapse!
+                    # True Masked-Prefix ORPO: keep full valid conditioning from token 0 (up to 1,280 toks),
+                    # and mask out any shared valid `<tool_call>` + `<!DOCTYPE html>` header from `r_loss_off`!
                     rej_text = p["rejected"]
-                    has_shared_tool_header = "<tool_call" in rej_text[:1200].lower() and "<!doctype html" in rej_text[:1600].lower()
-                    if has_shared_tool_header:
-                        # Penalize only the broken/truncated tail region, NEVER the valid <tool_call> opening!
-                        rej_tail = rej_text[-1400:]
-                        r_ids, r_off = _tokenize_keep_prompt(
-                            tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], rej_tail, 640
-                        )
-                    else:
-                        r_ids, r_off = _tokenize_keep_prompt(
-                            tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], rej_text, 640
-                        )
+                    r_ids, r_off = _tokenize_keep_prompt(
+                        tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], rej_text, 1280
+                    )
+                    r_loss_off = r_off
+                    hdr_m = re.search(r"<script[^>]*>", rej_text, re.IGNORECASE)
+                    if hdr_m and "<tool_call" in rej_text[: hdr_m.start()].lower():
+                        # Start Rejected loss right where the JS logic begins (NEVER penalize valid <tool_call>/HTML header!)
+                        hdr_toks = len(tokenizer.encode(rej_text[: hdr_m.end()], add_special_tokens=False))
+                        if r_off + hdr_toks + 16 < len(r_ids):
+                            r_loss_off = r_off + hdr_toks
                     # Add pair 6x so full agentic <think>+<tool_call>+compact-HTML trajectories dominate!
                     for _ in range(6):
                         dataset.append(
@@ -950,7 +1151,7 @@ class ShadowBuildForge:
                                 "chosen_ids": mx.array([c_ids], dtype=mx.int32),
                                 "chosen_off": c_off,
                                 "rejected_ids": mx.array([r_ids], dtype=mx.int32),
-                                "rejected_off": r_off,
+                                "rejected_off": r_loss_off,
                             }
                         )
 
@@ -1019,7 +1220,7 @@ class ShadowBuildForge:
                         if cursor % len(dataset) == 0:
                             rng.shuffle(dataset)
                         lv, g = _split_pass_orpo_step(
-                            model, ex, lambda_or=0.06, label_smoothing=0.03
+                            model, ex, lambda_or=0.08, label_smoothing=0.03, num_trainable_layers=num_layers
                         )
                         s_loss += lv / accum
                         toks += int(ex["chosen_ids"].shape[1])

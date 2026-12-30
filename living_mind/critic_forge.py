@@ -15,7 +15,7 @@ from mlx_lm.tuner.trainer import grad_checkpoint as apply_grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import save_config
 
-from .brain import LivingBrain, format_chat_prompt, strip_adapter_layers
+from .brain import LivingBrain, enable_training_grad_checkpoint, format_chat_prompt, strip_adapter_layers
 from .config import DATA_DIR, LOBES_DIR, StudyConfig, ensure_dirs
 from .gpu_lease import OneModelGPULease
 from .shadow_forge import (
@@ -273,10 +273,7 @@ class CriticForge:
                 model.freeze()
                 linear_to_lora_layers(model, num_layers, lora_params, use_dora=False)
 
-                layer_cls = type(model.layers[0])
-                if not getattr(layer_cls, "_living_mind_ckpt", False):
-                    apply_grad_checkpoint(model.layers[0])
-                    setattr(layer_cls, "_living_mind_ckpt", True)
+                enable_training_grad_checkpoint(model)
 
                 save_config(
                     {

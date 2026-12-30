@@ -57,11 +57,10 @@ class StudyConfig:
         if self.keys is not None:
             return self.keys
         if is_moe:
-            # Qwen3.5 / Qwen4 35B-A3B MoE safe keys (excludes mlp.gate router & linear_attn.in_proj_a/b)
+            # Qwen3.5 / Qwen4 35B-A3B MoE safe keys:
+            # Adapts always-active `shared_expert` (100% of tokens, compact ~20 MB lobes, pure dense Metal GEMM!)
+            # + full-attention `self_attn` (excludes 256-expert switch_mlp memory blowup, mlp.gate router, & linear_attn decay gates)
             return [
-                "mlp.switch_mlp.gate_proj",
-                "mlp.switch_mlp.up_proj",
-                "mlp.switch_mlp.down_proj",
                 "mlp.shared_expert.gate_proj",
                 "mlp.shared_expert.up_proj",
                 "mlp.shared_expert.down_proj",

@@ -19,7 +19,7 @@ from mlx_lm.tuner.trainer import grad_checkpoint as apply_grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import save_config
 
-from .brain import LivingBrain, format_chat_prompt, strip_adapter_layers
+from .brain import LivingBrain, enable_training_grad_checkpoint, format_chat_prompt, strip_adapter_layers
 from .config import DREAMS_FILE, LOBES_DIR, StudyConfig, ensure_dirs
 from .vault import ExactVault
 
@@ -320,7 +320,10 @@ def _student_distill_loss(
     """
     inputs = student_ids[:, :-1]
     targets = student_ids[0, ans_offset:]
-    logits = model(inputs)[0, ans_offset - 1 :, :]  # (T_ans, V)
+    from .shadow_forge import _fast_backbone_hidden, _project_hidden
+
+    h_all = _fast_backbone_hidden(model, inputs, num_trainable_layers=16)
+    logits = _project_hidden(model, h_all[:, ans_offset - 1 :, :])[0]  # (T_ans, V)
     n_toks = int(targets.shape[0])
 
     # Label-smoothed CE on target answer tokens
@@ -855,10 +858,7 @@ class StudyEngine:
                 model.load_weights(str(adapter_file), strict=False)
 
             if cfg.grad_checkpoint:
-                layer_cls = type(model.layers[0])
-                if not getattr(layer_cls, "_living_mind_ckpt", False):
-                    apply_grad_checkpoint(model.layers[0])
-                    setattr(layer_cls, "_living_mind_ckpt", True)
+                enable_training_grad_checkpoint(model)
 
             adapter_cfg = {
                 "fine_tune_type": "lora",
