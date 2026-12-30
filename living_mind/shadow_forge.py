@@ -30,17 +30,17 @@ from .vault import ExactVault
 FORGE_DIR = DATA_DIR / "forge"
 
 AGENT_GAME_SYSTEM_PROMPT = (
-    "You are an expert interactive HTML5 game engineer with tool-calling discipline.\n"
+    "You are an expert interactive HTML5 game engineer with strict tool-calling discipline.\n"
     "For every game build request, ALWAYS follow this exact 3-part agentic protocol:\n"
-    "1. <think> Write a concise architectural plan (4-8 bullet points): delta-time physics, "
+    "1. <think> Write a concise architectural plan (4-6 crisp bullet points): delta-time physics, "
     "finite state machine (READY/PLAYING/GAME_OVER + clean reset), forgiving hitboxes, "
     "visual juice (particles, rotation, parallax), and procedural WebAudio SFX. </think>\n"
-    "2. Emit a valid tool call block:\n"
+    "2. Emit a valid JSON tool call block:\n"
     '<tool_call>{"name": "write_file", "arguments": {"path": "game.html", "content": "<!DOCTYPE html>..."}}</tool_call>\n'
-    "3. End with a 2-sentence verification summary.\n"
-    "Rules for game.html: single self-contained HTML file with inline CSS & JS, zero external assets, "
-    "responsive keyboard + pointer controls, smooth dt-based requestAnimationFrame loop, high-score localStorage, "
-    "procedural WebAudio sound effects, and zero JS syntax errors."
+    "3. End with a 1-sentence verification summary.\n"
+    "Rules for game.html: single self-contained, super crisp HTML file (~130-190 lines) with inline CSS & JS, "
+    "zero external assets, responsive keyboard + pointer controls, smooth dt-based requestAnimationFrame loop, "
+    "high-score localStorage, procedural WebAudio sound effects, and zero JS syntax errors."
 )
 
 # 5-game curriculum for training reusable Game Craft (Flappy Bird + 4 sibling mechanics)
@@ -292,6 +292,33 @@ def evaluate_game_html(raw_text: str) -> dict[str, Any]:
     }
 
 
+def _tokenize_keep_prompt(
+    tokenizer: Any,
+    system_prompt: str,
+    user_prompt: str,
+    assistant_answer: str,
+    max_seq_length: int,
+) -> tuple[list[int], int]:
+    """Always preserve full system+user prompt + <think> + <tool_call>; trim only tail if over budget."""
+    prompt_str = format_chat_prompt(
+        tokenizer,
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        enable_thinking=False,
+    )
+    prompt_ids = tokenizer.encode(prompt_str, add_special_tokens=False)
+    ans_ids = tokenizer.encode(assistant_answer, add_special_tokens=False)
+    eos_id = tokenizer.eos_token_id
+    if eos_id is not None and (not ans_ids or ans_ids[-1] != eos_id):
+        ans_ids = ans_ids + [eos_id]
+    max_ans = max(64, max_seq_length - len(prompt_ids))
+    if len(ans_ids) > max_ans:
+        ans_ids = ans_ids[:max_ans]
+    return prompt_ids + ans_ids, len(prompt_ids)
+
+
 def _orpo_contrastive_loss(
     model: nn.Module,
     chosen_ids: mx.array,
@@ -352,7 +379,7 @@ class ShadowBuildForge:
         self.brain = brain
         self.gpu_lease = OneModelGPULease()
 
-    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 2400) -> dict[str, Any]:
+    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 2800) -> dict[str, Any]:
         return self.brain.generate_text(
             messages=[
                 {"role": "system", "content": AGENT_GAME_SYSTEM_PROMPT},
@@ -362,6 +389,7 @@ class ShadowBuildForge:
             max_tokens=max_tokens,
             temp=0.25,
             enable_thinking=False,
+            strip_thinking=False,
         )
 
     def _extract_craft_lessons(
@@ -466,10 +494,10 @@ class ShadowBuildForge:
                 # 3) Diverse General Replay Anchors (SFT — prevents forgetting general skills)
                 dataset: list[dict[str, Any]] = []
                 for p in pref_pairs:
-                    c_ids, c_off = _tokenize_chat_example(
+                    c_ids, c_off = _tokenize_keep_prompt(
                         tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], p["chosen"], cfg.max_seq_length
                     )
-                    r_ids, r_off = _tokenize_chat_example(
+                    r_ids, r_off = _tokenize_keep_prompt(
                         tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], p["rejected"], cfg.max_seq_length
                     )
                     # Add pair twice so full agentic code trajectories get strong signal
@@ -624,7 +652,8 @@ class ShadowBuildForge:
                 messages=[
                     {"role": "system", "content": AGENT_GAME_SYSTEM_PROMPT},
                     {"role": "user", "content": task["prompt"]},
-                ]
+                ],
+                max_tokens=6000,
             )
             t_ev = evaluate_game_html(t_out["text"])
             teacher_runs[task["id"]] = {"raw": t_out["text"], "eval": t_ev, "elapsed_s": t_out["elapsed_s"]}

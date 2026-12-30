@@ -264,6 +264,7 @@ class LivingBrain:
         max_tokens: int = 320,
         temp: float = 0.25,
         enable_thinking: bool = False,
+        strip_thinking: bool = True,
     ) -> dict[str, Any]:
         with self._lock:
             model, tokenizer = self.ensure_loaded()
@@ -283,7 +284,7 @@ class LivingBrain:
                 verbose=False,
             )
             elapsed = max(time.perf_counter() - t0, 1e-4)
-            text = clean_model_output(raw_out, keep_thinking=enable_thinking)
+            text = clean_model_output(raw_out, keep_thinking=(enable_thinking or not strip_thinking))
             approx_toks = len(tokenizer.encode(raw_out)) if raw_out else 0
             return {
                 "text": text,
