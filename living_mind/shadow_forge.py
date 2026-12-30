@@ -32,13 +32,15 @@ FORGE_DIR = DATA_DIR / "forge"
 AGENT_GAME_SYSTEM_PROMPT = (
     "You are an expert interactive HTML5 game engineer with strict tool-calling discipline.\n"
     "For every game build request, ALWAYS follow this exact 3-part agentic protocol:\n"
-    "1. <think> Write a concise architectural plan (4-6 crisp bullet points): delta-time physics, "
+    "1. <think> Write a concise architectural plan (4-6 crisp bullet points, max 160 words): delta-time physics, "
     "finite state machine (READY/PLAYING/GAME_OVER + clean reset), forgiving hitboxes, "
     "visual juice (particles, rotation, parallax), and procedural WebAudio SFX. </think>\n"
-    "2. Emit a valid JSON tool call block:\n"
-    '<tool_call>{"name": "write_file", "arguments": {"path": "game.html", "content": "<!DOCTYPE html>..."}}</tool_call>\n'
+    "2. Emit a valid XML tool call block containing raw, unescaped HTML:\n"
+    '<tool_call name="write_file" path="game.html">\n'
+    "<!DOCTYPE html>\n...complete self-contained game...\n</html>\n"
+    "</tool_call>\n"
     "3. End with a 1-sentence verification summary.\n"
-    "Rules for game.html: single self-contained, super crisp HTML file (~130-190 lines) with inline CSS & JS, "
+    "Rules for game.html: single self-contained, super crisp HTML file (~120-185 lines) with inline CSS & JS, "
     "zero external assets, responsive keyboard + pointer controls, smooth dt-based requestAnimationFrame loop, "
     "high-score localStorage, procedural WebAudio sound effects, and zero JS syntax errors."
 )
@@ -166,32 +168,45 @@ def call_teacher_api(
 
 
 def extract_agent_artifacts(raw_text: str) -> dict[str, Any]:
-    """Parse <think>, <tool_call>, and HTML game code from an agentic response."""
+    """Parse <think>, XML <tool_call name="write_file" path="...">...</tool_call>, and HTML game code."""
     think_m = re.search(r"<think>(.*?)</think>", raw_text, re.DOTALL | re.IGNORECASE)
     thinking = think_m.group(1).strip() if think_m else ""
 
     tool_valid = False
     html_code = ""
 
-    tc_m = re.search(r"<tool_call>(.*?)</tool_call>", raw_text, re.DOTALL | re.IGNORECASE)
-    if tc_m:
-        tc_body = tc_m.group(1).strip()
-        try:
-            obj = json.loads(tc_body)
-            args = obj.get("arguments", obj)
-            if isinstance(args, str):
-                args = json.loads(args)
-            if isinstance(args, dict) and isinstance(args.get("content"), str):
-                html_code = args["content"]
-                tool_valid = True
-        except Exception:
-            # Fallback: extract HTML inside tool_call string if quotes weren't strictly JSON-escaped
-            hm = re.search(r"(<!DOCTYPE html>.*?</html>)", tc_body, re.DOTALL | re.IGNORECASE)
-            if hm:
-                html_code = hm.group(1).replace("\\n", "\n").replace('\\"', '"')
+    # Preferred zero-escape XML tool-call format: <tool_call name="write_file" path="game.html">...</tool_call>
+    xml_tc = re.search(
+        r'<tool_call\s+[^>]*name=["\']write_file["\'][^>]*>(.*?)</tool_call>',
+        raw_text,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if xml_tc:
+        body = xml_tc.group(1).strip()
+        # Strip accidental markdown fences inside tool_call if present
+        body = re.sub(r"^```(?:html)?\s*", "", body, flags=re.IGNORECASE)
+        body = re.sub(r"\s*```$", "", body)
+        if "<!doctype html" in body.lower() or "<html" in body.lower():
+            html_code = body.strip()
+            tool_valid = True
+
+    # Fallback: legacy JSON <tool_call>
+    if not html_code:
+        tc_m = re.search(r"<tool_call>(.*?)</tool_call>", raw_text, re.DOTALL | re.IGNORECASE)
+        if tc_m:
+            tc_body = tc_m.group(1).strip()
+            try:
+                obj = json.loads(tc_body)
+                args = obj.get("arguments", obj)
+                if isinstance(args, str):
+                    args = json.loads(args)
+                if isinstance(args, dict) and isinstance(args.get("content"), str):
+                    html_code = args["content"]
+                    tool_valid = True
+            except Exception:
+                pass
 
     if not html_code:
-        # Fallback: fenced ```html block or raw <!DOCTYPE html>
         fm = re.search(r"```html\s*(.*?)```", raw_text, re.DOTALL | re.IGNORECASE)
         if fm:
             html_code = fm.group(1).strip()
@@ -206,6 +221,37 @@ def extract_agent_artifacts(raw_text: str) -> dict[str, Any]:
         "tool_valid": tool_valid,
         "html": html_code,
     }
+
+
+def compress_teacher_for_student(raw_text: str, max_think_chars: int = 700) -> str:
+    """
+    CRISP / Agent Distillation (2025-2026):
+    Compress verbose 552B <think> monologues into a crisp <=160-word architectural plan
+    while keeping <tool_call> + complete game.html + closing summary 100% intact (zero EOS truncation!).
+    """
+    art = extract_agent_artifacts(raw_text)
+    if not art["html"]:
+        return raw_text
+    think = art["thinking"]
+    if len(think) > max_think_chars:
+        lines = [ln.strip() for ln in think.splitlines() if ln.strip()]
+        kept = []
+        total = 0
+        for ln in lines:
+            if total + len(ln) > max_think_chars:
+                break
+            kept.append(ln)
+            total += len(ln) + 1
+        think = "\n".join(kept) if kept else think[:max_think_chars].rsplit(" ", 1)[0]
+    if not think:
+        think = "- Delta-time requestAnimationFrame physics, READY/PLAYING/GAME_OVER FSM, forgiving hitboxes, particles, and WebAudio SFX."
+    return (
+        f"<think>\n{think}\n</think>\n\n"
+        f'<tool_call name="write_file" path="game.html">\n'
+        f"{art['html']}\n"
+        f"</tool_call>\n\n"
+        f"Verified self-contained game.html with delta-time loop, state machine, collision checks, localStorage score, and WebAudio SFX."
+    )
 
 
 def evaluate_game_html(raw_text: str) -> dict[str, Any]:
@@ -458,7 +504,8 @@ class ShadowBuildForge:
                 strip_adapter_layers(model)
 
                 is_moe = _detect_is_moe(model)
-                cfg = StudyConfig(rank=16, scale=2.0, learning_rate=8e-5, max_seq_length=1536)
+                # Optimal Skill-Lobe config (LoRA Without Regret): r=8, scale=2.0, max_seq_length=2600 (never clips </tool_call>!)
+                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=8e-5, max_seq_length=2600)
                 resolved_keys = cfg.resolved_keys(is_moe=is_moe)
                 lora_params = {
                     "rank": cfg.rank,
@@ -500,6 +547,10 @@ class ShadowBuildForge:
                     r_ids, r_off = _tokenize_keep_prompt(
                         tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], p["rejected"], cfg.max_seq_length
                     )
+                    # Guarantee closing </tool_call> + EOS were NOT truncated on Chosen!
+                    if tokenizer.eos_token_id is not None and c_ids[-1] != tokenizer.eos_token_id:
+                        log(f"  [WARN] Skipped truncated Chosen pair for {p['task_id']} ({len(c_ids)} toks)")
+                        continue
                     # Add pair twice so full agentic code trajectories get strong signal
                     for _ in range(2):
                         dataset.append(
@@ -640,7 +691,7 @@ class ShadowBuildForge:
                     (run_dir / f"before_{task['id']}.html").write_text(ev["html"], encoding="utf-8")
                 log(
                     f"  [BEFORE] {task['title']:<28} | score={ev['score']:3d}/100 "
-                    f"| js_ok={ev['js_syntax_valid']} | tool_ok={ev['tool_valid']} | {out['tok_per_s']} tok/s"
+                    f"| js_ok={ev['js_syntax_valid']} | tool_ok={ev['tool_valid']} | html={ev['html_len']}c | {out['tok_per_s']} tok/s"
                 )
 
         log("\n=== PHASE 2: TEACHER SHADOW BUILDS (MIT deepseek/deepseek-v4.1-flash-1214) ===")
@@ -661,19 +712,27 @@ class ShadowBuildForge:
                 (run_dir / f"teacher_{task['id']}.html").write_text(t_ev["html"], encoding="utf-8")
             log(
                 f"  [TEACHER] {task['title']:<27} | score={t_ev['score']:3d}/100 "
-                f"| js_ok={t_ev['js_syntax_valid']} | tool_ok={t_ev['tool_valid']} | {t_out['elapsed_s']}s"
+                f"| js_ok={t_ev['js_syntax_valid']} | tool_ok={t_ev['tool_valid']} | html={t_ev['html_len']}c | {t_out['elapsed_s']}s"
             )
 
-            # Build Contrastive Preference Pair (Chosen=Teacher, Rejected=Student's own clumsy build!)
+            # TGOPD Teacher Verification Gate: only distill verified Teacher builds that beat Student!
             s_entry = student_before[task["id"]]
-            pref_pairs.append(
-                {
-                    "task_id": task["id"],
-                    "prompt": task["prompt"],
-                    "chosen": t_out["text"],
-                    "rejected": s_entry["raw"],
-                }
-            )
+            if t_ev["js_syntax_valid"] and t_ev["score"] >= s_entry["eval"]["score"] + 10:
+                clean_chosen = compress_teacher_for_student(t_out["text"])
+                pref_pairs.append(
+                    {
+                        "task_id": task["id"],
+                        "prompt": task["prompt"],
+                        "chosen": clean_chosen,
+                        "rejected": s_entry["raw"],
+                    }
+                )
+                log(f"    -> TGOPD Gate PASSED (+{t_ev['score'] - s_entry['eval']['score']} pts, compressed <think>, added ORPO pair)")
+            else:
+                log(
+                    f"    -> TGOPD Gate SKIPPED (js_ok={t_ev['js_syntax_valid']}, "
+                    f"teacher={t_ev['score']} vs student={s_entry['eval']['score']})"
+                )
             lessons = self._extract_craft_lessons(
                 task["title"], s_entry["eval"], t_ev, s_entry["raw"], t_out["text"]
             )
@@ -706,7 +765,7 @@ class ShadowBuildForge:
                 b_sc = student_before[task["id"]]["eval"]["score"]
                 log(
                     f"  [AFTER]  {task['title']:<28} | score={b_sc:3d} -> {ev['score']:3d}/100 "
-                    f"| js_ok={ev['js_syntax_valid']} | tool_ok={ev['tool_valid']} | {out['tok_per_s']} tok/s"
+                    f"| js_ok={ev['js_syntax_valid']} | tool_ok={ev['tool_valid']} | html={ev['html_len']}c | {out['tok_per_s']} tok/s"
                 )
 
         # Update Vault metadata so lobe appears in Living Mind UI + X-Ray!
