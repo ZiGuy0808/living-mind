@@ -40,7 +40,7 @@ AGENT_GAME_SYSTEM_PROMPT = (
     "<!DOCTYPE html>\n...complete self-contained game...\n</html>\n"
     "</tool_call>\n"
     "3. End with a 1-sentence verification summary.\n"
-    "Rules for game.html: single self-contained, super crisp HTML file (~120-185 lines) with inline CSS & JS, "
+    "Rules for game.html: single self-contained, compact HTML file (~90-140 lines, under 6,000 chars) with inline CSS & JS, "
     "zero external assets, responsive keyboard + pointer controls, smooth dt-based requestAnimationFrame loop, "
     "high-score localStorage, procedural WebAudio sound effects, and zero JS syntax errors."
 )
@@ -154,13 +154,16 @@ def call_teacher_api(
         raise RuntimeError(f"Teacher API error ({resp.status_code}): {resp.text[:500]}")
     data = resp.json()
     choice = data["choices"][0]["message"]
-    content = choice.get("content") or ""
-    reasoning = choice.get("reasoning") or choice.get("reasoning_content") or ""
-    if reasoning and "<think>" not in content:
-        content = f"<think>\n{reasoning.strip()}\n</think>\n\n{content.strip()}"
+    content = (choice.get("content") or "").strip()
+    reasoning = (choice.get("reasoning") or choice.get("reasoning_content") or "").strip()
+    # Sanitize any stray <think>/</think> mentioned inside reasoning so wrapper tags stay strictly balanced!
+    safe_reasoning = re.sub(r"</?think>", "", reasoning, flags=re.IGNORECASE).strip()
+    if safe_reasoning and "<think>" not in content.lower():
+        content = f"<think>\n{safe_reasoning}\n</think>\n\n{content}"
     return {
         "text": content.strip(),
-        "reasoning": reasoning.strip(),
+        "raw_content": (choice.get("content") or "").strip(),
+        "reasoning": safe_reasoning,
         "model": data.get("model", model),
         "usage": data.get("usage", {}),
         "elapsed_s": round(time.perf_counter() - t0, 2),
@@ -168,9 +171,20 @@ def call_teacher_api(
 
 
 def extract_agent_artifacts(raw_text: str) -> dict[str, Any]:
-    """Parse <think>, XML <tool_call name="write_file" path="...">...</tool_call>, and HTML game code."""
-    think_m = re.search(r"<think>(.*?)</think>", raw_text, re.DOTALL | re.IGNORECASE)
-    thinking = think_m.group(1).strip() if think_m else ""
+    """Parse <think> separately, then extract <tool_call> & HTML strictly AFTER the final </think>."""
+    think_blocks = re.findall(r"<think>(.*?)</think>", raw_text, re.DOTALL | re.IGNORECASE)
+    thinking = "\n\n".join(b.strip() for b in think_blocks if b.strip())
+
+    # Slice strictly from the LAST <tool_call (immune to <think> mentioning <tool_call or nested tags!)
+    tc_pos = raw_text.lower().rfind("<tool_call")
+    if tc_pos != -1:
+        post_think = raw_text[tc_pos:].strip()
+    else:
+        last_close = raw_text.lower().rfind("</think>")
+        if last_close != -1:
+            post_think = raw_text[last_close + len("</think>") :].strip()
+        else:
+            post_think = raw_text.strip()
 
     tool_valid = False
     html_code = ""
@@ -178,40 +192,45 @@ def extract_agent_artifacts(raw_text: str) -> dict[str, Any]:
     # Preferred zero-escape XML tool-call format: <tool_call name="write_file" path="game.html">...</tool_call>
     xml_tc = re.search(
         r'<tool_call\s+[^>]*name=["\']write_file["\'][^>]*>(.*?)</tool_call>',
-        raw_text,
+        post_think,
         re.DOTALL | re.IGNORECASE,
     )
     if xml_tc:
         body = xml_tc.group(1).strip()
-        # Strip accidental markdown fences inside tool_call if present
         body = re.sub(r"^```(?:html)?\s*", "", body, flags=re.IGNORECASE)
         body = re.sub(r"\s*```$", "", body)
         if "<!doctype html" in body.lower() or "<html" in body.lower():
             html_code = body.strip()
             tool_valid = True
 
-    # Fallback: legacy JSON <tool_call>
+    # Fallback: generic <tool_call>...</tool_call> with raw HTML or JSON inside post_think
     if not html_code:
-        tc_m = re.search(r"<tool_call>(.*?)</tool_call>", raw_text, re.DOTALL | re.IGNORECASE)
+        tc_m = re.search(r"<tool_call[^>]*>(.*?)</tool_call>", post_think, re.DOTALL | re.IGNORECASE)
         if tc_m:
             tc_body = tc_m.group(1).strip()
-            try:
-                obj = json.loads(tc_body)
-                args = obj.get("arguments", obj)
-                if isinstance(args, str):
-                    args = json.loads(args)
-                if isinstance(args, dict) and isinstance(args.get("content"), str):
-                    html_code = args["content"]
+            if "<!doctype html" in tc_body.lower() or "<html" in tc_body.lower():
+                hm = re.search(r"(<!DOCTYPE html>.*?</html>)", tc_body, re.DOTALL | re.IGNORECASE)
+                if hm:
+                    html_code = hm.group(1).strip()
                     tool_valid = True
-            except Exception:
-                pass
+            else:
+                try:
+                    obj = json.loads(tc_body)
+                    args = obj.get("arguments", obj)
+                    if isinstance(args, str):
+                        args = json.loads(args)
+                    if isinstance(args, dict) and isinstance(args.get("content"), str):
+                        html_code = args["content"]
+                        tool_valid = True
+                except Exception:
+                    pass
 
     if not html_code:
-        fm = re.search(r"```html\s*(.*?)```", raw_text, re.DOTALL | re.IGNORECASE)
+        fm = re.search(r"```html\s*(.*?)```", post_think, re.DOTALL | re.IGNORECASE)
         if fm:
             html_code = fm.group(1).strip()
         else:
-            hm = re.search(r"(<!DOCTYPE html>.*?</html>)", raw_text, re.DOTALL | re.IGNORECASE)
+            hm = re.search(r"(<!DOCTYPE html>.*?</html>)", post_think, re.DOTALL | re.IGNORECASE)
             if hm:
                 html_code = hm.group(1).strip()
 
@@ -425,7 +444,7 @@ class ShadowBuildForge:
         self.brain = brain
         self.gpu_lease = OneModelGPULease()
 
-    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 2800) -> dict[str, Any]:
+    def _run_student(self, prompt: str, lobe_weights: dict[str, float], max_tokens: int = 3400) -> dict[str, Any]:
         return self.brain.generate_text(
             messages=[
                 {"role": "system", "content": AGENT_GAME_SYSTEM_PROMPT},
@@ -466,12 +485,13 @@ class ShadowBuildForge:
                 {"role": "system", "content": "Output a valid JSON array of {q, a} objects only."},
                 {"role": "user", "content": prompt},
             ],
-            max_tokens=900,
+            max_tokens=2400,
             temperature=0.2,
         )
         from .study_engine import _extract_json_array
+        post_think = res.get("raw_content") or re.sub(r"<think>.*?</think>", "", res["text"], flags=re.DOTALL | re.IGNORECASE).strip()
         out = []
-        for item in _extract_json_array(res["text"]):
+        for item in _extract_json_array(post_think):
             q = str(item.get("q") or "").strip()
             a = str(item.get("a") or "").strip()
             if q and a:
@@ -504,8 +524,8 @@ class ShadowBuildForge:
                 strip_adapter_layers(model)
 
                 is_moe = _detect_is_moe(model)
-                # Optimal Skill-Lobe config (LoRA Without Regret): r=8, scale=2.0, max_seq_length=2600 (never clips </tool_call>!)
-                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=8e-5, max_seq_length=2600)
+                # Optimal Skill-Lobe config (LoRA Without Regret): r=8, scale=2.0, max_seq_length=3800 (zero </tool_call> clipping!)
+                cfg = StudyConfig(rank=8, scale=2.0, learning_rate=8e-5, max_seq_length=3800)
                 resolved_keys = cfg.resolved_keys(is_moe=is_moe)
                 lora_params = {
                     "rank": cfg.rank,
@@ -685,6 +705,7 @@ class ShadowBuildForge:
         with self.gpu_lease.acquire("student_before", self.brain.model_id):
             for task in CURRICULUM_TASKS + [UNSEEN_TEST_TASK]:
                 out = self._run_student(task["prompt"], lobe_weights={})
+                (run_dir / f"raw_before_{task['id']}.txt").write_text(out["text"], encoding="utf-8")
                 ev = evaluate_game_html(out["text"])
                 student_before[task["id"]] = {"raw": out["text"], "eval": ev, "tok_s": out["tok_per_s"]}
                 if ev["html"]:
@@ -704,8 +725,9 @@ class ShadowBuildForge:
                     {"role": "system", "content": AGENT_GAME_SYSTEM_PROMPT},
                     {"role": "user", "content": task["prompt"]},
                 ],
-                max_tokens=6000,
+                max_tokens=12000,
             )
+            (run_dir / f"raw_teacher_{task['id']}.txt").write_text(t_out["text"], encoding="utf-8")
             t_ev = evaluate_game_html(t_out["text"])
             teacher_runs[task["id"]] = {"raw": t_out["text"], "eval": t_ev, "elapsed_s": t_out["elapsed_s"]}
             if t_ev["html"]:
@@ -758,6 +780,7 @@ class ShadowBuildForge:
         with self.gpu_lease.acquire("student_after", self.brain.model_id):
             for task in [CURRICULUM_TASKS[0], UNSEEN_TEST_TASK]:
                 out = self._run_student(task["prompt"], lobe_weights={lobe_id: 1.0})
+                (run_dir / f"raw_after_{task['id']}.txt").write_text(out["text"], encoding="utf-8")
                 ev = evaluate_game_html(out["text"])
                 student_after[task["id"]] = {"raw": out["text"], "eval": ev, "tok_s": out["tok_per_s"]}
                 if ev["html"]:
