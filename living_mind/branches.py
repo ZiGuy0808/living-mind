@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .cartridge_codec import adapter_size_mb, adapter_weight_path, has_sealed_adapter
 from .config import BASE_DIR, LOBES_DIR
 
 DATA_FACTORY_DIR = BASE_DIR / "data_factory"
@@ -82,9 +83,9 @@ def get_branch_overview(lobes_dir: Path = LOBES_DIR) -> list[dict[str, Any]]:
     for bid, meta in BRANCH_REGISTRY.items():
         lobe_statuses = []
         for lid in meta["lobes"]:
-            sfile = lobes_dir / lid / "adapters" / "adapters.safetensors"
+            sfile = adapter_weight_path(lobes_dir / lid / "adapters")
             cfile = lobes_dir / lid / "adapters" / "adapter_config.json"
-            if sfile.exists():
+            if sfile is not None and sfile.exists():
                 cfg = json.loads(cfile.read_text()) if cfile.exists() else {}
                 lobe_statuses.append(
                     {

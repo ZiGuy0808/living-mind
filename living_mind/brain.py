@@ -38,6 +38,16 @@ except Exception:
 
 from .config import DEFAULT_MODEL_ID, FUSED_DIR, LOBES_DIR, SCRATCH_DIR, ensure_dirs
 
+from .cartridge_codec import (
+    adapter_size_mb,
+    adapter_weight_path,
+    gram_vp_normalize,
+    has_sealed_adapter,
+    load_cartridge_tensors,
+    merge_cartridges_knots_ties_fast,
+)
+from .config import DEFAULT_MODEL_ID, LOBES_DIR
+
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 
 
@@ -192,8 +202,7 @@ class LivingBrain:
             clean_weights = {
                 bid: round(float(w), 4)
                 for bid, w in lobe_weights.items()
-                if float(w) > 0.01
-                and (LOBES_DIR / bid / "adapters" / "adapters.safetensors").exists()
+                if float(w) > 0.01 and has_sealed_adapter(LOBES_DIR / bid)
             }
 
             if not clean_weights:
@@ -204,10 +213,10 @@ class LivingBrain:
                     "cache_hit": True,
                 }
 
-            # Normalize weights so multi-lobe blend stays well-scaled
-            total_w = sum(clean_weights.values())
-            if len(clean_weights) > 1 and total_w > 0:
-                clean_weights = {k: round(v / total_w, 4) for k, v in clean_weights.items()}
+            # Gram Variance-Preserving Scaling (preserves full strength on orthogonal cartridges,
+            # prevents residual drift on overlapping cartridges!)
+            if len(clean_weights) > 1:
+                clean_weights = gram_vp_normalize(clean_weights, LOBES_DIR, max_norm=1.15)
 
             sig = json.dumps(clean_weights, sort_keys=True)
             if sig == self._active_signature:
@@ -220,12 +229,24 @@ class LivingBrain:
             # Strip any previously active adapter cleanly
             strip_adapter_layers(model)
 
-            # Fast path: single lobe at full strength (1.0)
+            # Fast path: single lobe at full strength (1.0) — supports BOTH INT8-packed and legacy FP16!
             if len(clean_weights) == 1:
                 bid, alpha = next(iter(clean_weights.items()))
                 adapter_dir = LOBES_DIR / bid / "adapters"
                 if abs(alpha - 1.0) < 1e-3:
-                    load_adapters(model, str(adapter_dir))
+                    p_int8 = adapter_dir / "adapters.int8.safetensors"
+                    if p_int8.exists():
+                        cfg = json.loads((adapter_dir / "adapter_config.json").read_text())
+                        linear_to_lora_layers(
+                            model,
+                            int(cfg.get("num_layers", 16)),
+                            dict(cfg.get("lora_parameters", {})),
+                            use_dora=(cfg.get("fine_tune_type", "lora") == "dora"),
+                        )
+                        tensors = load_cartridge_tensors(adapter_dir, dtype=mx.bfloat16)
+                        model.load_weights(list(tensors.items()), strict=False)
+                    else:
+                        load_adapters(model, str(adapter_dir))
                     mx.eval(model.parameters())
                     self._active_signature = sig
                     self._active_lobes = clean_weights
@@ -235,22 +256,44 @@ class LivingBrain:
                         "cache_hit": False,
                     }
 
-            # General path: Exact Rank-Stack Synapse Mixer for 1 (scaled) or N lobes!
+            # Multi-lobe path: load all requested cartridges (INT8 or FP16 transparently)
             loaded_configs = []
             loaded_tensors = []
+            loaded_items = []
             for bid, alpha in clean_weights.items():
                 adir = LOBES_DIR / bid / "adapters"
                 cfg = json.loads((adir / "adapter_config.json").read_text())
-                tensors = mx.load(str(adir / "adapters.safetensors"))
+                tensors = load_cartridge_tensors(adir, dtype=mx.bfloat16)
                 loaded_configs.append((bid, alpha, cfg))
                 loaded_tensors.append((bid, alpha, tensors))
+                loaded_items.append((bid, alpha, tensors, cfg))
 
-            # Use common structure from first lobe; stack ranks across all lobes
             base_cfg = loaded_configs[0][2]
             fine_tune_type = base_cfg.get("fine_tune_type", "lora")
             num_layers = int(base_cfg.get("num_layers", 16))
             lora_params = dict(base_cfg.get("lora_parameters", {}))
             base_scale = float(lora_params.get("scale", 2.0)) or 2.0
+
+            # For K >= 4 simultaneous cartridges: Fast Core-Space KnOTS + TIES (~25 ms CPU, caps rank cleanly!)
+            if len(clean_weights) >= 4:
+                r_cap = 36
+                mixed_weights, used_rank = merge_cartridges_knots_ties_fast(
+                    loaded_items, density=0.55, r_cap=r_cap, base_scale=base_scale
+                )
+                lora_params["rank"] = used_rank
+                linear_to_lora_layers(model, num_layers, lora_params, use_dora=False)
+                model.load_weights(mixed_weights, strict=False)
+                mx.eval(model.parameters())
+                self._active_signature = sig
+                self._active_lobes = clean_weights
+                return {
+                    "active_lobes": clean_weights,
+                    "swap_ms": round((time.perf_counter() - t0) * 1000, 2),
+                    "cache_hit": False,
+                    "mixed_rank": used_rank,
+                    "composition": "knots_ties_fast",
+                }
+
             total_rank = sum(
                 int(cfg.get("lora_parameters", {}).get("rank", 16))
                 for _, _, cfg in loaded_configs

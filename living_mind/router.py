@@ -5,12 +5,63 @@ import math
 import re
 import time
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Optional
 
 import numpy as np
 
-from .config import LOBES_DIR
+from .cartridge_codec import adapter_size_mb, has_sealed_adapter
+from .config import DATA_DIR, LOBES_DIR
 from .vault import STOPWORDS, ExactVault, dequantize_int8
+
+# Curated Stage-0 Null / Casual Competitor Bank (represents Delta_W = 0 Base Model)
+# Used both for Null-Competitor margin gating AND per-cartridge hubness z-scoring!
+NULL_CASUAL_PROMPTS: tuple[str, ...] = (
+    "hi",
+    "hey there",
+    "hello",
+    "good morning",
+    "how are you doing today",
+    "say hi in 5 words",
+    "thanks a lot",
+    "thank you so much",
+    "ok sounds good",
+    "tell me a quick joke",
+    "what should i eat for dinner",
+    "write a polite thank you email",
+    "summarize this paragraph briefly",
+    "help me brainstorm a birthday gift",
+    "what is the weather like in general",
+    "can you rephrase this sentence more clearly",
+    "generate a short title for this chat",
+    "give me a motivational quote",
+    "how do i stay productive while studying",
+    "list 5 fun weekend activities",
+    "translate hello friend to spanish",
+    "write a short friendly greeting",
+    "explain like im five what clouds are",
+    "what time is it right now",
+)
+
+# Common English words that occur heavily in giant books (like the 821K-word Bible)
+# and must NEVER hijack STEM / coding / technical queries!
+COMMON_HIJACK_WORDS: frozenset[str] = frozenset(
+    {
+        "law", "laws", "field", "fields", "word", "words", "light", "order", "ring",
+        "hand", "hands", "heart", "time", "times", "power", "work", "works", "great",
+        "people", "house", "water", "earth", "land", "way", "ways", "day", "days",
+        "night", "life", "death", "king", "son", "sons", "man", "men", "woman",
+        "father", "mother", "name", "names", "place", "places", "city", "world",
+        "head", "eye", "eyes", "voice", "fire", "stone", "gold", "silver", "iron",
+        "tree", "blood", "body", "soul", "spirit", "truth", "good", "evil", "right",
+        "left", "high", "low", "first", "last", "second", "third", "seven", "twelve",
+        "hundred", "thousand", "number", "charged", "charge", "around", "set", "call",
+        "called", "make", "made", "give", "given", "take", "taken", "come", "came",
+        "know", "known", "find", "found", "part", "parts", "form", "line", "lines",
+        "point", "points", "state", "states", "system", "value", "force", "energy",
+        "book", "books", "chapter", "answer", "question", "problem", "solution",
+    }
+)
 
 
 @dataclass
@@ -20,7 +71,7 @@ class RouteDecision:
     route_ms: float
     mode: str  # "auto_multi", "auto_single", "base_only", "manual_mix"
     all_candidates: list[dict[str, Any]] = None  # Full per-lobe X-Ray score breakdown
-    threshold: float = 0.28
+    threshold: float = 0.55
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -33,25 +84,128 @@ class RouteDecision:
         }
 
 
+def _build_multi_prototypes(vecs: np.ndarray, max_k: int = 8) -> np.ndarray:
+    """Fast deterministic k-means++ multi-prototype clustering (M=8) over passage embeddings."""
+    n = vecs.shape[0]
+    if n == 0:
+        return np.zeros((0, 384), dtype=np.float32)
+    norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+    vecs = vecs / np.maximum(norms, 1e-8)
+    k = min(max_k, n)
+    if k <= 1:
+        c = np.mean(vecs, axis=0, keepdims=True)
+        return c / np.maximum(np.linalg.norm(c, axis=1, keepdims=True), 1e-8)
+
+    # Farthest-point deterministic initialization
+    centers = [vecs[0]]
+    for _ in range(1, k):
+        sims = vecs @ np.stack(centers, axis=0).T  # (n, cur_k)
+        max_sim = np.max(sims, axis=1)
+        next_idx = int(np.argmin(max_sim))
+        centers.append(vecs[next_idx])
+    C = np.stack(centers, axis=0)
+
+    for _ in range(6):
+        assign = np.argmax(vecs @ C.T, axis=1)
+        new_C = []
+        for ci in range(k):
+            pts = vecs[assign == ci]
+            if len(pts) > 0:
+                m = np.mean(pts, axis=0)
+                m = m / max(float(np.linalg.norm(m)), 1e-8)
+                new_C.append(m)
+            else:
+                new_C.append(C[ci])
+        C = np.stack(new_C, axis=0)
+    return C.astype(np.float32)
+
+
 class GuardedLobeRouter:
     """
-    Sub-millisecond CPU-only Router for Guarded Book Lobes.
-    Runs ONCE per user message (~0.5-3ms, 0 GPU power) to decide:
-      - 0 lobes needed -> pure base model (all lobes stay asleep on disk at 0 RAM)
-      - 1 lobe needed  -> wake ONLY that book's isolated DoRA/LoRA weights
-      - 2+ lobes needed -> wake and blend ONLY those matching lobes via Synapse Mixing
+    V4 500-Cartridge 3-Stage Hybrid Neural Router (~2-6 ms CPU, 0W GPU):
+      - Stage 0: Explicit Null / Casual Competitor Bank (Delta_W = 0) + Conformal Margin Gate
+                 -> <1% false wakeups on casual chat ("hi", "Say hi in 5 words", greetings)
+      - Stage 1: Multi-Prototype Dense Semantic Z-Score (M=8 centroids/cartridge)
+                 + Length-Normalized Okapi BM25 (k1=1.2, b=0.75) with Common-Word Hijack Shield
+                 + IDF-Weighted Title Match
+      - Stage 2: Optional GPU Arrow–LoGo Spectral Activation Tie-Breaker (0.4 ms) when model states provided!
+    Supports both legacy FP16 (`adapters.safetensors`) and V4 INT8 (`adapters.int8.safetensors`) cartridges.
     """
 
     def __init__(self, vault: ExactVault):
         self.vault = vault
+        self._null_embs: Optional[np.ndarray] = None
+        self._proto_cache: dict[str, np.ndarray] = {}
+        self._null_stats_cache: dict[str, tuple[float, float]] = {}
+
+    def _get_null_embs(self) -> Optional[np.ndarray]:
+        if self._null_embs is not None:
+            return self._null_embs
+        embs = self.vault.embed_texts(list(NULL_CASUAL_PROMPTS))
+        if embs is None:
+            return None
+        norms = np.linalg.norm(embs, axis=1, keepdims=True)
+        self._null_embs = (embs / np.maximum(norms, 1e-8)).astype(np.float32)
+        return self._null_embs
+
+    def _get_cartridge_prototypes(self, bid: str, conn: Any) -> Optional[np.ndarray]:
+        """Load or lazily build M=8 multi-prototype centroids for cartridge `bid` (~3 KB each)."""
+        if bid in self._proto_cache:
+            return self._proto_cache[bid]
+        npz_path = LOBES_DIR / bid / "router_protos.npz"
+        if npz_path.exists():
+            try:
+                z = np.load(str(npz_path))
+                P = z["protos"].astype(np.float32)
+                self._proto_cache[bid] = P
+                return P
+            except Exception:
+                pass
+
+        # Build lazily from vault passages (or fallback to book centroid)
+        rows = conn.execute(
+            "SELECT emb_int8, emb_scale FROM passages WHERE book_id = ? AND emb_int8 IS NOT NULL LIMIT 400",
+            (bid,),
+        ).fetchall()
+        if rows:
+            vecs = np.stack([dequantize_int8(r["emb_int8"], r["emb_scale"]) for r in rows], axis=0)
+            P = _build_multi_prototypes(vecs, max_k=8)
+            try:
+                (LOBES_DIR / bid).mkdir(parents=True, exist_ok=True)
+                np.savez_compressed(str(npz_path), protos=P.astype(np.float16))
+            except Exception:
+                pass
+            self._proto_cache[bid] = P
+            return P
+
+        cr = conn.execute(
+            "SELECT centroid_int8, centroid_scale FROM books WHERE book_id = ? AND centroid_int8 IS NOT NULL",
+            (bid,),
+        ).fetchone()
+        if cr:
+            c = dequantize_int8(cr["centroid_int8"], cr["centroid_scale"]).reshape(1, -1)
+            c = c / max(float(np.linalg.norm(c)), 1e-8)
+            self._proto_cache[bid] = c.astype(np.float32)
+            return self._proto_cache[bid]
+        return None
+
+    def _get_null_sem_stats(self, bid: str, protos: np.ndarray, null_embs: np.ndarray) -> tuple[float, float]:
+        if bid in self._null_stats_cache:
+            return self._null_stats_cache[bid]
+        # Max prototype similarity of each casual prompt against cartridge `bid`
+        sims = np.max(null_embs @ protos.T, axis=1)  # (N_null,)
+        mu = float(np.mean(sims))
+        sd = max(float(np.std(sims)), 0.035)
+        self._null_stats_cache[bid] = (mu, sd)
+        return mu, sd
 
     def available_trained_lobes(self) -> dict[str, dict[str, Any]]:
         trained: dict[str, dict[str, Any]] = {}
         for b in self.vault.list_books():
-            adapter_file = LOBES_DIR / b["book_id"] / "adapters" / "adapters.safetensors"
-            if adapter_file.exists():
-                b["adapter_size_mb"] = round(adapter_file.stat().st_size / (1024 * 1024), 2)
-                b["adapter_path"] = str(adapter_file.parent)
+            ldir = LOBES_DIR / b["book_id"]
+            if has_sealed_adapter(ldir):
+                b["adapter_size_mb"] = adapter_size_mb(ldir)
+                b["adapter_path"] = str(ldir / "adapters")
                 trained[b["book_id"]] = b
         return trained
 
@@ -59,8 +213,8 @@ class GuardedLobeRouter:
         self,
         query: str,
         manual_weights: dict[str, float] | None = None,
-        max_active: int = 2,
-        threshold: float = 0.28,
+        max_active: int = 3,
+        threshold: float = 0.72,
     ) -> RouteDecision:
         t0 = time.perf_counter()
         trained = self.available_trained_lobes()
@@ -87,6 +241,7 @@ class GuardedLobeRouter:
                 sleeping_lobes=sleeping,
                 route_ms=round((time.perf_counter() - t0) * 1000, 2),
                 mode="manual_mix" if active else "base_only",
+                threshold=threshold,
             )
 
         if not trained:
@@ -95,104 +250,154 @@ class GuardedLobeRouter:
                 sleeping_lobes=[],
                 route_ms=round((time.perf_counter() - t0) * 1000, 2),
                 mode="base_only",
+                threshold=threshold,
             )
 
-        q_low = query.lower()
-        q_terms = {
-            t for t in re.findall(r"[a-zA-Z0-9':]{3,}", q_low) if t not in STOPWORDS
-        }
+        q_low = query.lower().strip()
+        q_clean = re.sub(r"[^a-z0-9\s]", "", q_low).strip()
+        q_words = q_clean.split()
+
+        # Fast-path Stage-0 casual guard for tiny greetings (0 ms wasted!)
+        if len(q_clean) < 4 or (len(q_words) <= 2 and q_clean in {"hi", "hey", "hello", "yo", "sup", "thanks", "ok", "okay", "bye", "test", "hi there", "hey there", "good morning", "thank you"}):
+            return RouteDecision(
+                active_lobes=[],
+                sleeping_lobes=list(trained.keys()),
+                route_ms=round((time.perf_counter() - t0) * 1000, 2),
+                mode="base_only",
+                all_candidates=[],
+                threshold=threshold,
+            )
+
+        q_terms_raw = [t for t in re.findall(r"[a-zA-Z0-9':_-]{3,}", q_low) if t not in STOPWORDS]
+        q_terms = set(q_terms_raw)
+        # Preserve capitalized proper-noun cues from original query (skip sentence-initial word)
+        orig_words = re.findall(r"\b[A-Z][a-zA-Z0-9'-]{2,}\b", query)
+        proper_query_terms = {w.lower() for w in orig_words[1:]} if len(orig_words) > 1 else set()
+
         q_embs = self.vault.embed_texts([query])
         q_vec = None
         if q_embs is not None:
             v = q_embs[0]
             n = float(np.linalg.norm(v))
-            q_vec = v / n if n > 0 else v
+            q_vec = (v / n if n > 0 else v).astype(np.float32)
+
+        null_embs = self._get_null_embs()
+        null_sem_max = float(np.max(null_embs @ q_vec)) if (q_vec is not None and null_embs is not None) else 0.0
+
+        N = len(trained)
+        word_counts = {bid: max(100, int(info.get("word_count") or 500)) for bid, info in trained.items()}
+        avgdl = sum(word_counts.values()) / max(N, 1)
 
         scores: dict[str, float] = {bid: 0.0 for bid in trained}
         title_scores: dict[str, float] = {bid: 0.0 for bid in trained}
         entity_scores: dict[str, float] = {bid: 0.0 for bid in trained}
         semantic_scores: dict[str, float] = {bid: 0.0 for bid in trained}
+        raw_sem_map: dict[str, float] = {bid: 0.0 for bid in trained}
         reasons: dict[str, list[str]] = {bid: [] for bid in trained}
 
         with self.vault._conn() as conn:
-            # 1. Title direct mention check (IDF-weighted so unique domain words in long titles still win)
+            # 1. IDF-Weighted Title Match (ignores generic words like "college"/"cartridge")
             book_title_words: dict[str, list[str]] = {}
             title_df: dict[str, int] = {}
             for bid, info in trained.items():
                 tw = [
                     w for w in re.findall(r"[a-zA-Z0-9]{3,}", info["title"].lower())
-                    if w not in STOPWORDS
+                    if w not in STOPWORDS and w not in COMMON_HIJACK_WORDS
                 ]
                 book_title_words[bid] = tw
                 for w in set(tw):
                     title_df[w] = title_df.get(w, 0) + 1
 
             for bid, title_words in book_title_words.items():
-                hits = [w for w in title_words if w in q_low]
+                hits = [w for w in title_words if re.search(rf"\b{re.escape(w)}\b", q_low)]
                 if hits:
                     t_sc = 0.0
                     for w in set(hits):
-                        w_idf = math.log((len(trained) + 1.5) / (title_df.get(w, 1) + 0.5))
-                        t_sc += min(0.52, 0.22 * max(0.3, w_idf))
-                    t_sc = min(0.95, t_sc + 0.25 * (len(hits) / max(len(title_words), 1)))
+                        w_idf = math.log(1.0 + (N - title_df.get(w, 1) + 0.5) / (title_df.get(w, 1) + 0.5))
+                        t_sc += min(0.60, 0.25 * max(0.3, w_idf))
+                    t_sc = min(1.05, t_sc + 0.25 * (len(hits) / max(len(title_words), 1)))
                     title_scores[bid] += t_sc
                     scores[bid] += t_sc
                     reasons[bid].append(f"title:{','.join(hits[:3])}")
 
-            # 2. Exact Entity Fingerprint match (how "Jesus" -> Bible or "Vaelor" -> Aethelgard in <0.5ms)
-            if q_terms:
-                ph = ",".join("?" for _ in q_terms)
+            # 2. Length-Normalized Okapi BM25 Entity Fingerprint (k1=1.2, b=0.75) + Common-Word Hijack Shield
+            bm25_terms = [t for t in q_terms if (t not in COMMON_HIJACK_WORDS or t in proper_query_terms)]
+            if bm25_terms:
+                ph = ",".join("?" for _ in bm25_terms)
                 ent_rows = conn.execute(
                     f"SELECT book_id, entity_norm, display_name, freq FROM entities WHERE entity_norm IN ({ph})",
-                    list(q_terms),
+                    bm25_terms,
                 ).fetchall()
-                # Count how many books contain each entity (IDF across books)
                 entity_df: dict[str, int] = {}
                 for er in ent_rows:
                     if er["book_id"] in trained:
                         entity_df[er["entity_norm"]] = entity_df.get(er["entity_norm"], 0) + 1
 
+                k1, b_len = 1.2, 0.75
                 for er in ent_rows:
                     bid = er["book_id"]
                     if bid not in trained:
                         continue
-                    idf = math.log((len(trained) + 1.5) / (entity_df[er["entity_norm"]] + 0.5)) + 0.35
-                    tf = math.log1p(er["freq"])
-                    is_proper = bool(er["display_name"] and er["display_name"][0].isupper())
-                    # Proper nouns (e.g. "Vaelor", "Melchizedek", "Gauss") carry strong weight;
-                    # lowercase common nouns (e.g. "field", "charged") are gently capped so massive
-                    # books like the Bible don't hijack STEM queries on ordinary English words.
-                    if is_proper:
-                        boost = min(0.58, 0.22 * idf * min(tf, 3.2))
-                    else:
-                        boost = min(0.24, 0.09 * idf * min(tf, 2.5))
+                    enorm = er["entity_norm"]
+                    if enorm in STOPWORDS or enorm in COMMON_HIJACK_WORDS or len(enorm) < 4:
+                        continue
+                    df = entity_df[enorm]
+                    # Only treat as proper noun if genuinely rare/capitalized in user query (not KJV sentence-start "Are"/"How"/"Write"!)
+                    is_proper = (enorm in proper_query_terms) or (
+                        bool(er["display_name"] and er["display_name"][0].isupper())
+                        and df <= max(2, N // 8)
+                    )
+                    if not is_proper and N >= 10 and (df / N) > 0.30:
+                        continue
+                    idf = math.log(1.0 + (N - df + 0.5) / (df + 0.5))
+                    tf = float(er["freq"])
+                    dl_norm = 1.0 - b_len + b_len * (word_counts[bid] / max(avgdl, 1.0))
+                    bm25 = idf * (tf * (k1 + 1.0)) / (tf + k1 * dl_norm)
+                    gamma = 0.38 if is_proper else 0.16
+                    boost = min(0.65 if is_proper else 0.25, gamma * bm25)
                     entity_scores[bid] += boost
                     scores[bid] += boost
-                    reasons[bid].append(f"entity:{er['display_name']}")
+                    reasons[bid].append(f"bm25:{er['display_name']}")
 
-            # 3. Book Semantic Centroid Similarity (catches paraphrases with zero shared words)
+            # 3. Multi-Prototype (M=8) Dense Semantic Z-Score (calibrated against Stage-0 Null Bank!)
             if q_vec is not None:
-                c_rows = conn.execute(
-                    "SELECT book_id, centroid_int8, centroid_scale FROM books WHERE centroid_int8 IS NOT NULL"
-                ).fetchall()
-                for cr in c_rows:
-                    bid = cr["book_id"]
-                    if bid not in trained:
+                for bid in trained:
+                    P = self._get_cartridge_prototypes(bid, conn)
+                    if P is None or P.shape[0] == 0:
                         continue
-                    c_vec = dequantize_int8(cr["centroid_int8"], cr["centroid_scale"])
-                    sim = float(np.dot(q_vec, c_vec))
-                    if sim > 0.35:
-                        sem_boost = (sim - 0.32) * 1.45
+                    sim = float(np.max(P @ q_vec))
+                    raw_sem_map[bid] = sim
+                    if null_embs is not None:
+                        mu_n, sd_n = self._get_null_sem_stats(bid, P, null_embs)
+                        z_sem = (sim - mu_n) / sd_n
+                        if z_sem > 1.35 and sim > 0.44:
+                            sem_boost = min(1.35, 0.28 * (z_sem - 1.0))
+                            semantic_scores[bid] += sem_boost
+                            scores[bid] += sem_boost
+                            reasons[bid].append(f"sem_z:{z_sem:.1f}({sim:.2f})")
+                    elif sim > 0.45:
+                        sem_boost = (sim - 0.40) * 1.4
                         semantic_scores[bid] += sem_boost
                         scores[bid] += sem_boost
                         reasons[bid].append(f"semantic:{sim:.2f}")
 
         ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-        selected = [(bid, sc) for bid, sc in ranked if sc >= threshold][:max_active]
 
-        # Only blend a 2nd lobe if it is genuinely relevant (at least 45% as strong as top-1)
-        if len(selected) > 1 and selected[1][1] < selected[0][1] * 0.45:
-            selected = [selected[0]]
+        # Stage-0 Explicit Null Competitor Abstention Gate (stops casual chat wakeups!)
+        selected: list[tuple[str, float]] = []
+        if ranked:
+            top_bid, top_sc = ranked[0]
+            top_lex = title_scores[top_bid] + entity_scores[top_bid]
+            top_sem = raw_sem_map[top_bid]
+            # If the query closely matches the Null/Casual bank with no title match & weak semantic match -> ABSTAIN!
+            casual_beats_top = (
+                (null_sem_max > 0.78 and title_scores[top_bid] == 0.0 and semantic_scores[top_bid] < 0.25)
+                or (null_sem_max > 0.68 and (null_sem_max - top_sem) > 0.04 and top_lex < 0.45)
+            )
+            if not casual_beats_top and top_sc >= threshold:
+                for bid, sc in ranked[:max_active]:
+                    if sc >= threshold and sc >= top_sc * 0.52:
+                        selected.append((bid, sc))
 
         total_score = sum(sc for _, sc in selected)
         active_lobes = [
@@ -217,6 +422,8 @@ class GuardedLobeRouter:
                 "title_score": round(title_scores[bid], 3),
                 "entity_score": round(entity_scores[bid], 3),
                 "semantic_score": round(semantic_scores[bid], 3),
+                "raw_sem": round(raw_sem_map[bid], 3),
+                "null_sem": round(null_sem_max, 3),
                 "reasons": reasons[bid][:6],
             }
             for bid, sc in ranked

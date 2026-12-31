@@ -27,7 +27,14 @@ AVAILABLE_MODELS = [
         "object": "model",
         "created": 1767052800,
         "owned_by": "living-mind-mlx",
-        "description": "Auto-routes (~6 ms CPU) & hot-swaps 12.76 MB .safetensors cartridge weights live on GPU (~9 ms). 0% forced RAG.",
+        "description": "Auto-routes (~6 ms CPU) & hot-swaps 3.4-12.8 MB cartridge weights live on GPU (~9 ms). 0% forced RAG.",
+    },
+    {
+        "id": "living-mind-two-hat",
+        "object": "model",
+        "created": 1767052800,
+        "owned_by": "living-mind-mlx",
+        "description": "Two-Hat Society: Fast Specialist Cartridge solves -> 9 ms swap to 0.9 MB Rank-4 Critic -> Surgical Fix if error detected!",
     },
     {
         "id": "living-mind-auto-rag",
@@ -429,6 +436,107 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
 
         comp_id = f"chatcmpl-{uuid.uuid4().hex[:16]}"
         created = int(time.time())
+
+        # Two-Hat Society Mode (`living-mind-two-hat`):
+        #   Hat 1: Fast Specialist Cartridge solves concisely
+        #   Hat 2: 9 ms swap to ~0.9 MB Rank-4 Critic (`critic_stem_steps` or `critic_concise_reasoning`)
+        #   If Critic outputs `Verdict: ERROR` -> Hat 1 performs a surgical fix!
+        if req.model == "living-mind-two-hat":
+            from .cartridge_codec import has_sealed_adapter
+
+            draft_res = brain.generate_text(
+                messages=msgs,
+                lobe_weights=weights,
+                max_tokens=min(max_tokens, 900),
+                temp=temp,
+                enable_thinking=enable_thinking,
+                strip_thinking=False,
+                max_think_tokens=max_think or 220,
+            )
+            draft_think, draft_ans = _split_thinking(draft_res["text"])
+            critic_id = (
+                "critic_stem_steps"
+                if has_sealed_adapter(LOBES_DIR / "critic_stem_steps")
+                else ("critic_concise_reasoning" if has_sealed_adapter(LOBES_DIR / "critic_concise_reasoning") else None)
+            )
+            critic_verdict = "SKIPPED"
+            final_ans = draft_ans
+            final_think = draft_think
+            if critic_id and query:
+                c_msgs = [
+                    {
+                        "role": "system",
+                        "content": "You are a strict technical critic. Audit the candidate answer for factual, mathematical, or coding errors. End strictly with `Verdict: VALID` or `Verdict: ERROR: <brief exact issue>`.",
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Question:\n{query[:1200]}\n\nCandidate Answer:\n{draft_ans[:1500]}",
+                    },
+                ]
+                c_res = brain.generate_text(
+                    messages=c_msgs,
+                    lobe_weights={critic_id: 1.0},
+                    max_tokens=200,
+                    temp=0.05,
+                    enable_thinking=True,
+                    strip_thinking=True,
+                    max_think_tokens=100,
+                )
+                c_txt = c_res["text"]
+                if "VERDICT: ERROR" in c_txt.upper():
+                    critic_verdict = f"ERROR ({c_txt[:140]})"
+                    rev_msgs = [
+                        *msgs,
+                        {"role": "assistant", "content": draft_ans},
+                        {
+                            "role": "user",
+                            "content": f"Independent critic caught a specific issue:\n{c_txt[:400]}\n\nProvide a corrected, clean final answer.",
+                        },
+                    ]
+                    rev_res = brain.generate_text(
+                        messages=rev_msgs,
+                        lobe_weights=weights,
+                        max_tokens=min(max_tokens, 900),
+                        temp=0.1,
+                        enable_thinking=True,
+                        strip_thinking=False,
+                        max_think_tokens=200,
+                    )
+                    r_think, r_ans = _split_thinking(rev_res["text"])
+                    if r_ans.strip():
+                        final_ans = r_ans
+                        final_think = f"[Two-Hat Revised after {critic_id}: {critic_verdict}]\n{r_think}"
+                else:
+                    critic_verdict = "VALID"
+                    final_think = f"[Two-Hat Verified VALID by {critic_id}]\n{draft_think}"
+
+            print(
+                f"[LM-TWO-HAT] weights={weights or 'BASE'} | critic={critic_id} -> {critic_verdict}",
+                flush=True,
+            )
+            if not req.stream:
+                msg_obj: dict[str, Any] = {"role": "assistant", "content": final_ans}
+                if final_think:
+                    msg_obj["reasoning_content"] = final_think
+                return {
+                    "id": comp_id,
+                    "object": "chat.completion",
+                    "created": created,
+                    "model": req.model,
+                    "choices": [{"index": 0, "message": msg_obj, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 0, "completion_tokens": draft_res["tokens"], "total_tokens": draft_res["tokens"]},
+                    "living_mind": {"active_weights": weights, "critic": critic_id, "critic_verdict": critic_verdict},
+                }
+
+            def two_hat_stream() -> Iterator[str]:
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'role': 'assistant'}, 'finish_reason': None}]})}\n\n"
+                if final_think:
+                    yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'reasoning_content': final_think}, 'finish_reason': None}]})}\n\n"
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': final_ans}, 'finish_reason': None}]})}\n\n"
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'stop'}]})}\n\n"
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(two_hat_stream(), media_type="text/event-stream")
 
         if not req.stream:
             from mlx_lm import generate

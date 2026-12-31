@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .branches import BRANCH_REGISTRY, DATA_FACTORY_DIR, get_branch_overview
+from .cartridge_codec import adapter_weight_path, has_sealed_adapter
 from .config import DATA_DIR, LOBES_DIR, ensure_dirs
 from .daemon import EpisodicForgeQueue
 from .gpu_lease import OneModelGPULease
@@ -71,6 +72,15 @@ app.add_middleware(
 )
 
 vault = ExactVault()
+WORLD_VAULT_PATH = DATA_DIR / "world_vault.db"
+_world_vault: Optional[ExactVault] = ExactVault(db_path=WORLD_VAULT_PATH) if WORLD_VAULT_PATH.exists() else None
+
+
+def _get_world_vault() -> Optional[ExactVault]:
+    global _world_vault
+    if _world_vault is None and WORLD_VAULT_PATH.exists():
+        _world_vault = ExactVault(db_path=WORLD_VAULT_PATH)
+    return _world_vault
 router = GuardedLobeRouter(vault)
 queue = EpisodicForgeQueue()
 gpu_lease = OneModelGPULease()
@@ -136,16 +146,16 @@ def _discover_all_lobes() -> list[dict[str, Any]]:
     disk_lobe_ids = set()
     if LOBES_DIR.exists():
         for d in sorted(LOBES_DIR.iterdir()):
-            if (d / "adapters" / "adapters.safetensors").exists():
+            if has_sealed_adapter(d):
                 disk_lobe_ids.add(d.name)
 
     all_ids = sorted(set(books_by_id.keys()) | disk_lobe_ids)
     out = []
     for lid in all_ids:
         b = books_by_id.get(lid)
-        sfile = LOBES_DIR / lid / "adapters" / "adapters.safetensors"
+        sfile = adapter_weight_path(LOBES_DIR / lid / "adapters")
         cfile = LOBES_DIR / lid / "adapters" / "adapter_config.json"
-        sealed = sfile.exists()
+        sealed = sfile is not None and sfile.exists()
         size_mb = round(sfile.stat().st_size / (1024 * 1024), 2) if sealed else 0.0
         rank = None
         method = ""
@@ -398,6 +408,11 @@ def route_lobes(req: RouteReq):
 @app.post("/api/vault/search")
 def vault_search(req: VaultSearchReq):
     hits, ms = vault.search(req.query, book_ids=req.book_ids or None, top_k=req.top_k)
+    wv = _get_world_vault()
+    if wv is not None and not req.book_ids:
+        w_hits, w_ms = wv.search(req.query, top_k=max(2, req.top_k // 2))
+        ms = round(ms + w_ms, 1)
+        hits = sorted([*hits, *w_hits], key=lambda h: float(getattr(h, "score", 0.0)), reverse=True)[: req.top_k]
     _log_tool_event(
         "lm_vault_search",
         "vault",
