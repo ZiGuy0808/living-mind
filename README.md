@@ -34,6 +34,20 @@ Most local AI setups force a bad tradeoff: paste chunks into the prompt every tu
   <img src="docs/screenshots/02_test_arena_side_by_side.png" alt="Living Mind Test Arena — Side-by-side Frozen Base Model vs Isolated LoRA (0% RAG) with live CPU Router preview" width="100%" />
 </p>
 
+### How It Studies a Book (Active Recall + Error-Only Drilling)
+Instead of passively fine-tuning on raw text, every LoRA is trained through a strict exam loop:
+1. **Closed-Book Pre-Test (No RAG):** Auto-generates verifiable questions from the book and tests the frozen base model first (`0%`).
+2. **Self-Written Study Notes (SEAL):** Rewrites chapters into dense Q&A notes in its own words instead of memorizing raw prose blindly.
+3. **Drill Only What It Missed (RLVR / Hard-Mined ORPO):** Re-takes the closed-book exam, drills *only* the questions it got wrong, and automatically rolls back if any round regresses.
+4. **Isolate & Seal (`3.44 MB` INT8):** Packs the winning adapter onto disk (`0 MB` idle RAM) so older books and skills stay `100%` untouched.
+
+### Full Transparency (Live Execution Traces)
+Every single turn logs and displays an inspectable **`ExecutionTrace`** (`Inspect Trace` in the Studio UI + `GET /api/traces/live` + `data_*/traces/live_execution.jsonl`):
+- Exact **CPU Router** scores, `route_ms`, and chosen execution mode (`base_only`, `single_full`, `skill_rank_stack`, or **`multiphase_sequential`**)
+- Exact **LoRA(s) pulled**, file format (`INT8` / `FP16`), size (`3.44 MB`), weight (`1.0`), `swap_ms`, and adapted GPU layer count
+- Exact **Vault read audit** (explicitly showing **`0 passages read · NO RAG`** in Pure Weights mode, or exact citations when Vault lookup is enabled)
+- Exact **phase-by-phase Specialist Briefs** when V5 Multi-Phase `1.0` sequential hot-swapping runs
+
 ---
 
 ## Plug-and-Play Quick Start (Apple Silicon Mac)
@@ -128,7 +142,7 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
 | :--- | :--- |
 | **Per-Channel INT8 LoRA Codec** | Shrinks Rank-16 LoRAs **`12.76 MB → 3.44 MB` (`3.7×`)** and Rank-4 Critics to **`1.04 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
 | **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
-| **Multi-LoRA Simultaneous Stacking** | Gram Variance-Preserving Exact Rank-Stack (`6–9 ms` swap, NO RAG): **Physics + Python `pytest` `6/6 (100%)`** (`7.7 ms` swap); **Economics + Calculus `0% Base → 33.3%`** (`9.0 ms` swap); overall `33.3% Base → 50.0%` (`97.2s`, faster than base). *Honest note:* reasoning/coding LoRAs compose cleanly at `50/50`, while sharp single-book factual recall LoRAs perform best at full `1.0` weight (`66.7%` vs `16.7%` when diluted 50/50). |
+| **Multi-LoRA & V5 Sequential `1.0` Hot-Swapping** | **Simultaneous 2-skill stack (`6–9 ms` swap, NO RAG):** Physics + Python `pytest` **`6/6 (100%)`**, Economics + Calculus **`0% Base → 33.3%`**. **V5 Multi-Phase `1.0` Sequential Hot-Swapping (`~45 ms` across 3 swaps, NO RAG):** On cross-book `Aethelgard + KJV`, fixes SwiGLU 50/50 factual dilution (**`1/6 (16.7%)` blended → `4/6 (66.7%)` sequential, `4×` higher**, matching `100%` of peak single-LoRA recall and `6/6` on KJV!). |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
 | **Lossless Exact-Lookup Vault (Optional)** | **`1,093` specialized books (`5.40M` words, `267,151` passages)** compressed losslessly in **`364.4 MB`** Zstd SQLite (`OpenStax`, `MedRAG` USMLE canon, `MIT OCW`, `LibreTexts`, `Pressbooks OER`, `DOAB` monographs, Python PEPs, Linux Man Pages, Rust Book, 66-book KJV Bible) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |

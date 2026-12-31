@@ -556,7 +556,25 @@
       display: flex;
       gap: 12px;
       flex-wrap: wrap;
+      align-items: center;
     }
+    .trace-panel {
+      margin-top: 8px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.035);
+      border: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      line-height: 1.5;
+    }
+    .trace-panel.open { display: flex; }
+    .trace-row { display: flex; flex-direction: column; gap: 3px; }
+    .trace-k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 700; }
 
     .glass-composer {
       display: flex;
@@ -938,6 +956,14 @@
             </div>
 
             <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:12.5px; font-weight:600;">Live Execution Trace Log (Transparent Audit)</span>
+                <button class="glass-btn" style="padding:4px 10px; font-size:11px;" onclick="loadLiveTraces()">Refresh</button>
+              </div>
+              <div id="live-traces-box" style="display:flex; flex-direction:column; gap:8px; font-family:var(--mono); font-size:11px; color:var(--ink-2);"></div>
+            </div>
+
+            <div>
               <div style="font-size:12.5px; font-weight:600; margin-bottom:8px;">OpenAI Gateway &amp; Optional DeepSeek Harness Plugin</div>
               <pre class="code">./start.sh --gateway                         # OpenAI API on http://127.0.0.1:8791/v1
 PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge  # 0 GB GPU CPU Bridge (:8788)</pre>
@@ -981,11 +1007,56 @@ PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge  # 0 GB GPU CPU Bridge (
 
     function openSheet(bookId) {
       document.getElementById('sheet-backdrop').classList.add('open');
+      loadLiveTraces();
       if (bookId) selectBook(bookId);
       else if (!STATE.selectedId && STATE.books.length) {
         const pref = STATE.books.find(b => b.book_id === 'the_chronicles_of_aethelgard') || STATE.books[0];
         if (pref) selectBook(pref.book_id);
       }
+    }
+
+    async function loadLiveTraces() {
+      const box = document.getElementById('live-traces-box');
+      if (!box) return;
+      try {
+        const r = await fetch('/api/traces/live?limit=8');
+        const d = await r.json();
+        const traces = d.traces || [];
+        if (!traces.length) {
+          box.innerHTML = `<div style="color:var(--muted);">No turns logged yet. Ask a question in Test (No RAG) to see full transparent routing, LoRA activations, and vault reads here.</div>`;
+          return;
+        }
+        box.innerHTML = traces.map(t => {
+          const pulled = (t.adapters_pulled || []).map(a => `${a.lobe_id} (${a.size_mb} MB ${a.format} @ ${a.weight})`).join(', ') || 'None (Base Only)';
+          return `
+            <div style="padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.035); border:1px solid var(--line);">
+              <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:4px;">
+                <strong style="color:var(--ink);">${esc((t.query || '').slice(0, 72))}</strong>
+                <span class="tag sky">${esc(t.router?.execution_mode || '')}</span>
+              </div>
+              <div>Pulled: <span style="color:#047857;">${esc(pulled)}</span> · Swap: ${t.totals?.swap_ms ?? 0} ms · Router: ${t.router?.route_ms ?? 0} ms</div>
+              <div style="color:var(--muted);">${esc(t.vault_reads?.summary || '')}</div>
+            </div>`;
+        }).join('');
+      } catch (_) {}
+    }
+
+    function renderTraceHtml(t) {
+      if (!t) return '';
+      const pulled = (t.adapters_pulled || []).length
+        ? t.adapters_pulled.map(a => `• ${esc(a.lobe_id)} [${esc(a.lobe_class)} · ${a.size_mb} MB ${esc(a.format)} · weight=${a.weight}] — score=${a.router_score} (${esc((a.router_reasons || []).join(', '))})`).join('<br/>')
+        : '• None (Stage-0 gate kept all LoRAs asleep — Frozen Base only)';
+      const phases = (t.phases || []).length
+        ? `<div class="trace-row"><div class="trace-k">Multi-Phase 1.0 Execution</div><div>${t.phases.map(p => `• <strong>${esc(p.phase)}</strong> (w=${p.weight}, swap=${p.swap_ms}ms, ${p.elapsed_s}s): ${esc((p.brief_preview || '').slice(0, 120))}`).join('<br/>')}</div></div>`
+        : '';
+      const reads = (t.vault_reads?.passages || []).length
+        ? t.vault_reads.passages.map(p => `• ${esc(p.title)} ${esc(p.citation)} (score ${p.score}): "${esc(p.preview)}..."`).join('<br/>')
+        : esc(t.vault_reads?.summary || '0 passages read (NO RAG)');
+      return `
+        <div class="trace-row"><div class="trace-k">Mode &amp; Router (${t.router?.route_ms ?? 0} ms CPU)</div><div><strong>${esc(t.router?.execution_mode)}</strong> — ${esc(t.router?.mode_reason)}</div></div>
+        <div class="trace-row"><div class="trace-k">LoRAs Pulled &amp; GPU Activation (swap ${t.gpu_activation?.swap_ms ?? 0} ms · ${t.gpu_activation?.adapted_layers ?? 0}/${t.gpu_activation?.total_layers ?? 0} layers adapted)</div><div>${pulled}</div></div>
+        ${phases}
+        <div class="trace-row"><div class="trace-k">Vault / Book Reads</div><div>${reads}</div></div>`;
     }
     function closeSheet() {
       document.getElementById('sheet-backdrop').classList.remove('open');
@@ -1307,11 +1378,20 @@ PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge  # 0 GB GPU CPU Bridge (
             <div class="col-body">${esc(d.base_comparison.text || '')}</div>
             <div class="col-foot"><span>Gen: ${d.base_comparison.elapsed_s ?? '--'}s</span><span>${d.base_comparison.tok_per_s ?? '--'} tok/s</span></div>
           </div>` : '';
+        const traceId = `tr_${Date.now()}_${Math.floor(Math.random()*999)}`;
         const right = `
           <div class="col-pane">
-            <div class="col-head"><span style="color:#047857;">Living Mind (${d.mode === 'pure_weights' ? '0% RAG · Pure LoRA' : 'LoRA + Vault'})</span><div style="display:flex; gap:5px;">${pills}</div></div>
+            <div class="col-head"><span style="color:#047857;">Living Mind (${d.mode === 'pure_weights' ? 'NO RAG · Pure LoRA' : 'LoRA + Vault'})</span><div style="display:flex; gap:5px; flex-wrap:wrap;">${pills}</div></div>
             <div class="col-body">${esc(d.learned?.text || '')}</div>
-            <div class="col-foot"><span>Router: ${d.route?.route_ms ?? 0} ms CPU</span><span>Swap: ${swapMs} ms</span><span>Gen: ${d.learned?.elapsed_s ?? '--'}s</span><span>${d.learned?.tok_per_s ?? '--'} tok/s</span></div>
+            <div class="col-foot">
+              <span>Mode: ${esc(d.route?.execution_mode || 'single')}</span>
+              <span>Router: ${d.route?.route_ms ?? 0} ms</span>
+              <span>Swap: ${swapMs} ms</span>
+              <span>Gen: ${d.learned?.elapsed_s ?? '--'}s</span>
+              <span>${d.learned?.tok_per_s ?? '--'} tok/s</span>
+              <button class="glass-btn" style="padding:3px 10px; font-size:10.5px;" onclick="document.getElementById('${traceId}').classList.toggle('open')">Inspect Trace</button>
+            </div>
+            <div class="trace-panel" id="${traceId}">${renderTraceHtml(d.trace)}</div>
           </div>`;
         wrap.querySelector('.compare-columns').innerHTML = left + right;
         feed.scrollTop = feed.scrollHeight;

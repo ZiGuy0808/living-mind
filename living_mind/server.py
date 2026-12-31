@@ -15,6 +15,7 @@ from .branches import DATA_FACTORY_DIR, get_branch_overview
 from .cartridge_codec import adapter_size_mb, adapter_weight_path, has_sealed_adapter
 from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
 from .daemon import AutonomousSleepDaemon, compress_lobes_knots_svd
+from .execution_trace import build_execution_trace, choose_execution_mode, read_recent_traces
 from .iq_engine import IQSocietyEngine
 from .router import GuardedLobeRouter
 from .study_engine import StudyEngine
@@ -384,54 +385,71 @@ def chat(req: ChatRequest):
             top_k=4,
         )
 
-    # 3. Build prompt
-    if req.mode == "weights_plus_vault" and hits:
-        context_blocks = []
-        for h in hits:
-            snippet = h.text
-            if h.prev_text:
-                snippet = f"{h.prev_text[-220:]}\n{snippet}"
-            if h.next_text:
-                snippet = f"{snippet}\n{h.next_text[:220]}"
-            context_blocks.append(f"{h.citation()} ({h.chapter_title}):\n{snippet}")
-        sys_prompt = (
-            "You are Living Mind. Use your learned neural intuition AND the exact verified passages "
-            "from your Lossless Vault below. Cite passages like [Book · Ch.X, ¶Y]. "
-            "If you quote directly, quote character-for-character from the passages. "
-            "If a detail is not in the passages or your memory, say so honestly."
-        )
-        user_content = (
-            "VERIFIED VAULT PASSAGES:\n\n"
-            + "\n\n---\n\n".join(context_blocks)
-            + f"\n\nUSER QUESTION:\n{req.message}"
+    # 3. Choose V5 Execution Mode (prevents SwiGLU dilution on >=2 factual books or >=3 modules!)
+    exec_mode, mode_reason = choose_execution_mode(route.active_lobes)
+    route_dict = route.to_dict()
+    route_dict["execution_mode"] = exec_mode
+    route_dict["mode_reason"] = mode_reason
+
+    # 4. Generate from Learned Brain (Single 1.0 / Skill Stack / V5 Multi-Phase 1.0 Sequential)
+    if exec_mode == "multiphase_sequential":
+        ctx_by_lobe: dict[str, str] = {}
+        if req.mode == "weights_plus_vault" and hits:
+            for h in hits:
+                ctx_by_lobe[h.book_id] = (ctx_by_lobe.get(h.book_id, "") + f"\n{h.citation()}: {h.text[:450]}").strip()
+        learned_out = brain.generate_multiphase(
+            user_query=req.message,
+            active_lobes=route.active_lobes,
+            max_tokens=req.max_tokens,
+            temp=req.temp,
+            vault_context_by_lobe=ctx_by_lobe or None,
         )
     else:
-        lobe_names = ", ".join(a["title"] for a in route.active_lobes)
-        if lobe_names:
+        if req.mode == "weights_plus_vault" and hits:
+            context_blocks = []
+            for h in hits:
+                snippet = h.text
+                if h.prev_text:
+                    snippet = f"{h.prev_text[-220:]}\n{snippet}"
+                if h.next_text:
+                    snippet = f"{snippet}\n{h.next_text[:220]}"
+                context_blocks.append(f"{h.citation()} ({h.chapter_title}):\n{snippet}")
             sys_prompt = (
-                f"You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
-                f"Your active neural book lobes are: {lobe_names}. "
-                f"Answer directly and accurately from your learned weights."
+                "You are Living Mind. Use your learned neural intuition AND the exact verified passages "
+                "from your Lossless Vault below. Cite passages like [Book · Ch.X, ¶Y]. "
+                "If you quote directly, quote character-for-character from the passages. "
+                "If a detail is not in the passages or your memory, say so honestly."
+            )
+            user_content = (
+                "VERIFIED VAULT PASSAGES:\n\n"
+                + "\n\n---\n\n".join(context_blocks)
+                + f"\n\nUSER QUESTION:\n{req.message}"
             )
         else:
-            sys_prompt = (
-                "You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
-                "Answer accurately and concisely."
-            )
-        user_content = req.message
+            lobe_names = ", ".join(a["title"] for a in route.active_lobes)
+            if lobe_names:
+                sys_prompt = (
+                    f"You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
+                    f"Your active neural book lobes are: {lobe_names}. "
+                    f"Answer directly and accurately from your learned weights."
+                )
+            else:
+                sys_prompt = (
+                    "You are Living Mind operating in PURE WEIGHTS MODE (zero external lookup). "
+                    "Answer accurately and concisely."
+                )
+            user_content = req.message
 
-    messages = [
-        {"role": "system", "content": sys_prompt},
-        {"role": "user", "content": user_content},
-    ]
-
-    # 4. Generate from Learned Brain (wakes ONLY the routed lobe(s)!)
-    learned_out = brain.generate_text(
-        messages=messages,
-        lobe_weights=lobe_weights,
-        max_tokens=req.max_tokens,
-        temp=req.temp,
-    )
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_content},
+        ]
+        learned_out = brain.generate_text(
+            messages=messages,
+            lobe_weights=lobe_weights,
+            max_tokens=req.max_tokens,
+            temp=req.temp,
+        )
 
     # 5. Deterministic Exact-Quote Verification Gate
     quote_checks = vault.verify_quotes(
@@ -439,7 +457,20 @@ def chat(req: ChatRequest):
         book_ids=active_book_ids or None,
     )
 
-    # 6. Optional Before-vs-After Split Comparison (Pure Base Weights, 0 lobes, 0 RAG!)
+    # 6. Full Transparent Execution Trace (logged to data_*/traces/live_execution.jsonl)
+    citations_dicts = [h.to_dict() for h in hits]
+    trace = build_execution_trace(
+        query=req.message,
+        rag_mode=req.mode,
+        route_dict=route_dict,
+        execution_mode=exec_mode,
+        mode_reason=mode_reason,
+        learned_out=learned_out,
+        citations=citations_dicts,
+        vault_ms=vault_ms,
+    )
+
+    # 7. Optional Before-vs-After Split Comparison (Pure Base Weights, 0 lobes, 0 RAG!)
     base_out = None
     if req.compare_base:
         base_out = brain.generate_text(
@@ -454,13 +485,19 @@ def chat(req: ChatRequest):
 
     return {
         "mode": req.mode,
-        "route": route.to_dict(),
+        "route": route_dict,
         "learned": learned_out,
         "base_comparison": base_out,
         "vault_ms": vault_ms,
-        "citations": [h.to_dict() for h in hits],
+        "citations": citations_dicts,
         "quote_checks": quote_checks,
+        "trace": trace,
     }
+
+
+@app.get("/api/traces/live")
+def get_live_traces(limit: int = 20):
+    return {"traces": read_recent_traces(limit=max(1, min(limit, 100)))}
 
 
 @app.get("/api/dreams")

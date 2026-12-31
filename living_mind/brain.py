@@ -417,6 +417,150 @@ class LivingBrain:
                 "xray": self.active_architecture_xray(),
             }
 
+    def generate_multiphase(
+        self,
+        user_query: str,
+        active_lobes: list[dict[str, Any]],
+        *,
+        max_tokens: int = 320,
+        brief_tokens: int = 130,
+        temp: float = 0.1,
+        vault_context_by_lobe: Optional[dict[str, str]] = None,
+    ) -> dict[str, Any]:
+        """
+        Living Mind V5 — Zero-Dilution Multi-Phase 1.0 Sequential Hot-Swapping:
+        Instead of blending >=2 factual books or >=3 diverse modules at diluted 50/50 weight
+        (which causes SwiGLU alpha^2 factual recall collapse), wakes each specialist LoRA
+        sequentially at FULL 1.0 weight (~8 ms/swap) to extract sharp Specialist Briefs,
+        then fuses all briefs in a clean synthesis pass.
+        """
+        t_total = time.perf_counter()
+        phases_log: list[dict[str, Any]] = []
+        briefs: list[str] = []
+        total_toks = 0
+        total_swap_ms = 0.0
+
+        # Partition numbered sub-questions cleanly so each specialist ONLY answers its own part
+        # (prevents Specialist B from hallucinating answers to Specialist A's book!)
+        lobes_use = active_lobes[:4]
+        focused_queries: dict[str, str] = {a["book_id"]: user_query for a in lobes_use}
+        raw_parts = [p.strip() for p in re.split(r"(?=\(\d+\)\s*)", user_query) if p.strip()]
+        numbered_parts = [p for p in raw_parts if re.match(r"^\(\d+\)\s*", p)]
+        if len(numbered_parts) >= 2 and len(lobes_use) >= 2:
+            # Score each numbered clause against each specialist's title + book_id tokens
+            assigned: dict[str, list[str]] = {a["book_id"]: [] for a in lobes_use}
+            unassigned: list[str] = []
+            for part in numbered_parts:
+                pl = part.lower()
+                best_bid, best_hits = None, 0
+                for a in lobes_use:
+                    toks = set(re.findall(r"[a-z]{3,}", f"{a['book_id']} {a.get('title', '')}".lower().replace("_", " ")))
+                    toks -= {"the", "and", "for", "book", "books", "of"}
+                    hits = sum(1 for t in toks if t in pl)
+                    # Strong cue for KJV / Bible clauses
+                    if "kjv" in a["book_id"].lower() and any(k in pl for k in ("kjv", "kings", "judges", "samuel", "genesis", "exodus", "bible", "psalm", "gospel")):
+                        hits += 3
+                    if hits > best_hits:
+                        best_bid, best_hits = a["book_id"], hits
+                if best_bid and best_hits > 0:
+                    assigned[best_bid].append(part)
+                else:
+                    unassigned.append(part)
+            # Assign any leftover clause to whichever specialist has 0 clauses
+            for u in unassigned:
+                empty_bids = [a["book_id"] for a in lobes_use if not assigned[a["book_id"]]]
+                if empty_bids:
+                    assigned[empty_bids[0]].append(u)
+            for bid, cls_list in assigned.items():
+                if cls_list:
+                    focused_queries[bid] = " ".join(cls_list)
+
+        # Phase 1..K: Isolated Specialist Extraction at FULL 1.0 weight (Zero Dilution!)
+        for idx, lobe in enumerate(lobes_use, 1):
+            bid = lobe["book_id"]
+            title = lobe.get("title") or bid
+            ctx = (vault_context_by_lobe or {}).get(bid, "")
+            focused_q = focused_queries.get(bid, user_query)
+            usr_p = f"VERIFIED EXCERPTS ({title}):\n{ctx}\n\n{focused_q}" if ctx else focused_q
+            msgs = [{"role": "user", "content": usr_p}]
+            out = self.generate_text(
+                messages=msgs,
+                lobe_weights={bid: 1.0},
+                max_tokens=brief_tokens,
+                temp=temp,
+                enable_thinking=False,
+            )
+            sw_ms = float((out.get("swap_info") or {}).get("swap_ms", 0.0))
+            total_swap_ms += sw_ms
+            total_toks += int(out.get("tokens", 0))
+            brief_txt = (out.get("text") or "").strip()
+            briefs.append(f"[{title} (LoRA 100% weight)]:\n{brief_txt}")
+            phases_log.append(
+                {
+                    "phase": f"Phase {idx} · Specialist ({bid})",
+                    "lobe_id": bid,
+                    "title": title,
+                    "weight": 1.0,
+                    "swap_ms": round(sw_ms, 2),
+                    "elapsed_s": out.get("elapsed_s", 0.0),
+                    "tokens": out.get("tokens", 0),
+                    "brief_preview": brief_txt[:220],
+                }
+            )
+
+        # Final Synthesis Pass (Frozen Base integrates all sharp 1.0-weight Specialist Briefs!)
+        synth_sys = (
+            "You are Living Mind synthesizing verified specialist briefs gathered from isolated 100%-weight LoRA modules. "
+            "Combine the exact facts and details from EVERY relevant brief below into one clear, accurate, complete answer "
+            "to the user's question. Preserve exact numbers, names, and terms from the briefs."
+        )
+        synth_user = (
+            "SPECIALIST BRIEFS:\n\n"
+            + "\n\n---\n\n".join(briefs)
+            + f"\n\nORIGINAL USER QUESTION:\n{user_query}"
+        )
+        synth_out = self.generate_text(
+            messages=[
+                {"role": "system", "content": synth_sys},
+                {"role": "user", "content": synth_user},
+            ],
+            lobe_weights={},
+            max_tokens=max_tokens,
+            temp=temp,
+            enable_thinking=False,
+        )
+        synth_sw = float((synth_out.get("swap_info") or {}).get("swap_ms", 0.0))
+        total_swap_ms += synth_sw
+        total_toks += int(synth_out.get("tokens", 0))
+        phases_log.append(
+            {
+                "phase": "Final · Cross-Domain Synthesis",
+                "lobe_id": "base_synthesizer",
+                "title": "Frozen Base Full-Attention Synthesizer",
+                "weight": 1.0,
+                "swap_ms": round(synth_sw, 2),
+                "elapsed_s": synth_out.get("elapsed_s", 0.0),
+                "tokens": synth_out.get("tokens", 0),
+                "brief_preview": (synth_out.get("text") or "")[:220],
+            }
+        )
+
+        elapsed = max(time.perf_counter() - t_total, 1e-4)
+        return {
+            "text": synth_out.get("text", ""),
+            "elapsed_s": round(elapsed, 2),
+            "tokens": total_toks,
+            "tok_per_s": round(total_toks / elapsed, 1),
+            "swap_info": {
+                "active_lobes": {a["book_id"]: 1.0 for a in active_lobes[:4]},
+                "swap_ms": round(total_swap_ms, 2),
+                "cache_hit": False,
+                "mode": "multiphase_sequential",
+            },
+            "phases": phases_log,
+            "xray": synth_out.get("xray") or self.active_architecture_xray(),
+        }
+
     def inspect_lobe_weights(self, book_id: str) -> dict[str, Any]:
         """
         Compute exact per-layer weight-delta energy (||scale * B @ A|| proxy via ||A||_F * ||B||_F)
