@@ -73,16 +73,84 @@ def _flatten_content(content: Any) -> str:
     return str(content or "")
 
 
-def _normalize_messages(raw_msgs: list[dict[str, Any]]) -> list[dict[str, str]]:
-    out: list[dict[str, str]] = []
+def _normalize_messages(raw_msgs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     for m in raw_msgs:
         role = str(m.get("role") or "user")
+        if role == "tool":
+            name = str(m.get("name") or "tool")
+            text = _flatten_content(m.get("content"))
+            out.append({"role": "tool", "name": name, "content": text})
+            continue
         if role not in ("system", "user", "assistant"):
             role = "user"
         text = _flatten_content(m.get("content"))
-        if text.strip() or role == "user":
-            out.append({"role": role, "content": text})
+        msg: dict[str, Any] = {"role": role, "content": text}
+        if role == "assistant" and isinstance(m.get("tool_calls"), list) and m["tool_calls"]:
+            msg["tool_calls"] = m["tool_calls"]
+        if text.strip() or role == "user" or "tool_calls" in msg:
+            out.append(msg)
     return out
+
+
+_TOOL_CALL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+
+
+def _extract_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
+    """Parse Qwen <tool_call>{...}</tool_call> blocks into standard OpenAI tool_calls."""
+    calls: list[dict[str, Any]] = []
+    for m in _TOOL_CALL_RE.finditer(text):
+        raw_json = m.group(1).strip()
+        try:
+            obj = json.loads(raw_json)
+            name = str(obj.get("name") or "").strip()
+            args = obj.get("arguments", {})
+            if name:
+                calls.append(
+                    {
+                        "id": f"call_{uuid.uuid4().hex[:12]}",
+                        "type": "function",
+                        "function": {
+                            "name": name,
+                            "arguments": json.dumps(args) if not isinstance(args, str) else args,
+                        },
+                    }
+                )
+        except Exception:
+            continue
+    cleaned = _TOOL_CALL_RE.sub("", text).strip()
+    return cleaned, calls
+
+
+def _build_prompt_with_tools(
+    tokenizer: Any,
+    msgs: list[dict[str, Any]],
+    tools: Optional[list[dict[str, Any]]],
+    enable_thinking: bool,
+) -> str:
+    if tools and hasattr(tokenizer, "apply_chat_template"):
+        try:
+            return tokenizer.apply_chat_template(
+                msgs,
+                tools=tools,
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=enable_thinking,
+            )
+        except TypeError:
+            try:
+                return tokenizer.apply_chat_template(
+                    msgs,
+                    tools=tools,
+                    tokenize=False,
+                    add_generation_prompt=True,
+                )
+            except Exception:
+                pass
+        except Exception:
+            pass
+    simple_msgs = [{"role": m["role"] if m["role"] in ("system", "user", "assistant") else "user", "content": str(m.get("content") or "")} for m in msgs]
+    return format_chat_prompt(tokenizer, simple_msgs, enable_thinking=enable_thinking)
 
 
 def _latest_user_query(msgs: list[dict[str, str]]) -> str:
@@ -165,6 +233,7 @@ class ChatCompletionsReq(BaseModel):
 
     model: str = "living-mind-auto"
     messages: list[dict[str, Any]]
+    tools: Optional[list[dict[str, Any]]] = None
     temperature: Optional[float] = 0.25
     max_tokens: Optional[int] = 1024
     stream: bool = False
@@ -247,46 +316,64 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
         created = int(time.time())
 
         if not req.stream:
-            res = brain.generate_text(
-                messages=msgs,
-                lobe_weights=weights,
-                max_tokens=max_tokens,
-                temp=temp,
-                enable_thinking=enable_thinking,
-                strip_thinking=False,
-                max_think_tokens=max_think,
-            )
-            think_txt, ans_txt = _split_thinking(res["text"])
-            swap_ms = res["swap_info"].get("swap_ms", 0.0)
+            from mlx_lm import generate
+            from mlx_lm.sample_utils import make_logits_processors, make_sampler
+
+            with brain._lock:
+                model, tokenizer = brain.ensure_loaded()
+                swap_info = brain.activate_lobes(weights)
+                prompt = _build_prompt_with_tools(tokenizer, msgs, req.tools, enable_thinking)
+                sampler = make_sampler(temp=temp, top_p=0.9)
+                logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
+                t0 = time.perf_counter()
+                raw_out = generate(
+                    model,
+                    tokenizer,
+                    prompt=prompt,
+                    max_tokens=max_tokens,
+                    sampler=sampler,
+                    logits_processors=logits_processors,
+                    verbose=False,
+                )
+                elapsed = max(time.perf_counter() - t0, 1e-4)
+                approx_toks = len(tokenizer.encode(raw_out)) if raw_out else 0
+                tok_per_s = round(approx_toks / elapsed, 1)
+
+            cleaned_full = clean_model_output(raw_out, keep_thinking=True)
+            think_txt, ans_raw = _split_thinking(cleaned_full)
+            ans_txt, tool_calls = _extract_tool_calls(ans_raw)
+            swap_ms = swap_info.get("swap_ms", 0.0)
             print(
                 f"[LM-GATEWAY] model={req.model} | swap={swap_ms}ms | "
-                f"weights={weights or 'BASE'} | rag_hits={vault_hits_used} | {res['tok_per_s']} tok/s",
+                f"weights={weights or 'BASE'} | rag_hits={vault_hits_used} | tools={len(tool_calls)} | {tok_per_s} tok/s",
                 flush=True,
             )
-            msg_obj: dict[str, Any] = {"role": "assistant", "content": ans_txt}
+            msg_obj: dict[str, Any] = {"role": "assistant", "content": ans_txt if (ans_txt or not tool_calls) else None}
             if think_txt:
                 msg_obj["reasoning_content"] = think_txt
+            if tool_calls:
+                msg_obj["tool_calls"] = tool_calls
             return {
                 "id": comp_id,
                 "object": "chat.completion",
                 "created": created,
                 "model": req.model,
-                "choices": [{"index": 0, "message": msg_obj, "finish_reason": "stop"}],
+                "choices": [{"index": 0, "message": msg_obj, "finish_reason": "tool_calls" if tool_calls else "stop"}],
                 "usage": {
                     "prompt_tokens": 0,
-                    "completion_tokens": res["tokens"],
-                    "total_tokens": res["tokens"],
+                    "completion_tokens": approx_toks,
+                    "total_tokens": approx_toks,
                 },
                 "living_mind": {
                     "active_weights": weights,
-                    "swap_info": res["swap_info"],
+                    "swap_info": swap_info,
                     "route": route_meta,
                     "vault_hits_used": vault_hits_used,
-                    "tok_per_s": res["tok_per_s"],
+                    "tok_per_s": tok_per_s,
                 },
             }
 
-        # Streaming SSE path (required by DeepSeek Harness UI!)
+        # Streaming SSE path (required by DeepSeek Harness UI — supports <think> + <tool_call>!)
         def event_stream() -> Iterator[str]:
             from mlx_lm import stream_generate
             from mlx_lm.sample_utils import make_logits_processors, make_sampler
@@ -294,7 +381,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             with brain._lock:
                 model, tokenizer = brain.ensure_loaded()
                 swap_info = brain.activate_lobes(weights)
-                prompt = format_chat_prompt(tokenizer, msgs, enable_thinking=enable_thinking)
+                prompt = _build_prompt_with_tools(tokenizer, msgs, req.tools, enable_thinking)
                 sampler = make_sampler(temp=temp, top_p=0.9)
                 logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
 
@@ -305,7 +392,6 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                     flush=True,
                 )
 
-                # Initial role chunk
                 first_chunk = {
                     "id": comp_id,
                     "object": "chat.completion.chunk",
@@ -316,8 +402,11 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 yield f"data: {json.dumps(first_chunk)}\n\n"
 
                 in_think = enable_thinking
+                in_tool = False
                 buf = ""
+                tool_buf = ""
                 tok_count = 0
+                emitted_tools = False
                 for resp in stream_generate(
                     model,
                     tokenizer,
@@ -337,64 +426,62 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                             before, after = buf.split("</think>", 1)
                             before_clean = before.replace("<think>", "")
                             if before_clean:
-                                chunk = {
-                                    "id": comp_id,
-                                    "object": "chat.completion.chunk",
-                                    "created": created,
-                                    "model": req.model,
-                                    "choices": [{"index": 0, "delta": {"reasoning_content": before_clean}, "finish_reason": None}],
-                                }
-                                yield f"data: {json.dumps(chunk)}\n\n"
+                                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'reasoning_content': before_clean}, 'finish_reason': None}]})}\n\n"
                             in_think = False
                             buf = after
-                            if buf:
-                                chunk = {
-                                    "id": comp_id,
-                                    "object": "chat.completion.chunk",
-                                    "created": created,
-                                    "model": req.model,
-                                    "choices": [{"index": 0, "delta": {"content": buf}, "finish_reason": None}],
-                                }
-                                yield f"data: {json.dumps(chunk)}\n\n"
-                                buf = ""
                         elif len(buf) > 12 and "<" not in buf[-9:]:
                             emit = buf.replace("<think>", "")
                             buf = ""
                             if emit:
-                                chunk = {
-                                    "id": comp_id,
-                                    "object": "chat.completion.chunk",
-                                    "created": created,
-                                    "model": req.model,
-                                    "choices": [{"index": 0, "delta": {"reasoning_content": emit}, "finish_reason": None}],
+                                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'reasoning_content': emit}, 'finish_reason': None}]})}\n\n"
+                        continue
+
+                    if in_tool:
+                        tool_buf += buf
+                        buf = ""
+                        if "</tool_call>" in tool_buf:
+                            _, calls = _extract_tool_calls(tool_buf)
+                            for idx, tc in enumerate(calls):
+                                emitted_tools = True
+                                delta_tc = {
+                                    "index": idx,
+                                    "id": tc["id"],
+                                    "type": "function",
+                                    "function": tc["function"],
                                 }
-                                yield f"data: {json.dumps(chunk)}\n\n"
-                    else:
-                        chunk = {
-                            "id": comp_id,
-                            "object": "chat.completion.chunk",
-                            "created": created,
-                            "model": req.model,
-                            "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}],
-                        }
-                        yield f"data: {json.dumps(chunk)}\n\n"
+                                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [delta_tc]}, 'finish_reason': None}]})}\n\n"
+                            tool_buf = ""
+                            in_tool = False
+                        continue
+
+                    if "<tool_call>" in buf:
+                        before, rest = buf.split("<tool_call>", 1)
+                        if before:
+                            yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': before}, 'finish_reason': None}]})}\n\n"
+                        in_tool = True
+                        tool_buf = "<tool_call>" + rest
+                        buf = ""
+                        continue
+
+                    if len(buf) > 14 and "<" not in buf[-12:]:
+                        yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': buf}, 'finish_reason': None}]})}\n\n"
                         buf = ""
 
-                # Flush any leftover buffer
                 if buf.strip():
-                    key = "reasoning_content" if in_think else "content"
-                    chunk = {
-                        "id": comp_id,
-                        "object": "chat.completion.chunk",
-                        "created": created,
-                        "model": req.model,
-                        "choices": [{"index": 0, "delta": {key: buf.replace("<think>", "")}, "finish_reason": None}],
-                    }
-                    yield f"data: {json.dumps(chunk)}\n\n"
+                    if "<tool_call>" in buf:
+                        before, calls = _extract_tool_calls(buf)
+                        if before:
+                            yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': before}, 'finish_reason': None}]})}\n\n"
+                        for idx, tc in enumerate(calls):
+                            emitted_tools = True
+                            yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [{'index': idx, 'id': tc['id'], 'type': 'function', 'function': tc['function']}]}, 'finish_reason': None}]})}\n\n"
+                    else:
+                        key = "reasoning_content" if in_think else "content"
+                        yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {key: buf.replace('<think>', '')}, 'finish_reason': None}]})}\n\n"
 
                 elapsed = max(time.perf_counter() - t0, 1e-4)
                 print(
-                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s)",
+                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s) | tool_calls={emitted_tools}",
                     flush=True,
                 )
                 done_chunk = {
@@ -402,7 +489,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                     "object": "chat.completion.chunk",
                     "created": created,
                     "model": req.model,
-                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if emitted_tools else "stop"}],
                 }
                 yield f"data: {json.dumps(done_chunk)}\n\n"
                 yield "data: [DONE]\n\n"
