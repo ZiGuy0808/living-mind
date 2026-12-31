@@ -681,6 +681,36 @@ class StudyEngine:
                         first_sample = (q, a)
                     added += 1
 
+            # Pass B (Compact Reversal-Curse Shield — Berglund ICLR 2024 + Allen-Zhu 3.1):
+            # Generate 4 crisp, natural-English REVERSE (Attribute -> Entity) Q&A pairs per chapter
+            # (compact so training still gets >=2 full epochs without diluting forward recall!).
+            rev_prompt = (
+                f"Write 4 short, natural REVERSE Q&A study cards for '{book_title}', {ch['title']}.\n\n"
+                f"TEXT:\n{ch_text}\n\n"
+                f"CRITICAL RULE: Every question MUST give an attribute, event, consequence, number, or object "
+                f"and ask for the EXACT NAME of the character, place, tower, currency, or artifact!\n"
+                f"Examples of REVERSE questions:\n"
+                f"- 'In {book_title}, what is the name of the currency whose counterfeiting leads to exile?'\n"
+                f"- 'In {book_title}, which tower houses the Null Core?'\n"
+                f"Keep answers to 1 short exact sentence. Use ONLY facts in TEXT. Return ONLY a JSON array of {{\"q\", \"a\"}}."
+            )
+            t_res = self.brain.generate_text(
+                messages=[
+                    {"role": "system", "content": "Output valid JSON array only. No commentary."},
+                    {"role": "user", "content": rev_prompt},
+                ],
+                lobe_weights={},
+                max_tokens=450,
+                temp=0.2,
+            )
+            rev_added = 0
+            for tr in _extract_json_array(t_res["text"])[:4]:
+                rq = _clean_note_text(str(tr.get("q") or tr.get("question") or ""))
+                ra = _clean_note_text(str(tr.get("a") or tr.get("answer") or ""))
+                if rq and ra and not _is_meta_title_question(rq):
+                    cards.append({"q": rq, "a": ra, "context": ch_text, "is_replay": False})
+                    rev_added += 1
+
             # Also add a clean chapter-facts synthesis card
             if ch_text.strip():
                 cards.append(
@@ -693,7 +723,7 @@ class StudyEngine:
                 )
                 added += 1
 
-            job.log(f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): {added} dense study cards written.")
+            job.log(f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): {added} forward + {rev_added} natural reverse cards.")
             if first_sample:
                 job.log(f"      sample card -> Q: {first_sample[0][:95]} | A: {first_sample[1][:115]}")
 
