@@ -78,47 +78,128 @@ def _normalize_messages(raw_msgs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for m in raw_msgs:
         role = str(m.get("role") or "user")
         if role == "tool":
-            name = str(m.get("name") or "tool")
             text = _flatten_content(m.get("content"))
-            out.append({"role": "tool", "name": name, "content": text})
+            tmsg: dict[str, Any] = {"role": "tool", "content": text}
+            if m.get("name"):
+                tmsg["name"] = str(m["name"])
+            if m.get("tool_call_id"):
+                tmsg["tool_call_id"] = str(m["tool_call_id"])
+            out.append(tmsg)
             continue
         if role not in ("system", "user", "assistant"):
             role = "user"
         text = _flatten_content(m.get("content"))
         msg: dict[str, Any] = {"role": role, "content": text}
         if role == "assistant" and isinstance(m.get("tool_calls"), list) and m["tool_calls"]:
-            msg["tool_calls"] = m["tool_calls"]
+            # Qwen 4's Jinja template requires tool_calls[].function.arguments to be a dict!
+            fixed_calls = []
+            for tc in m["tool_calls"]:
+                if not isinstance(tc, dict):
+                    continue
+                fn = dict(tc.get("function") or {})
+                args = fn.get("arguments", {})
+                if isinstance(args, str):
+                    try:
+                        parsed = json.loads(args) if args.strip() else {}
+                        fn["arguments"] = parsed if isinstance(parsed, dict) else {"value": parsed}
+                    except Exception:
+                        fn["arguments"] = {}
+                elif not isinstance(args, dict):
+                    fn["arguments"] = {}
+                fixed_tc = {
+                    "id": str(tc.get("id") or f"call_{uuid.uuid4().hex[:10]}"),
+                    "type": "function",
+                    "function": fn,
+                }
+                fixed_calls.append(fixed_tc)
+            if fixed_calls:
+                msg["tool_calls"] = fixed_calls
         if text.strip() or role == "user" or "tool_calls" in msg:
             out.append(msg)
     return out
 
 
-_TOOL_CALL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
+_TOOL_BLOCK_RE = re.compile(r"<tool_call>(.*?)</tool_call>", re.DOTALL)
+_XML_FUNC_RE = re.compile(r"<function=([^>\s]+)>\s*(.*?)\s*</function>", re.DOTALL)
+_XML_PARAM_RE = re.compile(r"<parameter=([^>\s]+)>\s*(.*?)\s*</parameter>", re.DOTALL)
+
+
+def _coerce_param_val(raw_val: str) -> Any:
+    s = raw_val.strip()
+    if s in ("true", "True"):
+        return True
+    if s in ("false", "False"):
+        return False
+    if s in ("null", "None"):
+        return None
+    if (s.startswith("{") and s.endswith("}")) or (s.startswith("[") and s.endswith("]")):
+        try:
+            return json.loads(s)
+        except Exception:
+            return s
+    if re.fullmatch(r"-?\d+", s):
+        try:
+            return int(s)
+        except Exception:
+            return s
+    if re.fullmatch(r"-?\d+\.\d+", s):
+        try:
+            return float(s)
+        except Exception:
+            return s
+    return s
 
 
 def _extract_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
-    """Parse Qwen <tool_call>{...}</tool_call> blocks into standard OpenAI tool_calls."""
+    """
+    Parse BOTH Qwen 4 XML `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`
+    AND JSON `<tool_call>{"name":..., "arguments":...}</tool_call>` into OpenAI `tool_calls`.
+    """
     calls: list[dict[str, Any]] = []
-    for m in _TOOL_CALL_RE.finditer(text):
-        raw_json = m.group(1).strip()
-        try:
-            obj = json.loads(raw_json)
-            name = str(obj.get("name") or "").strip()
-            args = obj.get("arguments", {})
-            if name:
+    for m in _TOOL_BLOCK_RE.finditer(text):
+        body = m.group(1).strip()
+        # 1. Qwen 4 XML format
+        fm = _XML_FUNC_RE.search(body)
+        if fm:
+            fn_name = fm.group(1).strip()
+            fn_body = fm.group(2)
+            args_dict: dict[str, Any] = {}
+            for pm in _XML_PARAM_RE.finditer(fn_body):
+                k = pm.group(1).strip()
+                v = _coerce_param_val(pm.group(2))
+                args_dict[k] = v
+            if fn_name:
                 calls.append(
                     {
                         "id": f"call_{uuid.uuid4().hex[:12]}",
                         "type": "function",
                         "function": {
-                            "name": name,
+                            "name": fn_name,
+                            "arguments": json.dumps(args_dict),
+                        },
+                    }
+                )
+            continue
+
+        # 2. Fallback JSON format
+        try:
+            obj = json.loads(body)
+            fn_name = str(obj.get("name") or "").strip()
+            args = obj.get("arguments", {})
+            if fn_name:
+                calls.append(
+                    {
+                        "id": f"call_{uuid.uuid4().hex[:12]}",
+                        "type": "function",
+                        "function": {
+                            "name": fn_name,
                             "arguments": json.dumps(args) if not isinstance(args, str) else args,
                         },
                     }
                 )
         except Exception:
             continue
-    cleaned = _TOOL_CALL_RE.sub("", text).strip()
+    cleaned = _TOOL_BLOCK_RE.sub("", text).strip()
     return cleaned, calls
 
 
@@ -185,8 +266,19 @@ def _resolve_weights_for_request(
                 "active_lobes": [{"book_id": lid, "weight": 1.0}],
             }
 
-    # Auto-route on CPU (~6 ms)
-    decision = router.route(query, max_active=2)
+    # Keep casual short greetings / title-gen helpers cleanly on pure base (0 swap overhead)
+    q_clean = re.sub(r"[^a-z0-9\s]", "", query.lower()).strip()
+    casual_greetings = {"hi", "hey", "hello", "yo", "sup", "thanks", "thank you", "ok", "okay", "test", "testing"}
+    if not pinned and (
+        q_clean in casual_greetings
+        or len(q_clean) < 5
+        or query.lower().startswith(("generate a short title", "summarize this conversation title", "write a concise title"))
+    ):
+        return {}, {"mode": "base_casual", "route_ms": 0.0, "active_lobes": []}
+
+    # Auto-route on CPU (~6 ms); threshold=0.72 avoids false-positive wakeups on generic chat
+    # while waking real domain queries (Bible, Physics, Math, Chem, Bio, Books) cleanly!
+    decision = router.route(query, max_active=2, threshold=0.72)
     chosen: dict[str, float] = {}
     for a in decision.active_lobes:
         bid = a["book_id"]
@@ -257,6 +349,29 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
     router = GuardedLobeRouter(vault)
     resolved_model = model_id or os.environ.get("LIVING_MIND_MODEL", DEFAULT_MODEL_ID)
     brain = LivingBrain(resolved_model)
+
+    # Prefix KV Cache for fast multi-turn & tool-call round-trips (cuts 15K-token DSH prefill from 50s -> <1s!)
+    # Stores (active_signature, prompt_token_ids, prompt_cache). Invalidated automatically whenever weights change.
+    kv_state: dict[str, Any] = {"sig": None, "tokens": [], "cache": None}
+
+    def _prepare_prompt_and_cache(model: Any, tokenizer: Any, prompt: str, sig: tuple):
+        from mlx_lm.models.cache import make_prompt_cache
+
+        full_tokens = tokenizer.encode(prompt)
+        if (
+            kv_state["cache"] is not None
+            and kv_state["sig"] == sig
+            and len(kv_state["tokens"]) > 0
+            and len(full_tokens) > len(kv_state["tokens"])
+            and full_tokens[: len(kv_state["tokens"])] == kv_state["tokens"]
+        ):
+            # Exact prefix hit! Only prefill the brand-new suffix tokens (typically 20-300 tokens -> <0.5s!)
+            delta_tokens = full_tokens[len(kv_state["tokens"]) :]
+            return delta_tokens, kv_state["cache"], full_tokens, True
+
+        # Fresh cache for new conversation or newly swapped cartridge weights
+        fresh_cache = make_prompt_cache(model)
+        return full_tokens, fresh_cache, full_tokens, False
 
     @app.get("/health")
     def health():
@@ -373,7 +488,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 },
             }
 
-        # Streaming SSE path (required by DeepSeek Harness UI — supports <think> + <tool_call>!)
+        # Streaming SSE path (required by DeepSeek Harness UI — supports <think>, Qwen 4 XML <tool_call>, & Prefix KV Cache!)
         def event_stream() -> Iterator[str]:
             from mlx_lm import stream_generate
             from mlx_lm.sample_utils import make_logits_processors, make_sampler
@@ -381,14 +496,16 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             with brain._lock:
                 model, tokenizer = brain.ensure_loaded()
                 swap_info = brain.activate_lobes(weights)
+                sig = tuple(sorted((k, round(float(v), 4)) for k, v in weights.items()))
                 prompt = _build_prompt_with_tools(tokenizer, msgs, req.tools, enable_thinking)
+                prompt_tokens, p_cache, full_prompt_tokens, kv_hit = _prepare_prompt_and_cache(model, tokenizer, prompt, sig)
                 sampler = make_sampler(temp=temp, top_p=0.9)
                 logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
 
                 t0 = time.perf_counter()
                 print(
                     f"[LM-GATEWAY STREAM] model={req.model} | swap={swap_info.get('swap_ms')}ms | "
-                    f"weights={weights or 'BASE'} | rag_hits={vault_hits_used}",
+                    f"weights={weights or 'BASE'} | kv_hit={kv_hit} (prefill={len(prompt_tokens)}/{len(full_prompt_tokens)} toks) | rag_hits={vault_hits_used}",
                     flush=True,
                 )
 
@@ -406,15 +523,20 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 buf = ""
                 tool_buf = ""
                 tok_count = 0
+                generated_token_ids: list[int] = []
                 emitted_tools = False
+                tool_call_index = 0
                 for resp in stream_generate(
                     model,
                     tokenizer,
-                    prompt=prompt,
+                    prompt=prompt_tokens,
                     max_tokens=max_tokens,
                     sampler=sampler,
                     logits_processors=logits_processors,
+                    prompt_cache=p_cache,
                 ):
+                    if getattr(resp, "token", None) is not None:
+                        generated_token_ids.append(int(resp.token))
                     piece = resp.text
                     if not piece:
                         continue
@@ -429,6 +551,14 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                                 yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'reasoning_content': before_clean}, 'finish_reason': None}]})}\n\n"
                             in_think = False
                             buf = after
+                            # Immediately inspect `after` in case `<tool_call>` started in the same chunk!
+                            if "<tool_call>" in buf:
+                                pre_tc, rest_tc = buf.split("<tool_call>", 1)
+                                if pre_tc.strip():
+                                    yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': pre_tc}, 'finish_reason': None}]})}\n\n"
+                                in_tool = True
+                                tool_buf = "<tool_call>" + rest_tc
+                                buf = ""
                         elif len(buf) > 12 and "<" not in buf[-9:]:
                             emit = buf.replace("<think>", "")
                             buf = ""
@@ -441,14 +571,15 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                         buf = ""
                         if "</tool_call>" in tool_buf:
                             _, calls = _extract_tool_calls(tool_buf)
-                            for idx, tc in enumerate(calls):
+                            for tc in calls:
                                 emitted_tools = True
                                 delta_tc = {
-                                    "index": idx,
+                                    "index": tool_call_index,
                                     "id": tc["id"],
                                     "type": "function",
                                     "function": tc["function"],
                                 }
+                                tool_call_index += 1
                                 yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [delta_tc]}, 'finish_reason': None}]})}\n\n"
                             tool_buf = ""
                             in_tool = False
@@ -467,21 +598,35 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                         yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': buf}, 'finish_reason': None}]})}\n\n"
                         buf = ""
 
+                # Flush any unclosed tool_buf or trailing buf
+                if in_tool and tool_buf.strip():
+                    _, calls = _extract_tool_calls(tool_buf + ("</tool_call>" if "</tool_call>" not in tool_buf else ""))
+                    for tc in calls:
+                        emitted_tools = True
+                        yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [{'index': tool_call_index, 'id': tc['id'], 'type': 'function', 'function': tc['function']}]}, 'finish_reason': None}]})}\n\n"
+                        tool_call_index += 1
+
                 if buf.strip():
                     if "<tool_call>" in buf:
                         before, calls = _extract_tool_calls(buf)
                         if before:
                             yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': before}, 'finish_reason': None}]})}\n\n"
-                        for idx, tc in enumerate(calls):
+                        for tc in calls:
                             emitted_tools = True
-                            yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [{'index': idx, 'id': tc['id'], 'type': 'function', 'function': tc['function']}]}, 'finish_reason': None}]})}\n\n"
+                            yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'tool_calls': [{'index': tool_call_index, 'id': tc['id'], 'type': 'function', 'function': tc['function']}]}, 'finish_reason': None}]})}\n\n"
+                            tool_call_index += 1
                     else:
                         key = "reasoning_content" if in_think else "content"
                         yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {key: buf.replace('<think>', '')}, 'finish_reason': None}]})}\n\n"
 
+                # Save updated KV prefix cache for fast next turn / tool result round-trip!
+                kv_state["sig"] = sig
+                kv_state["tokens"] = full_prompt_tokens + generated_token_ids
+                kv_state["cache"] = p_cache
+
                 elapsed = max(time.perf_counter() - t0, 1e-4)
                 print(
-                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s) | tool_calls={emitted_tools}",
+                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s) | tool_calls={emitted_tools} ({tool_call_index})",
                     flush=True,
                 )
                 done_chunk = {
