@@ -1,0 +1,75 @@
+{
+  "name": "dsh-living-mind",
+  "version": "0.1.0",
+  "description": "Living Mind V3 Cordis plugin for DeepSeek Harness: auto-loading neural cartridges (lobes), HippoRAG 2 lossless Vault, auto-memorize & sleep-time study, unique tool icons, and the Living Mind Hub.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "package.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsdown && node scripts/wrap-client.mjs && node scripts/check-client-bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.1 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0 || ~4.2.0-alpha.1",
+    "@deepseek-ai/dsh": ">=0.2.2-rc.1 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0",
+    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.2-rc.1 <0.2.3-0 || >=0.2.3-alpha.1 <0.2.4-0",
+    "@deepseek-ai/schemastery": "~3.19.0 || ~3.20.0-alpha.1",
+    "react": "^19.2.8"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.0-alpha.3",
+    "@deepseek-ai/dsh-commands": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-locale": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-store": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-ui-settings": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-ui-slots": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-tools": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-typert-protocol": "0.2.3-alpha.4",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.3",
+    "@types/node": "^26.4.0",
+    "@types/react": "^19.2.18",
+    "react": "^19.3.1",
+    "tsdown": "^0.23.4",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT"
+}

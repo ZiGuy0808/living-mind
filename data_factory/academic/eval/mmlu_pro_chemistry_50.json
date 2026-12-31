@@ -1,0 +1,994 @@
+[
+  {
+    "id": "mmlu_pro_chemistry_3526",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "An unknown substance is found to have a high melting point. In addition, it is a poor conductor of electricity and does not dissolve in water. The substance most likely contains",
+    "options": [
+      "dipole-dipole bonding",
+      "ionic bonding",
+      "covalent network bonding",
+      "nonpolar covalent bonding",
+      "coordinate covalent bonding",
+      "London dispersion bonding",
+      "van der Waals bonding",
+      "metallic bonding",
+      "hydrogen bonding",
+      "polar covalent bonding"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3527",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Which of the following has an octet of electrons around the central atom?",
+    "options": [
+      "BF3",
+      "BeF2",
+      "PF5",
+      "NH4+",
+      "SF6"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_chemistry_3528",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "How many milliliters of 0.250 M KOH does it take to neutralize completely 50.0 mL of 0.150 M H3PO4?",
+    "options": [
+      "75.0 mL",
+      "90.0 mL",
+      "60.0 mL",
+      "120 mL",
+      "30.0 mL",
+      "180 mL",
+      "270 mL",
+      "100 mL",
+      "27 mL",
+      "150 mL"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3529",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Consider the Lewis structures for the following molecules: CO2, CO32-, NO2-, and NO3-. Which molecule or molecules exhibit sp2 hybridization around the central atom?",
+    "options": [
+      "NO2- only",
+      "CO2 and CO32-",
+      "CO2 only",
+      "CO2 and NO3-",
+      "NO2- and NO3-",
+      "CO32- and NO3-",
+      "NO3- only",
+      "CO2 and NO2-",
+      "CO32- only",
+      "CO32-, NO2- and NO3-"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_chemistry_3530",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Which net ionic equation below represents a possible reaction that takes place when a strip of magnesium metal is oxidized by a solution of chromium (III) nitrate?",
+    "options": [
+      "4Mg(s) + 3Cr(NO3)3(aq) \u2192 4Mg2+(aq) + 3Cr(s) + 3NO3-(aq)",
+      "3Mg(s) + 2Cr(NO3)3(aq) \u2192 3Mg2+(aq) + 2Cr(s) + NO3-(aq)",
+      "2Mg(s) + Cr3+ \u2192 2Mg2+ + Cr(s)",
+      "Mg(s) + 2Cr(NO3)3(aq) \u2192 Mg2+(aq) + 2Cr(s) + 2NO3-(aq)",
+      "3Mg(s) + 2Cr3+ \u2192 3Mg2+ + 2Cr(s)",
+      "3Mg(s) + Cr3+ \u2192 3Mg2+ + Cr(NO3)3(aq)",
+      "Mg(s) + Cr(NO3)3(aq) \u2192 Mg2+(aq) + Cr(s) + 3NO3-(aq)",
+      "Mg(s) + Cr3+ \u2192 Mg2+ + Cr(s)",
+      "2Mg(s) + 2Cr(NO3)3(aq) \u2192 2Mg2+(aq) + 2Cr(s) + 2NO3-(aq)",
+      "Mg(s) + Cr(NO3)3(aq) \u2192 Mg2+(aq) + Cr3+(aq) + 3NO3-(aq)"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3531",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The simplest alkene has",
+    "options": [
+      "cis-trans isomers",
+      "at least four sigma bonds",
+      "no sigma bonds",
+      "a trigonal planar configuration",
+      "a tetrahedral configuration",
+      "at least three pi bonds",
+      "at least two pi bonds",
+      "aromatic properties",
+      "at least six sigma bonds"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3532",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Hypochlorous acid is an unstable compound, and one of the decomposition products is chlorine gas, Cl2. The decomposition of the acid lowers its concentration over time. What effect will the decomposition of one-fourth of the acid have on the agreement between the endpoint of the titration and the equivalence point during a titration with standard sodium hydroxide?",
+    "options": [
+      "The endpoint would be before the ideal equivalence point.",
+      "The endpoint would be after the ideal equivalence point.",
+      "The endpoint would be significantly far from the ideal equivalence point.",
+      "It is impossible to determine.",
+      "The endpoint and equivalence point will coincide.",
+      "The endpoint would still remain near the ideal equivalence point.",
+      "The endpoint would be exactly at the ideal equivalence point.",
+      "The titration would become invalid due to the decomposition.",
+      "The decomposition will have no effect on the endpoint.",
+      "The endpoint would be at the midpoint of the titration."
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_chemistry_3533",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "An ideal solution is a",
+    "options": [
+      "mixture where the solvents cannot be dissolved in any ratio",
+      "mixture that reacts violently when combined",
+      "mixture where the solvents repel each other",
+      "mixture where the potential energy of the mixture is the same as that of the individual solvents",
+      "mixture that changes color when combined",
+      "mixture that decreases the potential energy when combined",
+      "mixture that increases the potential energy when combined",
+      "mixture that is colorless",
+      "mixture that has the same physical properties as the individual solvents"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_chemistry_3534",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Which of the following is incorrectly named?",
+    "options": [
+      "MgO   magnesium oxide",
+      "AgNO3   silver nitrate",
+      "CuCl2   copper(II) chloride",
+      "H2SO4   sulfuric acid",
+      "K2Cr2O7   potassium dichromate",
+      "Na2SO4   sodium sulfate",
+      "Fe(NO3)3   iron(III) nitrate",
+      "CaCl2   calcium chloride",
+      "AlBr3   aluminum tribromide",
+      "Zn(NO3)2   zinc nitrate"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_chemistry_3535",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A 50.0 mL sample of 0.0025 M HBr is mixed with 50.0 mL of 0.0023 M KOH. What is the pH of the resulting mixture?",
+    "options": [
+      "6",
+      "7",
+      "3",
+      "1",
+      "4",
+      "11",
+      "2",
+      "12",
+      "5",
+      "9"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3536",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Helium effuses through a pinhole 5.33 times faster than an unknown gas. That gas is most likely",
+    "options": [
+      "Ne",
+      "CO2",
+      "Ar",
+      "CH4",
+      "O2",
+      "C5H12",
+      "SO2",
+      "N2",
+      "H2O",
+      "C8H18"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_chemistry_3537",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "What is the maximum value of the z-component of the spin angular momentum of 43Ca? [I = 7\u20442]",
+    "options": [
+      "10.492 x 10^-34 J s",
+      "2.549 x 10^-34 J s",
+      "5.493 x 10^-34 J s",
+      "4.185 x 10^-34 J s",
+      "1.238 x 10^-34 J s",
+      "8.370 x 10^-34 J s",
+      "6.234 x 10^-34 J s",
+      "9.854 x 10^-34 J s",
+      "3.691 x 10^-34 J s",
+      "7.123 x 10^-34 J s"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_chemistry_3538",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "What is the strength (B1) of a 13C 90\u00b0 pulse of duration 1 \u03bcs?",
+    "options": [
+      "15.4 mT",
+      "25.7 mT",
+      "5.18 mT",
+      "23.3 mT",
+      "2.15 mT",
+      "7.98 mT",
+      "3.72 mT",
+      "12.5 mT",
+      "20.2 mT",
+      "17.0 mT"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3539",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A radioactive isotope, which is used in diagnostic imaging, has a half-life of 6.0 hours. If a quantity of this isotope has an activity of 150 mCi when it is delivered to a hospital, how much activity will remain 24 hours after delivery? (mCi = microcuries)",
+    "options": [
+      "150 mCi",
+      "9.4 mCi",
+      "4.7 mCi",
+      "12.5 mCi",
+      "25 mCi",
+      "50 mCi",
+      "19 mCi",
+      "75 mCi",
+      "38 mCi",
+      "2.3 mCi"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3540",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The +1 oxidation state is more stable than the +3 oxidation state for which group 13 element?",
+    "options": [
+      "Al",
+      "Tl",
+      "C",
+      "B",
+      "Si",
+      "P",
+      "N",
+      "Ga",
+      "In",
+      "As"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3541",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The molecular geometry of thionyl chloride, SOCl2, is best described as",
+    "options": [
+      "tetrahedral",
+      "Bent",
+      "trigonal pyramidal",
+      "trigonal planar",
+      "T-shaped",
+      "Octahedral",
+      "Seesaw",
+      "Trigonal bipyramidal",
+      "Square planar",
+      "Linear"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3542",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Calculate the relative occupancies of the \u03b1 and \u03b2 spin energy levels for a radical species with g = 2.05, at L- and W-band frequencies (take TS = 300 K).",
+    "options": [
+      "N\u03b1/N\u03b2 = 0.9850 at L-band; N\u03b1/N\u03b2 = 0.9809 at W-band",
+      "N\u03b1/N\u03b2 = 0.9950 at L-band; N\u03b1/N\u03b2 = 0.9809 at W-band",
+      "N\u03b1/N\u03b2 = 0.9910 at L-band; N\u03b1/N\u03b2 = 0.9509 at W-band",
+      "N\u03b1/N\u03b2 = 0.9850 at L-band; N\u03b1/N\u03b2 = 0.9609 at W-band",
+      "N\u03b1/N\u03b2 = 0.9950 at L-band; N\u03b1/N\u03b2 = 0.9609 at W-band",
+      "N\u03b1/N\u03b2 = 0.9910 at L-band; N\u03b1/N\u03b2 = 0.9709 at W-band",
+      "N\u03b1/N\u03b2 = 0.9800 at L-band; N\u03b1/N\u03b2 = 0.9709 at W-band",
+      "N\u03b1/N\u03b2 = 0.9800 at L-band; N\u03b1/N\u03b2 = 0.9509 at W-band",
+      "N\u03b1/N\u03b2 = 0.9800 at L-band; N\u03b1/N\u03b2 = 0.9609 at W-band",
+      "N\u03b1/N\u03b2 = 0.9910 at L-band; N\u03b1/N\u03b2 = 0.9809 at W-band"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_chemistry_3543",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "What is the NMR frequency of 31P in a 20.0 T magnetic field?",
+    "options": [
+      "310.2 MHz",
+      "500.5 MHz",
+      "275.0 MHz",
+      "400.0 MHz",
+      "120.2 MHz",
+      "239.2 MHz",
+      "345.0 MHz",
+      "190.3 MHz",
+      "2167 MHz",
+      "54.91 MHz"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_chemistry_3544",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "An electron confined to a metallic nanoparticle is modelled as a particle in a one-dimensional box of length $L$. If the electron is in the state $n=1$, calculate the probability of finding it in the following regions: $0 \\leq x \\leq \\frac{1}{2} L$.",
+    "options": [
+      "$\\frac{1}{4}$",
+      "$\\frac{7}{8}$",
+      "$\\frac{1}{8}$",
+      "$\\frac{3}{4}$",
+      "$\\frac{2}{3}$",
+      "$\\frac{1}{3}$",
+      "$\\frac{3}{8}$",
+      "$\\frac{5}{8}$",
+      "$\\frac{1}{2}$",
+      "$\\frac{5}{6}$"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_chemistry_3545",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Calculate $\\Delta_{\\mathrm{r}} G^{\\ominus}(375 \\mathrm{~K})$ for the reaction $2 \\mathrm{CO}(\\mathrm{g})+\\mathrm{O}_2(\\mathrm{~g}) \\rightarrow 2 \\mathrm{CO}_2(\\mathrm{~g})$ from the values of $\\Delta_{\\mathrm{r}} G^{\\ominus}(298 \\mathrm{~K})$ : and $\\Delta_{\\mathrm{r}} H^{\\ominus}(298 \\mathrm{~K})$, and the GibbsHelmholtz equation.",
+    "options": [
+      "-560 kJ mol^{-1}",
+      "-525 kJ mol^{-1}",
+      "-475 kJ mol^{-1}",
+      "-501$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-600$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-650 kJ mol^{-1}",
+      "-700 kJ mol^{-1}",
+      "-550$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-450$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-550.5 kJ mol^{-1}"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_chemistry_3546",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Suppose that the normalized wavefunction for an electron in a carbon nanotube of length $L=10.0 \\mathrm{~nm}$ is: $\\psi=(2 / L)^{1 / 2} \\sin (\\pi x / L)$. Calculate the probability that the electron is between $x=4.95 \\mathrm{~nm}$ and $5.05 \\mathrm{~nm}$.",
+    "options": [
+      "0.020",
+      "0.050",
+      "0.030",
+      "0.045",
+      "0.010",
+      "0.015",
+      "0.035",
+      "0.060",
+      "0.025",
+      "0.040"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_chemistry_3547",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The chemical shift of the $\\mathrm{CH}_3$ protons in acetaldehyde (ethanal) is $\\delta=2.20$ and that of the $\\mathrm{CHO}$ proton is 9.80 . What is the difference in local magnetic field between the two regions of the molecule when the applied field is $1.5 \\mathrm{~T}$",
+    "options": [
+      "8 $\\mu \\mathrm{T}$",
+      "25 \u03bcT",
+      "14 \u03bcT",
+      "18 \u03bcT",
+      "11 $\\mu \\mathrm{T}$",
+      "20 $\\mu \\mathrm{T}$",
+      "22 \u03bcT",
+      "30 \u03bcT",
+      "5 \u03bcT",
+      "15 $\\mu \\mathrm{T}$"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3548",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "When ultraviolet radiation of wavelength $58.4 \\mathrm{~nm}$ from a helium lamp is directed on to a sample of krypton, electrons are ejected with a speed of $1.59 \\times 10^6 \\mathrm{~m} \\mathrm{~s}^{-1}$. Calculate the ionization energy of krypton.\n",
+    "options": [
+      "10 $\\mathrm{eV}$",
+      "20 $\\mathrm{eV}$",
+      "14 $\\mathrm{eV}$",
+      "16 $\\mathrm{eV}$",
+      "12 $\\mathrm{eV}$",
+      "18 $\\mathrm{eV}$",
+      "15 $\\mathrm{eV}$",
+      "8 $\\mathrm{eV}$",
+      "22 $\\mathrm{eV}$",
+      "25 $\\mathrm{eV}$"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3549",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "For an electron in a certain rectangular well with a depth of $20.0 \\mathrm{eV}$, the lowest energy level lies $3.00 \\mathrm{eV}$ above the bottom of the well. Find the width of this well. Hint: Use $\\tan \\theta=\\sin \\theta / \\cos \\theta$",
+    "options": [
+      "0.200 $\\mathrm{~nm}$",
+      "0.300 $\\mathrm{~nm}$",
+      "0.150 $\\mathrm{~nm}$",
+      "0.175 nm",
+      "0.100 nm",
+      "0.225 nm",
+      "0.350 nm",
+      "0.264$\\mathrm{~nm}$",
+      "0.125 nm",
+      "0.400 nm"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_chemistry_3550",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "For the $\\mathrm{H}_2$ ground electronic state, $D_0=4.4781 \\mathrm{eV}$. Find $\\Delta H_0^{\\circ}$ for $\\mathrm{H}_2(g) \\rightarrow 2 \\mathrm{H}(g)$ in $\\mathrm{kJ} / \\mathrm{mol}$",
+    "options": [
+      "500.32 $\\mathrm{~kJ} / \\mathrm{mol}$",
+      "414.20 kJ/mol",
+      "469.99 kJ/mol",
+      "521.45 kJ/mol",
+      "348.75 kJ/mol",
+      "457.88 $\\mathrm{~kJ} / \\mathrm{mol}$",
+      "389.15 $\\mathrm{~kJ} / \\mathrm{mol}$",
+      "432.07 $\\mathrm{~kJ} / \\mathrm{mol}$",
+      "399.99 kJ/mol",
+      "483.22 kJ/mol"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_chemistry_3551",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The $J=2$ to 3 rotational transition in a certain diatomic molecule occurs at $126.4 \\mathrm{GHz}$, where $1 \\mathrm{GHz} \\equiv 10^9 \\mathrm{~Hz}$. Find the frequency of the $J=5$ to 6 absorption in this molecule.",
+    "options": [
+      "315.2 $\\mathrm{GHz}$",
+      "252.8 $\\mathrm{GHz}$",
+      "158.6 $\\mathrm{GHz}$",
+      "347.2 $\\mathrm{GHz}$",
+      "283.2 $\\mathrm{GHz}$",
+      "210.8 $\\mathrm{GHz}$",
+      "189.6 $\\mathrm{GHz}$",
+      "226.4 $\\mathrm{GHz}$",
+      "126.4 $\\mathrm{GHz}$",
+      "378.0 $\\mathrm{GHz}$"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3552",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Calculate the percentage difference between $\\ln (1+x)$ and $x$ for $x=0.0050$",
+    "options": [
+      "2.490 %",
+      "3.750 %",
+      "0.005 %",
+      "0.050 %",
+      "4.990 %",
+      "1.250 %",
+      "5.000 %",
+      "0.100 %",
+      "0.025 %",
+      "0.249 %"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_chemistry_3553",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The mean temperature of the earth's surface is $288 \\mathrm{~K}$. What is the maximum wavelength of the earth's blackbody radiation?",
+    "options": [
+      "0.7 x 10^{-5} m",
+      "1.2 10^{-5} $\\mathrm{m}$",
+      "2.5 x 10^{-5} m",
+      "3.0 x 10^{-5} m",
+      "2.0 x 10^{-5} m",
+      "0.9 10^{-5} $\\mathrm{m}$",
+      "1.01 10^{-5} \\mathrm{~m}",
+      "1.6 x 10^{-5} m",
+      "1.5 10^{-5} $\\mathrm{m}$",
+      "0.5 x 10^{-5} m"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_chemistry_3554",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "The temperature of the fireball in a thermonuclear explosion can reach temperatures of approximately $10^7 \\mathrm{~K}$. What value of $\\lambda_{\\max }$ does this correspond to? ",
+    "options": [
+      "2 $10^{-10} \\mathrm{~m}$",
+      "1 $10^{-10} \\mathrm{~m}$",
+      "7 $10^{-10} \\mathrm{~m}$",
+      "6 $10^{-10} \\mathrm{~m}$",
+      "4 $10^{-10} \\mathrm{~m}$",
+      "0.5 $10^{-10} \\mathrm{~m}$",
+      "8 $10^{-10} \\mathrm{~m}$",
+      "3 $10^{-10} \\mathrm{~m}$\n",
+      "5 $10^{-10} \\mathrm{~m}$",
+      "2.5 $10^{-10} \\mathrm{~m}$"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_chemistry_3555",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume all gases are perfect unless stated otherwise. Note that 1 atm = 1.013 25 bar. Unless otherwise stated, thermochemical data are for 298.15 K. Concerns over the harmful effects of chlorofluorocarbons on stratospheric ozone have motivated a search for new refrigerants. One such alternative is 2,2-dichloro-1,1,1-trifluoroethane (refrigerant 123). Younglove and McLinden published a compendium of thermophysical properties of this substance (J. Phys. Chem. Ref. Data 23, 7 (1994)), from which properties such as the Joule-Thomson coefficient $\\mu$ can be computed. Compute $\\mu$ at 1.00 bar and $50^{\\circ} \\mathrm{C}$ given that $(\\partial H / \\partial p)_T=-3.29 \\times 10^3 \\mathrm{~J} \\mathrm{MPa}^{-1} \\mathrm{~mol}^{-1}$ and $C_{p, \\mathrm{~m}}=110.0 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~mol}^{-1}$.",
+    "options": [
+      "26.7$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "34.7$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "29.9$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "31.5$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "32.2$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "24.3$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "35.0$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "28.6$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "27.5$\\mathrm{K} \\mathrm{MPa}^{-1}$",
+      "33.1$\\mathrm{K} \\mathrm{MPa}^{-1}$"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3556",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume all gases are perfect unless stated otherwise. Unless otherwise stated, thermodynamic data are for 298.15 K. A strip of magnesium of mass $15 \\mathrm{~g}$ is placed in a beaker of dilute hydrochloric acid. Calculate the work done by the system as a result of the reaction. The atmospheric pressure is 1.0 atm and the temperature $25^{\\circ} \\mathrm{C}$.",
+    "options": [
+      "$-1.5$$\\text{kJ}$ ",
+      "$0 \\text{kJ}$ (No work done)",
+      "$-3.5 \\text{kJ}$",
+      "$-0.5 \\text{kJ}$",
+      "$-2.0$$\\text{kJ}$",
+      "$2.5 \\text{kJ}$ (Positive work done by the system)",
+      "$-3.0 \\text{kJ}$",
+      "$-1.0$$\\text{kJ}$",
+      "$-2.5$$\\text{kJ}$",
+      "$1.0 \\text{kJ}$ (Positive work done by the system)"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_chemistry_3557",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume all gases are perfect unless stated otherwise. Unless otherwise stated, thermodynamic data are for 298.15 K. Calculate the work needed for a $65 \\mathrm{~kg}$ person to climb through $4.0 \\mathrm{~m}$ on the surface of the Moon $\\left(g=1.60 \\mathrm{~m} \\mathrm{~s}^{-2}\\right)$.",
+    "options": [
+      "$3.8 \\times 10^2$ $\\mathrm{J}$",
+      "$1.04 \\times 10^3$ $\\mathrm{J}$",
+      "$6.0 \\times 10^2$ $\\mathrm{J}$",
+      "$4.2 \\times 10^2$ $\\mathrm{J}$",
+      "$3.2 \\times 10^2$ $\\mathrm{J}$",
+      "$9.6 \\times 10^2$ $\\mathrm{J}$",
+      "$8.0 \\times 10^2$ $\\mathrm{J}$",
+      "$5.2 \\times 10^2$ $\\mathrm{J}$",
+      "$7.8 \\times 10^2$ $\\mathrm{J}$",
+      "$2.6 \\times 10^2$ $\\mathrm{J}$"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_chemistry_3558",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume all gases are perfect unless stated otherwise. Unless otherwise stated, thermodynamic data are for 298.15 K. For the reaction $\\mathrm{C}_2 \\mathrm{H}_5 \\mathrm{OH}(\\mathrm{l})+3 \\mathrm{O}_2(\\mathrm{~g}) \\rightarrow 2 \\mathrm{CO}_2(\\mathrm{~g})+3 \\mathrm{H}_2 \\mathrm{O}(\\mathrm{g})$, $\\Delta_{\\mathrm{r}} U^\\ominus=-1373 \\mathrm{~kJ} \\mathrm{~mol}^{-1}$ at $298 \\mathrm{~K}$, calculate $\\Delta_{\\mathrm{r}} H^{\\ominus}$.",
+    "options": [
+      "-1400$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-1415 kJ mol^-1",
+      "-1340 kJ mol^-1",
+      "-1390 kJ mol^-1",
+      "-1320$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-1335 kJ mol^-1",
+      "-1385$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-1375 kJ mol^-1",
+      "-1420 kJ mol^-1",
+      "-1368$\\mathrm{~kJ} \\mathrm{~mol}^{-1}$"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_chemistry_3559",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. A sample consisting of $3.00 \\mathrm{~mol}$ of diatomic perfect gas molecules at $200 \\mathrm{~K}$ is compressed reversibly and adiabatically until its temperature reaches $250 \\mathrm{~K}$. Given that $C_{V, \\mathrm{~m}}=27.5 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~mol}^{-1}$, calculate $\\Delta S$.",
+    "options": [
+      "40 J K$^{-1}$ mol$^{-1}$",
+      "15 J K$^{-1}$ mol$^{-1}$",
+      "30 J K$^{-1}$ mol$^{-1}$",
+      "20 J K$^{-1}$ mol$^{-1}$",
+      "0",
+      "25 J K$^{-1}$ mol$^{-1}$",
+      "5 J K$^{-1}$ mol$^{-1}$",
+      "10 J K$^{-1}$ mol$^{-1}$",
+      "-20 J K$^{-1}$ mol$^{-1}$",
+      "-10 J K$^{-1}$ mol$^{-1}$"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3560",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. Calculate $\\Delta H$ when two copper blocks, each of mass $10.0 \\mathrm{~kg}$, one at $100^{\\circ} \\mathrm{C}$ and the other at $0^{\\circ} \\mathrm{C}$, are placed in contact in an isolated container. The specific heat capacity of copper is $0.385 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~g}^{-1}$ and may be assumed constant over the temperature range involved.",
+    "options": [
+      "770 J",
+      "-385 $\\mathrm{J}$",
+      "-770 J",
+      "-1000 J",
+      "385 $\\mathrm{J}$",
+      "-100 $\\mathrm{J}$",
+      "-193.5 J",
+      "1000 J",
+      "193.5 J",
+      "0"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_chemistry_3561",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. Calculate the total change in entropy, when a sample of nitrogen gas of mass $14 \\mathrm{~g}$ at $298 \\mathrm{~K}$ and $1.00 \\mathrm{bar}$ doubles its volume in an isothermal irreversible expansion against $p_{\\mathrm{ex}}=0$.",
+    "options": [
+      "+6.3$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+4.2$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+0.75$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+5.8$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+3.6$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+1.5$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+8.4$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+7.2$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+2.9$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+1.2$\\mathrm{J} \\mathrm{K}^{-1}$"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_chemistry_3562",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. Consider a system consisting of $2.0 \\mathrm{~mol} \\mathrm{CO}_2(\\mathrm{~g})$, initially at $25^{\\circ} \\mathrm{C}$ and $10 \\mathrm{~atm}$ and confined to a cylinder of cross-section $10.0 \\mathrm{~cm}^2$. It is allowed to expand adiabatically against an external pressure of 1.0 atm until the piston has moved outwards through $20 \\mathrm{~cm}$. Assume that carbon dioxide may be considered a perfect gas with $C_{V, \\mathrm{~m}}=28.8 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~mol}^{-1}$ and calculate $\\Delta S$.",
+    "options": [
+      "+0.30$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+0.90$\\mathrm{J} \\mathrm{K} \\mathrm{K}^{-1}$",
+      "+0.60$\\mathrm{J} \\mathrm{K} \\mathrm{K}^{-1}$",
+      "+1.50$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "-0.60$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+0.75$\\mathrm{J} \\mathrm{K} \\mathrm{K}^{-1}$",
+      "-0.90$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+0.45$\\mathrm{J} \\mathrm{K} \\mathrm{K}^{-1}$",
+      "-0.75$\\mathrm{J} \\mathrm{K}^{-1}$",
+      "+1.20$\\mathrm{J} \\mathrm{K}^{-1}$"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3563",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. Consider a system consisting of $2.0 \\mathrm{~mol} \\mathrm{CO}_2(\\mathrm{~g})$, initially at $25^{\\circ} \\mathrm{C}$ and $10 \\mathrm{~atm}$ and confined to a cylinder of cross-section $10.0 \\mathrm{~cm}^2$. It is allowed to expand adiabatically against an external pressure of 1.0 atm until the piston has moved outwards through $20 \\mathrm{~cm}$. Assume that carbon dioxide may be considered a perfect gas with $C_{V, \\mathrm{~m}}=28.8 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~mol}^{-1}$ and calculate $\\Delta U$.",
+    "options": [
+      "-30$\\text{J}$",
+      "-60 J",
+      "10 J",
+      "-40$\\text{J}$",
+      "0 J",
+      "-20$\\text{J}$ ",
+      "30 J",
+      "-70 J",
+      "-50 J",
+      "-10$\\text{J}$"
+    ],
+    "answer": "F",
+    "answer_index": 5
+  },
+  {
+    "id": "mmlu_pro_chemistry_3564",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A gas of molecular weight 58 was found to contain 82.8% C and 17.2% H. What is the molecular formula of this com-pound?",
+    "options": [
+      "C_3H_6",
+      "C_5H_10",
+      "C_4H_8",
+      "C_4H_9",
+      "C_3H_8",
+      "C_2H_5",
+      "C_4H_10",
+      "C_5H_12",
+      "C_2H_6",
+      "C_6H_14"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_chemistry_3565",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Calculate the pH of a solution whose hydrogen ion concentration is 2.7 \u00d7 10^-6 M.",
+    "options": [
+      "4.70",
+      "5.57",
+      "5.00",
+      "5.70",
+      "6.43",
+      "5.43",
+      "6.57",
+      "6.00",
+      "4.57",
+      "4.43"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_chemistry_3566",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Hemoglobin, the protein responsible for carrying oxygen from the lungs to the body tissues, contains 0.355 per cent iron. Hydrolysis of 100 g of hemoglobin gives 1.48 g of tryptphan ; calculate the minimum molecular weight of hemoglobin which is consistent with these results.",
+    "options": [
+      "204",
+      "66,500",
+      "13,800",
+      "32,000",
+      "56",
+      "15,800",
+      "7,500",
+      "150,000",
+      "23,800",
+      "2,200"
+    ],
+    "answer": "F",
+    "answer_index": 5
+  },
+  {
+    "id": "mmlu_pro_chemistry_3567",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Solid ammonium nitrate,amitol, is much used as an explosive; it requires a detonator explosive to cause its decomposition to hot gases. NH_4NO_3 \\ding{217} N_2O + 2H_2O Assume 900 g NH_4NC_3 almost instantaneously decomposed. What total volume of gas in liters forms at 1092\u00b0C?",
+    "options": [
+      "4500 l",
+      "33.75 l",
+      "1890 l",
+      "1125 l",
+      "2520 l",
+      "756 l",
+      "1365 l",
+      "3780 l",
+      "2970 l",
+      "603 l"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_chemistry_3568",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A chemist has a piece of foil that is approximately 5 \u00d7 10^4 atoms thick. If an alpha particle must come within 10^-12 cm of a nucleus for deflection to occur, what is the probability that an alpha particle will be deflected, assuming the nuclei are not directly behind one another? Assume that the area of one atom is 4 \u00d7 10^-16 cm^2.",
+    "options": [
+      "1 in 7500",
+      "1 in 3000",
+      "1 in 10,000",
+      "1 in 1000",
+      "1 in 5000",
+      "1 in 1250",
+      "1 in 1500",
+      "1 in 2000",
+      "1 in 2500",
+      "1 in 6000"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_chemistry_3569",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "Solve x^2 - 7x + 10 = 0.",
+    "options": [
+      "3, 4",
+      "1, 3",
+      "4, 6",
+      "6, 1",
+      "-5, -2",
+      "-2, 5",
+      "7, 9",
+      "5, 2",
+      "0, 7"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_chemistry_3570",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "What is the total binding energy of _6C^12 and the average binding energy per nucleon?",
+    "options": [
+      "98MeV and 8.17MeV",
+      "100MeV and 8.33MeV",
+      "92.22MeV and 7.68MeV",
+      "110MeV and 9.17MeV",
+      "85MeV and 7MeV",
+      "75MeV and 6.25MeV",
+      "88MeV and 7.33MeV",
+      "95MeV and 8MeV",
+      "80MeV and 6.67MeV",
+      "90MeV and 7.5MeV"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_chemistry_3571",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A certain solution has pH 3.89 at 0\u00b0C. FindpOHand [OH-].",
+    "options": [
+      "pOH=12.11, [OH^-]= 7.8 \u00d7 10^-13",
+      "pOH=11.05, [OH^-]= 8.9 \u00d7 10^-10",
+      "pOH=14.00 - pH, [OH^-] is calculated from pOH",
+      "pOH=11.89, [OH^-]= 1.3 \u00d7 10^-12",
+      "pOH=11.05, [OH^-]= 8.9 \u00d7 10^-12",
+      "pOH=12.05, [OH^-]= 8.9 \u00d7 10^-13",
+      "pOH=9.95, [OH^-]= 1.1 \u00d7 10^-10",
+      "pOH=10.11, [OH^-]= 7.8 \u00d7 10^-11",
+      "pOH=10.89, [OH^-]= 1.3 \u00d7 10^-11",
+      "pOH=10.05, [OH^-]= 8.9 \u00d7 10^-11"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3572",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "For the first order decomposition of azomethane at 600\u00b0K, it takes30 minutes for the original concentration to decrease tohalf its value. After 60.0 minutes have elapsed, what percentageof the azomethane originally present remains?",
+    "options": [
+      "1/8",
+      "7/8",
+      "3/4",
+      "5/8",
+      "1/4",
+      "1/2",
+      "2/3",
+      "1/10",
+      "1/3",
+      "1/6"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3573",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "When an inch of rain falls on New York, it results in a rainfall of 19.8 \u00d7 10^9 liters. If the temperature drops to 0\u00b0C after this rainfall and the density of rain (H_2O) is 1.00 g/cm_3, how much heat is released when this quantity of water freezes? You may assume \u2206H_fus= 1.4 Kcal mole^-1.",
+    "options": [
+      "1.76 Kcal",
+      "0.98 Kcal",
+      "3.08 Kcal",
+      "2.8 Kcal",
+      "1.54 Kcal",
+      "0.7 Kcal",
+      "1.1 Kcal",
+      "1.98 Kcal",
+      "2.2 Kcal",
+      "1.4 Kcal"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_chemistry_3574",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "What is the half-life of an unstable substance if 75% of any given amount of the substance decomposes in one hour?",
+    "options": [
+      "1/2 hour",
+      "3 hours",
+      "1 and 1/2 hours",
+      "2 and 1/2 hours",
+      "1/4 hour",
+      "2 hours",
+      "45 minutes",
+      "15 minutes",
+      "1 hour",
+      "3/4 hour"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_chemistry_3575",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "chemistry",
+    "question": "A metal has an atomic weight of 24. When it reacts with a non-metal of atomic weight 80, it does so in a ratio of 1 atom to 2 atoms, respectively. With this information, how many grams of non-metal will combine with 33.3 g of metal. If 1 g of metal is reacted with 5 g of non-metal, find the amount of product produced.",
+    "options": [
+      "225 grams, 5.85 grams",
+      "250 grams, 6.25 grams",
+      "205 grams, 4.95 grams",
+      "260 grams, 5.25 grams",
+      "210 grams, 5.5 grams",
+      "240 grams, 6.5 grams",
+      "215 grams, 5.65 grams",
+      "200 grams, 5 grams",
+      "230 grams, 6 grams",
+      "220 grams, 5.75 grams"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  }
+]

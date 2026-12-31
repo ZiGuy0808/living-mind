@@ -36,6 +36,19 @@ BRANCH_REGISTRY: dict[str, dict[str, Any]] = {
         "factory_dir": str(DATA_FACTORY_DIR / "chess"),
         "verifiers": ["Stockfish CPU Lichess Win% delta", "python-chess legality", "Neuro-Symbolic Python sandbox"],
     },
+    "academic_college": {
+        "title": "College Academic STEM Mastery (4 Isolated Subject Cartridges)",
+        "subtitle": "Separate University Physics, Hard Math (MATH-500), Chemistry & Biology cartridges trained on OpenStax + Worked Derivations (0% Benchmaxxing)",
+        "git_branch": "branch/academic-college",
+        "lobes": [
+            "academic_physics",
+            "academic_math",
+            "academic_chemistry",
+            "academic_biology",
+        ],
+        "factory_dir": str(DATA_FACTORY_DIR / "academic"),
+        "verifiers": ["MMLU-Pro Physics/Chemistry/Biology (10-opt)", "MATH-500 L3-L5 SymPy Exact Equivalence", "13-gram Zero-Contamination Audit"],
+    },
     "knowledge_engineering": {
         "title": "Knowledge, Memory & Cross-Branch Synthesis",
         "subtitle": "100% Lossless Zstd Vault + HippoRAG 2 PPR Multi-Hop Graph + Temporal Edges + KnOTS SVD + Zero-Click Sleep Daemon",

@@ -1,0 +1,1000 @@
+[
+  {
+    "id": "mmlu_pro_physics_9044",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the significance of the 1:2:4 resonance in the Jupiter's moons system?",
+    "options": [
+      "It causes the three moons to always be in a straight line.",
+      "It causes Io to rotate on its axis faster than it orbits Jupiter",
+      "It creates a gap with no asteriods between the orbits.",
+      "It results in the formation of a visible ring around Jupiter.",
+      "It prevents the moons from colliding with each other.",
+      "It causes a gravitational pull that affects Jupiter's orbit around the sun.",
+      "It results in a uniform gravitational pull on all three moons.",
+      "It prevents formation of the ring material into other moons.",
+      "It makes the orbit of Io slightly elliptical."
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_physics_9045",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "We were first able to accurately measure the diameter of Pluto from:",
+    "options": [
+      "Lunar-based observations made during NASA's Apollo missions",
+      "The Voyager 2 spacecraft flyby in the 1980s",
+      "Observations made by the Chandra X-ray Observatory",
+      "brightness measurements made during mutual eclipses of Pluto and Charon",
+      "The Mars Rover's telescope observations of Pluto",
+      "radar observations made by the Arecibo telescope",
+      "Observations made by the Spitzer Space Telescope",
+      "Hubble Space Telescope images that resolved Pluto's disk",
+      "a New Horizons flyby in the 1990s",
+      "Images captured by the Kepler Space Telescope"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9046",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What about asteroids makes them stand out in sky surveys searching for them?",
+    "options": [
+      "They reflect enough of the sun's light to make them brighter than most background stars",
+      "Asteroids rotate at a high speed, making them stand out",
+      "Asteroids are larger than most celestial bodies, hence easier to spot",
+      "Asteroids have substantial motion relative to the background stars",
+      "Asteroids have a distinct color that makes them stand out",
+      "Asteroids emit a lot of their own radiation",
+      "They emit a high amount of heat, making them detectable",
+      "They emit a unique sound frequency that can be detected",
+      "Asteroids emit pulsed radiation"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9047",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Approximately how far away is the Andromeda Galaxy?",
+    "options": [
+      "5 million light years",
+      "2.5 million light years",
+      "2.1 million light years",
+      "1.9 million light years",
+      "3.2 million light years",
+      "4 million light years",
+      "1.7 million light years",
+      "3.5 million light years",
+      "1.2 million light years",
+      "2.8 million light years"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9048",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the source of the material that causes meteor showers?",
+    "options": [
+      "Large meteorites disintegrate in the Earth's atmosphere, creating smaller particles that cause a meteor shower.",
+      "Near-Earth asteroids gradually disintegrate and spread out along their orbital paths. When the Earth passes through the orbit of an asteroid we are bombarded by sand-sized particles that cause a meteor shower.",
+      "Asteroid impacts elsewhere in the solar system throw sand-sized particles into space and occasionally the Earth passes through a cloud of these particles which burn up in our atmosphere and cause a meteor shower.",
+      "Meteor showers are caused by the Earth passing through a cloud of dust and debris left behind by the disintegration of planets in our solar system.",
+      "The gravitational pull of the moon causes rocks on its surface to be ejected into space. These rocks then enter Earth's atmosphere and cause a meteor shower.",
+      "Meteor showers are caused by the Earth passing through the tail of a comet, where dust and ice particles are left behind.",
+      "Meteor showers are caused by the Earth passing through a cloud of dust and debris left behind by the disintegration of distant stars.",
+      "Near-Earth asteroids disintegrate as they enter Earth's atmosphere creating hundreds of bright meteors that appear to radiate from a single location in the sky.",
+      "Meteor showers are caused by the disintegration of satellites and space debris as they re-enter the Earth's atmosphere.",
+      "The nuclei of comets gradually disintegrate and spread out along their orbital paths. When the Earth passes through the orbit of an comet we are bombarded by sand-sized particles that cause a meteor shower."
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_physics_9049",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "How does the greenhouse effect work?",
+    "options": [
+      "Ozone absorbs infrared light from the Sun and then re-emits it, heating the atmosphere and the surface.",
+      "Greenhouse gases absorb ultraviolet light from the Sun which then heats the atmosphere and the surface.",
+      "Ozone transmits visible light allowing it to heat the surface but then absorbs most of the infrared heat trapping the heat near the surface.",
+      "Greenhouse gases absorb visible light and prevent it from heating the surface, but allow infrared light from Earth to escape into space.",
+      "Greenhouse gases absorb X-rays and ultraviolet light from the Sun which then heat the atmosphere and the surface.",
+      "Greenhouse gases transmit visible light allowing it to heat the surface but then absorb infrared light from Earth trapping the heat near the surface.",
+      "Ozone absorbs visible light, preventing it from heating the surface and then emits infrared heat into space.",
+      "Greenhouse gases absorb infrared light from the Sun which then heats the atmosphere and the surface.",
+      "Greenhouse gases absorb all light from the Sun, causing the atmosphere and the surface to heat up.",
+      "Ozone transmits visible light allowing it to heat the surface but then emits most of the infrared heat into space."
+    ],
+    "answer": "F",
+    "answer_index": 5
+  },
+  {
+    "id": "mmlu_pro_physics_9050",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "White light is normally incident on a puddle of water (index of refraction 1.33). A thin (500 nm) layer of oil (index of refraction 1.5) floats on the surface of the puddle. Of the following, the most strongly reflected wavelength is",
+    "options": [
+      "750 nm",
+      "350 nm",
+      "450 nm",
+      "650 nm",
+      "550 nm",
+      "500 nm",
+      "600 nm",
+      "400 nm",
+      "700 nm",
+      "800 nm"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_physics_9051",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "The coefficient of static friction between a small coin and the surface of a turntable is 0.30. The turntable rotates at 33.3 revolutions per minute. What is the maximum distance from the center of the turntable at which the coin will not slide?",
+    "options": [
+      "0.300 m",
+      "0.150 m",
+      "0.121 m",
+      "0.10 m",
+      "0.242 m",
+      "0.048 m",
+      "0.200 m",
+      "0.500 m",
+      "0.024 m",
+      "0.362 m"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9052",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A proton moves in the +z-direction after being accelerated from rest through a potential difference V. The proton then passes through a region with a uniform electric field E in the +x-direction and a uniform magnetic field B in the +y-direction, but the proton\u2019s trajectory is not affected. If the experiment were repeated using a potential difference of 2V, the proton would then be",
+    "options": [
+      "deflected in the -y-direction",
+      "deflected in both the +x and +y directions",
+      "deflected in the -x-direction",
+      "deflected in the +x-direction",
+      "deflected in the -z-direction",
+      "deflected in the +y-direction",
+      "not deflected at all",
+      "deflected in both the -x and -y directions",
+      "deflected in a direction dependent on the initial velocity of the proton",
+      "deflected in the +z-direction"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_physics_9053",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Under certain conditions, a beam of electrons impinging on a crystal surface will diffract and a scattering pattern of the beam can be obtained. What is the approximate kinetic energy of the electrons needed in order to see the pattern? (Assume the lattice spacing of the crystal to be 0.4 nm.)",
+    "options": [
+      "0.01 eV",
+      "5 eV",
+      "100 eV",
+      "0.1 eV",
+      "500 eV",
+      "1 eV",
+      "200 eV",
+      "50 eV",
+      "1000 eV",
+      "10 eV"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_physics_9054",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "An organ pipe, closed at one end and open at the other, is designed to have a fundamental frequency of C (131 Hz). What is the frequency of the next higher harmonic for this pipe?",
+    "options": [
+      "196 Hz",
+      "525 Hz",
+      "147 Hz",
+      "327 Hz",
+      "524 Hz",
+      "656 Hz",
+      "262 Hz",
+      "393 Hz",
+      "44 Hz",
+      "786 Hz"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_physics_9055",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Two spaceships approach Earth with equal speeds, as measured by an observer on Earth, but from opposite directions. A meterstick on one spaceship is measured to be 60 cm long by an occupant of the other spaceship. What is the speed of each spaceship, as measured by the observer on Earth?",
+    "options": [
+      "0.4c",
+      "0.1c",
+      "1.0c",
+      "0.9c",
+      "0.2c",
+      "0.5c",
+      "0.6c",
+      "0.3c",
+      "0.8c",
+      "0.7c"
+    ],
+    "answer": "F",
+    "answer_index": 5
+  },
+  {
+    "id": "mmlu_pro_physics_9056",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "The emission spectrum of the doubly ionized lithium atom Li++ (Z = 3, A = 7) is identical to that of a hydrogen atom in which all the wavelengths are",
+    "options": [
+      "increased by a factor of 16",
+      "increased by a factor of 25",
+      "decreased by a factor of 16",
+      "decreased by a factor of 25",
+      "increased by a factor of 81",
+      "decreased by a factor of 81",
+      "increased by a factor of 49",
+      "increased by a factor of 9",
+      "decreased by a factor of 9",
+      "decreased by a factor of 49"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_physics_9057",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "You drive a beat-up pickup truck along a straight road for $8.4 \\mathrm{~km}$ at $70 \\mathrm{~km} / \\mathrm{h}$, at which point the truck runs out of gasoline and stops. Over the next $30 \\mathrm{~min}$, you walk another $2.0 \\mathrm{~km}$ farther along the road to a gasoline station.\nWhat is your overall displacement from the beginning of your drive to your arrival at the station?",
+    "options": [
+      "9.4 km",
+      "10.0 km",
+      "12.0 km",
+      "10.4 km",
+      "11.4 km",
+      "7.4 km",
+      "6.4 km",
+      "12.4 km",
+      "8.4 km",
+      "13.4 km"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9058",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A cell is roughly spherical with a radius of $20.0 \\times 10^{-6} \\mathrm{~m}$. Calculate the work required to expand the cell surface against the surface tension of the surroundings if the radius increases by a factor of three. Assume the cell is surrounded by pure water and that $T=298.15 \\mathrm{~K}$.",
+    "options": [
+      "1.12 $10^{-9} \\mathrm{~J}$",
+      "2.23 $10^{-9} \\mathrm{~J}$",
+      "3.14 $10^{-9} \\mathrm{~J}$",
+      "5.00 $10^{-9} \\mathrm{~J}$",
+      "2.89 $10^{-9} \\mathrm{~J}$",
+      "3.72 $10^{-9} \\mathrm{~J}$",
+      "4.56 $10^{-9} \\mathrm{~J}$",
+      "1.45 $10^{-9} \\mathrm{~J}$",
+      "0.89 $10^{-9} \\mathrm{~J}$",
+      "2.50 $10^{-9} \\mathrm{~J}$"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9059",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A muscle fiber contracts by $3.5 \\mathrm{~cm}$ and in doing so lifts a weight. Calculate the work performed by the fiber. Assume the muscle fiber obeys Hooke's law $F=-k x$ with a force constant $k$ of $750 . \\mathrm{N} \\mathrm{m}^{-1}$.",
+    "options": [
+      "0.25 $\\mathrm{~J}$",
+      "0.46$\\mathrm{~J}$",
+      "0.85 J",
+      "0.52 J",
+      "1.00 J",
+      "0.30 J",
+      "0.75 $\\mathrm{~J}$",
+      "0.90 J",
+      "0.60 $\\mathrm{~J}$",
+      "0.65 J"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9060",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A system consisting of $82.5 \\mathrm{~g}$ of liquid water at $300 . \\mathrm{K}$ is heated using an immersion heater at a constant pressure of 1.00 bar. If a current of $1.75 \\mathrm{~A}$ passes through the $25.0 \\mathrm{ohm}$ resistor for 100 .s, what is the final temperature of the water?",
+    "options": [
+      "322$\\mathrm{~K}$",
+      "335$\\mathrm{~K}$",
+      "340$\\mathrm{~K}$",
+      "310$\\mathrm{~K}$",
+      "345$\\mathrm{~K}$",
+      "330$\\mathrm{~K}$",
+      "300$\\mathrm{~K}$",
+      "325$\\mathrm{~K}$",
+      "315$\\mathrm{~K}$",
+      "350$\\mathrm{~K}$"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_physics_9061",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Consider the half-cell reaction $\\operatorname{AgCl}(s)+\\mathrm{e}^{-} \\rightarrow$ $\\operatorname{Ag}(s)+\\mathrm{Cl}^{-}(a q)$. If $\\mu^{\\circ}(\\mathrm{AgCl}, s)=-109.71 \\mathrm{~kJ} \\mathrm{~mol}^{-1}$, and if $E^{\\circ}=+0.222 \\mathrm{~V}$ for this half-cell, calculate the standard Gibbs energy of formation of $\\mathrm{Cl}^{-}(a q)$.",
+    "options": [
+      "-137.5 $\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-140.9 kJ mol^{-1}",
+      "-131.1 $\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-145.2 $\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-122.7 $\\mathrm{~kJ} \\mathrm{~mol}^{-1}$",
+      "-128.4 kJ mol^{-1}",
+      "-155.7 kJ mol^{-1}",
+      "-150.3 kJ mol^{-1}",
+      "-100.0 kJ mol^{-1}",
+      "-115.6 kJ mol^{-1}"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_physics_9062",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Determine the root-mean-square (rms) values of displacement, velocity, and acceleration for a damped forced harmonic oscillator operating at steady state.",
+    "options": [
+      "x_rms= (x_max/ \\surd2), v_rms= (\\omegax_max/ \\surd2), a_rms= (\\omega^2x_max / \\surd2)",
+      "x_rms= (\\omega^2x_max / \\surd2), v_rms= (\\omegax_max/ \\surd2), a_rms= (x_max/ \\surd2)",
+      "x_rms= (\\omegax_max/ \\surd2), v_rms= (x_max/ \\surd2), a_rms= (x_max / \\surd2)",
+      "x_rms= (x_max / 3), v_rms= (\\omega x_max / 3), a_rms= (\\omega^2 x_max / 3)",
+      "x_rms= (\\omega x_max / 3), v_rms= (x_max / \\surd2), a_rms= (\\omega^2 x_max / 3)",
+      "x_rms= (\\omega^2 x_max / 2), v_rms= (\\omega x_max / 2), a_rms= (x_max / \\surd2)",
+      "x_rms= (\\omega x_max / 2), v_rms= (x_max / 2), a_rms= (\\omega^2 x_max / 2)",
+      "x_rms= (2 x_max / \\surd2), v_rms= (\\omega x_max / \\surd2), a_rms= (\\omega^2 x_max / \\surd2)",
+      "x_rms= (x_max / 2), v_rms= (\\omega^2 x_max / \\surd2), a_rms= (\\omega x_max / \\surd2)",
+      "x_rms= (x_max/ \\surd2), v_rms= (x_max/ \\surd2), a_rms= (\\omega^2x_max / \\surd2)"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_physics_9063",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A stone is dropped into a well and the splash is heard two seconds later. If sound travels 1100 ft/sec, what is the depth of the well?",
+    "options": [
+      "50.6 ft",
+      "80.6 ft",
+      "30.6 ft",
+      "70.6 ft",
+      "90.6 ft",
+      "100.6 ft",
+      "110.6 ft",
+      "40.6 ft",
+      "120.6 ft",
+      "60.6 ft"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_physics_9064",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A car battery supplies a currentI of 50 amp to the starter motor. How much charge passes through the starter in (1/2) min?",
+    "options": [
+      "1000 coul",
+      "1800 coul",
+      "3000 coul",
+      "1500 coul",
+      "2500 coul",
+      "750 coul",
+      "1200 coul",
+      "500 coul",
+      "2000 coul",
+      "600 coul"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9065",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A small boy pumps up his bicycle tires on a day when the temperature is 300\u00b0K. Find the temperature of the air in the bicycle pump if the tire pressures are to be 24.5 lb/in^2 and the air in the pump is assumed to be compressed adiabatically. For air, \\gamma = 1.40.",
+    "options": [
+      "300K",
+      "347K",
+      "275K",
+      "74.1K",
+      "500K",
+      "450K",
+      "250K",
+      "400K",
+      "325K",
+      "24.5K"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9066",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A newly discovered planet has twice the density of the earth, but the acceleration due to gravity on its surface is exactly the same as on the surface of the earth. What is its radius?",
+    "options": [
+      "2.84 \u00d7 10^6 meters",
+      "3.19 \u00d7 10^6 meters",
+      "5.12 \u00d7 10^6 meters",
+      "9.00 \u00d7 10^6 meters",
+      "6.38 \u00d7 10^6 meters",
+      "8.34 \u00d7 10^6 meters",
+      "2.00 \u00d7 10^6 meters",
+      "7.56 \u00d7 10^6 meters",
+      "4.77 \u00d7 10^6 meters",
+      "1.59 \u00d7 10^6 meters"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9067",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "An electron is released from rest at one point in a uniform electric field and moves a distance of 10 cm in 10^-7 sec. What is the electric field strength and what is the voltage between the two points?",
+    "options": [
+      "3.2 \u00d7 10^-3 statV/cm and 10.8 V",
+      "3.8 \u00d7 10^-3 statV/cm and 11.4 V",
+      "3.0 \u00d7 10^-3 statV/cm and 10.0 V",
+      "2.8 \u00d7 10^-3 statV/cm and 9.4 V",
+      "4.5 \u00d7 10^-3 statV/cm and 14.2 V",
+      "1.2 \u00d7 10^-3 statV/cm and 4.0 V",
+      "3.6 \u00d7 10^-3 statV/cm and 12.0 V",
+      "2.5 \u00d7 10^-3 statV/cm and 8.0 V",
+      "4.2 \u00d7 10^-3 statV/cm and 13.6 V",
+      "5.0 \u00d7 10^-3 statV/cm and 16.0 V"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9068",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "The SLAC accelerator is capable of accelerating electrons to an energy of 4 \u00d7 10^10eV. If the number of electrons in the beam corresponds to a current of 6 x 10^\\rule{1em}{1pt}5 A, (a) how many electrons arrive at the target each second and (b) how much energy, in joules, is deposited in the target each second?",
+    "options": [
+      "(a) 2 x 10^15 electrons/s, (b) 3 x 10^7 J/s",
+      "(a) 1.5 x 10^15 electrons/s, (b) 9.6 x 10^7 J/s",
+      "(a) 3.75 x 10^14 electrons/s, (b) 2.4 x 10^6 J/s",
+      "(a) 4 x 10^10 electrons/s, (b) 1 x 10^6 J/s",
+      "(a) 7.5 x 10^13 electrons/s, (b) 4.8 x 10^5 J/s",
+      "(a) 1.6 x 10^19 electrons/s, (b) 6.4 x 10^9 J/s",
+      "(a) 5 x 10^12 electrons/s, (b) 3.2 x 10^4 J/s",
+      "(a) 9 x 10^16 electrons/s, (b) 5.76 x 10^8 J/s",
+      "(a) 6 x 10^5 electrons/s, (b) 1.6 x 10^9 J/s",
+      "(a) 1.2 x 10^14 electrons/s, (b) 9.6 x 10^6 J/s"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_physics_9069",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the illumination 5 feet from a 75 candlepower lamp?",
+    "options": [
+      "5 foot-candles",
+      "1 foot-candle",
+      "50 foot-candles",
+      "15 foot-candles",
+      "20 foot-candles",
+      "30 foot-candles",
+      "3 foot-candles",
+      "8 foot-candles",
+      "75 foot-candles",
+      "10 foot-candles"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_physics_9070",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Calculate the value of the universal gravitational constant, G, assuming that the earth's radius is 6.4 \u00d7 10^6 m the earth has an average density of 5.5 \u00d7 10^3 kg/m^3. The volume V of a sphere is V = (4/3)\\pir^3 , where r is the radius of the sphere.",
+    "options": [
+      "4.2 \u00d7 10^-11 Nm^2/kg^2",
+      "8.0 \u00d7 10^-10 Nm^2/kg^2",
+      "6.7 \u00d7 10^-10 Nm^2/kg^2",
+      "6.7 \u00d7 10^-11 Nm^2/kg^2",
+      "5.3 \u00d7 10^-11 Nm^2/kg^2",
+      "7.0 \u00d7 10^-11 Nm^2/kg^2",
+      "9.8 \u00d7 10^-11 Nm^2/kg^2",
+      "3.3 \u00d7 10^-11 Nm^2/kg^2",
+      "1.0 \u00d7 10^-10 Nm^2/kg^2",
+      "7.5 \u00d7 10^-11 Nm^2/kg^2"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9071",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A 1.4447-gm sample of coal is burned in an oxygen-bomb calorimeter. The rise in temperature of the bomb (mass m_c) and the water surrounding it (mass m_w) is 7.795 F0 = 4.331C0. The water equivalent of the calo-rimeter [= m_w + m_c(c_c/c_w)] is 2511 gm. What is the heating value of the coal sample?",
+    "options": [
+      "7,000 [Btu/Ib]",
+      "15,000 [Btu/Ib]",
+      "7525 (cal/gm)",
+      "13,520 [Btu/Ib]",
+      "10,875 cal",
+      "8,200 cal/gm",
+      "4.331 C0",
+      "9,250 [Btu/Ib]",
+      "6,500 cal",
+      "12,000 cal/gm"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9072",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What temperature on the Centigrade scale correspondsto the common room temperature of 68\u00b0F?",
+    "options": [
+      "21\u00b0C",
+      "16\u00b0C",
+      "22\u00b0C",
+      "25\u00b0C",
+      "24\u00b0C",
+      "20\u00b0C",
+      "23\u00b0C",
+      "19\u00b0C",
+      "26\u00b0C",
+      "18\u00b0C"
+    ],
+    "answer": "F",
+    "answer_index": 5
+  },
+  {
+    "id": "mmlu_pro_physics_9073",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A string of freight cars weighs 200 tons. The coefficient of rolling friction is 0.005. How fast can a freight engine of 400 hp pull the string of cars along?",
+    "options": [
+      "100 mi/hr",
+      "75 mi/hr",
+      "40 mi/hr",
+      "110 mi/hr",
+      "65 mi/hr",
+      "50 mi/hr",
+      "95 mi/hr",
+      "85 mi/hr",
+      "90 mi/hr",
+      "60 mi/hr"
+    ],
+    "answer": "B",
+    "answer_index": 1
+  },
+  {
+    "id": "mmlu_pro_physics_9074",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A 1-gram mass falls through a height H = 1 cm. If all of the energyacquired in the fall were converted to yellow light (\\lambda = 6 \u00d7 10^-5 cm), how many photons would be emitted?",
+    "options": [
+      "1.5 \u00d7 10^14 photons",
+      "4.5 \u00d7 10^14 photons",
+      "18 \u00d7 10^14 photons",
+      "12 \u00d7 10^14 photons",
+      "24 \u00d7 10^14 photons",
+      "15 \u00d7 10^14 photons",
+      "6 \u00d7 10^14 photons",
+      "3 \u00d7 10^14 photons",
+      "7.5 \u00d7 10^14 photons",
+      "9 \u00d7 10^14 photons"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_physics_9075",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "The drive shaft of an automobile rotates at 3600 rev/min and transmits 80 hp from the engine to the rear wheels. Compute the torque developed by the engine.",
+    "options": [
+      "120 lb\u00b7ft",
+      "105 lb\u00b7ft",
+      "110 lb\u00b7ft",
+      "125 lb\u00b7ft",
+      "130 lb\u00b7ft",
+      "95 lb\u00b7ft",
+      "150 lb\u00b7ft",
+      "117 lb\u00b7ft",
+      "100 lb\u00b7ft",
+      "140 lb\u00b7ft"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_physics_9076",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "The volume of oil contained in a certain hydraulic press is 5 ft^3. Find the decrease in volume of the oil when sub-jected to a pressure of 2000 lb/in^2. The compressibility of the oil is 20 \u00d7 10^-6 per atm.",
+    "options": [
+      "- 0.016 ft^3",
+      "- 0.020 ft^3",
+      "- 0.015 ft^3",
+      "- 0.0136 ft^3",
+      "- 0.0115 ft^3",
+      "- 0.008 ft^3",
+      "- 0.018 ft^3",
+      "- 0.010 ft^3",
+      "- 0.014 ft^3",
+      "- 0.012 ft^3"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9077",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "How much work is done in joules when a mass of 5 kilograms is raised a height of 2 meters?",
+    "options": [
+      "75 joules",
+      "9.8 joules",
+      "100 joules",
+      "196 joules",
+      "150 joules",
+      "200 joules",
+      "10 joules",
+      "49 joules",
+      "250 joules",
+      "98 joules"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_physics_9078",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A mass of 100 kilograms is pushed along the floor at a constant rate of 2 m/sec. If the coefficient of sliding friction is 0.25, at what rate is work being done in watts, in horsepower?",
+    "options": [
+      "490 watts, 0.66 hp",
+      "500 watts, 0.68 hp",
+      "510 watts, 0.68 hp",
+      "530 watts, 0.71 hp",
+      "520 watts, 0.70 hp",
+      "470 watts, 0.63 hp",
+      "450 watts, 0.60 hp",
+      "460 watts, 0.62 hp",
+      "500 watts, 0.67 hp",
+      "480 watts, 0.64 hp"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_physics_9079",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Two electrons A and B have speeds of 0.90c and 0.80c, respectively. Find their relative speeds (a) if they are moving in the same direction and (b) if they are moving in opposite directions.",
+    "options": [
+      "0.05c and 1.60c",
+      "0.25c and 1.40c",
+      "0.90c and 0.80c",
+      "0.50c and 1.50c",
+      "0.95c and 0.85c",
+      "0.45c and 1.65c",
+      "0.70c and 1.20c",
+      "0.10c and 1.70c",
+      "0.15c and 1.75c",
+      "0.36c and 0.99c"
+    ],
+    "answer": "J",
+    "answer_index": 9
+  },
+  {
+    "id": "mmlu_pro_physics_9080",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Find the speed of acompressionalwave in an iron rod whose specific gravity is 7.7 and whose Young's modulus is 27.5 \u00d7 10^6 1b/in^2.",
+    "options": [
+      "2.2 \u00d7 10^4 ft/sec",
+      "2.4 \u00d7 10^4 ft/sec",
+      "1.9 \u00d7 10^4 ft/sec",
+      "1.0 \u00d7 10^4 ft/sec",
+      "1.6 \u00d7 10^4 ft/sec",
+      "1.2 \u00d7 10^4 ft/sec",
+      "1.4 \u00d7 10^4 ft/sec",
+      "2.0 \u00d7 10^4 ft/sec",
+      "3.0 \u00d7 10^4 ft/sec",
+      "1.8 \u00d7 10^4 ft/sec"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9081",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the energy equivalent in MeV of a particle whose mass is 1 amu?",
+    "options": [
+      "1100 MeV",
+      "482 MeV",
+      "1500 MeV",
+      "1024 MeV",
+      "1230 MeV",
+      "1000 MeV",
+      "500 MeV",
+      "931 MeV",
+      "800 MeV",
+      "750 MeV"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  },
+  {
+    "id": "mmlu_pro_physics_9082",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A water pipe in which water pressure is 80 lb/in.^2 springs a leak, the size of which is .01 sq in. in area. How much force is required of a patch to \"stop\" the leak?",
+    "options": [
+      "8 oz",
+      "0.008 lb",
+      "8 kg",
+      "800 lb",
+      ".8 lb",
+      "8000 lb",
+      "80 lb",
+      "0.8 oz",
+      "8 lb",
+      "0.08 lb"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9083",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Calculate the mass of the electron by combining the results of Millikan's determination of the electron charge q and J.J. Thomson's measurement of q/m.",
+    "options": [
+      "6.7 \u00d7 10^-17 kg",
+      "2.2 \u00d7 10^-22 kg",
+      "3.0 \u00d7 10^-32 kg",
+      "5.5 \u00d7 10^-31 kg",
+      "1.76 \u00d7 10^11 kg",
+      "1.6 \u00d7 10^-19 kg",
+      "1.02 \u00d7 10^-30 kg",
+      "9.1 \u00d7 10^-28 kg",
+      "9.1 \u00d7 10^-31 kg",
+      "10^-31 kg"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_physics_9084",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A neutron traveling at a speed of 2 \u00d7 10^3 m/s collides with a nucleus and rebounds with a speed of 3 \u00d7 10^2 m/s. (a) Determine the work done by the force of interaction between the nucleus and neutron and (b) estimate the strength of the force if the distance over which the collision occurred is 2 \u00d7 10^5 m. The mass of a neutron is 1.67 \u00d7 10^-27 kg.",
+    "options": [
+      "- 6.34 \u00d7 10^-21J, - 3.17 \u00d7 10^-6 N",
+      "2.17 \u00d7 10^-21J, 1.08 \u00d7 10^-7 N",
+      "- 2.17 \u00d7 10^-21J, 1.08 \u00d7 10^-6 N",
+      "- 3.27 \u00d7 10^-22J, 2.75 \u00d7 10^-6 N",
+      "- 3.27 \u00d7 10^-21J, - 1.64 \u00d7 10^-6 N",
+      "3.27 \u00d7 10^-21J, - 1.64 \u00d7 10^-7 N",
+      "4.50 \u00d7 10^-21J, 2.25 \u00d7 10^-7 N",
+      "6.34 \u00d7 10^-21J, 3.17 \u00d7 10^-7 N",
+      "- 4.50 \u00d7 10^-21J, - 2.25 \u00d7 10^-6 N",
+      "5.23 \u00d7 10^-21J, 1.64 \u00d7 10^-6 N"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9085",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "Anucleusof mass M emits a \\Upsilon ray of energy E_\\Upsilon^\\ding{217} . The nucleuswas initially at rest . What is its recoil energy after the emission?",
+    "options": [
+      "E_\\Elzpbgam^2/ 4Mc^2",
+      "\\( 2E_{\\Upsilon}^2 / Mc^2 \\)",
+      "\\( E_{\\Upsilon} / Mc^2 \\)",
+      "\\( 3E_{\\Upsilon}^2 / 2Mc^2 \\)",
+      "\\( E_{\\Upsilon} / 4Mc^2 \\)",
+      "E_\\Elzpbgam/ 2Mc^2",
+      "\\( 4E_{\\Upsilon}^2 / Mc^2 \\)",
+      "E_\\Elzpbgam^2/ Mc^2",
+      "E_\\Elzpbgam^2/ 2Mc^2",
+      "\\( E_{\\Upsilon}^2 / 2M \\)"
+    ],
+    "answer": "I",
+    "answer_index": 8
+  },
+  {
+    "id": "mmlu_pro_physics_9086",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the de Broglie wavelength of an electron with a kineticenergy of 1eV?",
+    "options": [
+      "2.48 \u00d7 10^-8 cm",
+      "5.92 \u00d7 10^7 cm/sec",
+      "8.66 \u00d7 10^-6 cm",
+      "3.14 \u00d7 10^-5 cm",
+      "9.81 \u00d7 10^-4 cm",
+      "5.27 \u00d7 10^-9 m",
+      "1.23 \u00d7 10^-7 cm",
+      "4.14 \u00d7 10^-10 m",
+      "6.625 \u00d7 10^-27 erg sec",
+      "0.512 \u00d7 10^6eV"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_physics_9087",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "At a counting rate of 5 atoms per second, how long would it take to count the atoms in a spherical droplet of water 0.1 take to count the atoms in a spherical droplet of water 0.1 cm in diameter? cm in diameter?",
+    "options": [
+      "9.9 \u00d7 10^22 years",
+      "8.8 \u00d7 10^21 years",
+      "6.6 \u00d7 10^20 years",
+      "2.5 \u00d7 10^18 years",
+      "3.3 \u00d7 10^11 years",
+      "1.05 \u00d7 10^19 years",
+      "1.75 \u00d7 10^19 years",
+      "4.1 \u00d7 10^12 years",
+      "7.5 \u00d7 10^17 years",
+      "5.25 \u00d7 10^19 years"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9088",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A force of 100ntis required to stretch a steel wire 2.0mm^2 in cross-sectional area and 2.0 m long a distance of 0.50 mm. How much work is done?",
+    "options": [
+      "0.01nt- m",
+      "0.3 nt-m",
+      "0.15 nt-m",
+      "0.075 nt-m",
+      "0.005 nt-m",
+      "0.05nt- m",
+      "0.025nt- m",
+      "0.4 nt-m",
+      "0.2 nt-m",
+      "0.1nt- m"
+    ],
+    "answer": "G",
+    "answer_index": 6
+  },
+  {
+    "id": "mmlu_pro_physics_9089",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A 60-ohm electric lamp is left connected to a 240-volt line for 3.00 min. How much energy is taken from the line?",
+    "options": [
+      "1.2 \u00d7 10^4 Joules",
+      "3.6 \u00d7 10^4 Joules",
+      "2.2 \u00d7 10^4 Joules",
+      "1.72 \u00d7 10^4 Joules",
+      "1.9 \u00d7 10^4 Joules",
+      "2.0 \u00d7 10^4 Joules",
+      "1.5 \u00d7 10^4 Joules",
+      "1.0 \u00d7 10^4 Joules",
+      "1.8 \u00d7 10^4 Joules",
+      "2.4 \u00d7 10^4 Joules"
+    ],
+    "answer": "D",
+    "answer_index": 3
+  },
+  {
+    "id": "mmlu_pro_physics_9090",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "What is the energy of a photon of blue light whose frequency is7 \u00d7 101 4Hz and the energy of a photon for FM electromagneticradiation if the frequency is 1 \u00d7 10^8 Hz?",
+    "options": [
+      "1.2 \u00d7 10^-20 J, 3.3 \u00d7 10^-27 J",
+      "5.8 \u00d7 10^-18 J, 7.2 \u00d7 10^-25 J",
+      "3.6 \u00d7 10^-18 J, 7.7 \u00d7 10^-25 J",
+      "6.2 \u00d7 10^-18 J, 4.4 \u00d7 10^-25 J",
+      "4.6 \u00d7 10^-19 J, 6.6 \u00d7 10^-26 J",
+      "7.5 \u00d7 10^-19 J, 5.0 \u00d7 10^-26 J",
+      "5.0 \u00d7 10^-19 J, 2.2 \u00d7 10^-26 J",
+      "4.1 \u00d7 10^-19 J, 1.1 \u00d7 10^-25 J",
+      "2.9 \u00d7 10^-19 J, 9.9 \u00d7 10^-26 J",
+      "3.4 \u00d7 10^-19 J, 8.8 \u00d7 10^-26 J"
+    ],
+    "answer": "E",
+    "answer_index": 4
+  },
+  {
+    "id": "mmlu_pro_physics_9091",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A man stands at the center of a turntable, holding his arms extended horizontally with a 10-lb weight in each hand. He is set rotating about a vertical axis with an angular velocity of one revolution in 2 sec. Find his new angular velocity if he drops his hands to his sides. The moment of inertia of the man may be assumed constant and equal to 4 slug-ft^2. The original distance of the weights from the axis is 3 ft, and their final distance is 6 in.",
+    "options": [
+      "2.13 pi rad/sec",
+      "1.2 pi rad/sec",
+      "4 pi rad/sec",
+      "2.67 pi rad/sec",
+      "3.2 pi rad/sec",
+      "1.5 pi rad/sec",
+      "3 pi rad/sec",
+      "1.75 pi rad/sec",
+      "2.5 pi rad/sec",
+      "2.8 pi rad/sec"
+    ],
+    "answer": "A",
+    "answer_index": 0
+  },
+  {
+    "id": "mmlu_pro_physics_9092",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "An ideal gas is contained within a volume of 2ft^3, when the pressure is 137 atmosphere and the temperature is 27\u00b0 C. What volume would be occupied by this gas if it were allowed to expand to atmospheric pressure at a temperature of 50\u00b0 C?",
+    "options": [
+      "150ft^3",
+      "450ft^3",
+      "295ft^3",
+      "325ft^3",
+      "350ft^3",
+      "400ft^3",
+      "500ft^3",
+      "200ft^3",
+      "275ft^3",
+      "250ft^3"
+    ],
+    "answer": "C",
+    "answer_index": 2
+  },
+  {
+    "id": "mmlu_pro_physics_9093",
+    "source": "TIGER-Lab/MMLU-Pro",
+    "category": "physics",
+    "question": "A steel rod of length L = 20 cm and cross-sectional area A = 3 cm^2 is heated at one end to T_1 = 300\u00b0k while the other end rests in ice. Assuming that heat transmission occurs exclusively through the rod (without losses from the walls), calculate the mass m of the ice melting in time \u2206t = 10 min. The thermal conductivity of steel is k = 0.16 cal deg^-1 sec^-1cm^-1.",
+    "options": [
+      "3.0 gr",
+      "4.0 gr",
+      "3.5 gr",
+      "2.4 gr",
+      "7.3 gr",
+      "5.2 gr",
+      "8.1 gr",
+      "4.86 gr",
+      "5.8 gr",
+      "6.0 gr"
+    ],
+    "answer": "H",
+    "answer_index": 7
+  }
+]

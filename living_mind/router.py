@@ -115,15 +115,26 @@ class GuardedLobeRouter:
         reasons: dict[str, list[str]] = {bid: [] for bid in trained}
 
         with self.vault._conn() as conn:
-            # 1. Title direct mention check
+            # 1. Title direct mention check (IDF-weighted so unique domain words in long titles still win)
+            book_title_words: dict[str, list[str]] = {}
+            title_df: dict[str, int] = {}
             for bid, info in trained.items():
-                title_words = [
+                tw = [
                     w for w in re.findall(r"[a-zA-Z0-9]{3,}", info["title"].lower())
                     if w not in STOPWORDS
                 ]
+                book_title_words[bid] = tw
+                for w in set(tw):
+                    title_df[w] = title_df.get(w, 0) + 1
+
+            for bid, title_words in book_title_words.items():
                 hits = [w for w in title_words if w in q_low]
                 if hits:
-                    t_sc = 0.65 * (len(hits) / max(len(title_words), 1))
+                    t_sc = 0.0
+                    for w in set(hits):
+                        w_idf = math.log((len(trained) + 1.5) / (title_df.get(w, 1) + 0.5))
+                        t_sc += min(0.52, 0.22 * max(0.3, w_idf))
+                    t_sc = min(0.95, t_sc + 0.25 * (len(hits) / max(len(title_words), 1)))
                     title_scores[bid] += t_sc
                     scores[bid] += t_sc
                     reasons[bid].append(f"title:{','.join(hits[:3])}")
@@ -145,11 +156,16 @@ class GuardedLobeRouter:
                     bid = er["book_id"]
                     if bid not in trained:
                         continue
-                    idf = math.log((len(trained) + 1.5) / (entity_df[er["entity_norm"]] + 0.5)) + 0.4
+                    idf = math.log((len(trained) + 1.5) / (entity_df[er["entity_norm"]] + 0.5)) + 0.35
                     tf = math.log1p(er["freq"])
-                    boost = min(0.55, 0.18 * idf * min(tf, 3.5))
-                    if er["display_name"] and er["display_name"][0].isupper():
-                        boost *= 1.35
+                    is_proper = bool(er["display_name"] and er["display_name"][0].isupper())
+                    # Proper nouns (e.g. "Vaelor", "Melchizedek", "Gauss") carry strong weight;
+                    # lowercase common nouns (e.g. "field", "charged") are gently capped so massive
+                    # books like the Bible don't hijack STEM queries on ordinary English words.
+                    if is_proper:
+                        boost = min(0.58, 0.22 * idf * min(tf, 3.2))
+                    else:
+                        boost = min(0.24, 0.09 * idf * min(tf, 2.5))
                     entity_scores[bid] += boost
                     scores[bid] += boost
                     reasons[bid].append(f"entity:{er['display_name']}")
@@ -166,7 +182,7 @@ class GuardedLobeRouter:
                     c_vec = dequantize_int8(cr["centroid_int8"], cr["centroid_scale"])
                     sim = float(np.dot(q_vec, c_vec))
                     if sim > 0.35:
-                        sem_boost = (sim - 0.32) * 0.9
+                        sem_boost = (sim - 0.32) * 1.45
                         semantic_scores[bid] += sem_boost
                         scores[bid] += sem_boost
                         reasons[bid].append(f"semantic:{sim:.2f}")

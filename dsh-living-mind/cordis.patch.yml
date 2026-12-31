@@ -1,0 +1,8 @@
+# Living Mind V3 plugin bundle for DeepSeek Harness.
+# Loads the Living Mind CPU Bridge, 6 neural cartridge & Vault tools,
+# dynamic system-prompt guidance, auto-memorize lifecycle hooks, unique
+# tool icons, composer pill, and the Living Mind Hub sidebar page.
+- insert:
+    - id: living-mind
+      name: "dsh-living-mind"
+      config: {}

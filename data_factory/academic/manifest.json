@@ -1,0 +1,104 @@
+{
+  "created_at": 1798676049.950134,
+  "elapsed_s": 4.8,
+  "zero_benchmaxxing_dedup": "exact + 13-gram substring filter against all 200 held-out eval questions",
+  "eval_counts": {
+    "physics": 50,
+    "chemistry": 50,
+    "biology": 50,
+    "math": 50
+  },
+  "openstax_textbooks": {
+    "physics": {
+      "books": [
+        "University Physics Volume 1",
+        "University Physics Volume 2",
+        "University Physics Volume 3"
+      ],
+      "words": 29117,
+      "kb": 176.8
+    },
+    "math": {
+      "books": [
+        "Calculus Volume 1",
+        "Calculus Volume 2",
+        "Calculus Volume 3"
+      ],
+      "words": 28012,
+      "kb": 176.5
+    },
+    "chemistry": {
+      "books": [
+        "Chemistry 2e",
+        "Chemistry: Atoms First 2e",
+        "Organic Chemistry"
+      ],
+      "words": 28617,
+      "kb": 177.6
+    },
+    "biology": {
+      "books": [
+        "Anatomy and Physiology 2e",
+        "Biology 2e",
+        "Microbiology"
+      ],
+      "words": 27814,
+      "kb": 176.7
+    }
+  },
+  "webinstruct_problems": {
+    "physics": {
+      "path": "data_factory/academic/train/physics_webinstruct.jsonl",
+      "count": 120
+    },
+    "math": {
+      "path": "data_factory/academic/train/math_webinstruct.jsonl",
+      "count": 120
+    },
+    "chemistry": {
+      "path": "data_factory/academic/train/chemistry_webinstruct.jsonl",
+      "count": 120
+    },
+    "biology": {
+      "path": "data_factory/academic/train/biology_webinstruct.jsonl",
+      "count": 120
+    }
+  },
+  "openthoughts_derivations": {
+    "physics": {
+      "path": "data_factory/academic/train/physics_openthoughts.jsonl",
+      "count": 0
+    },
+    "math": {
+      "path": "data_factory/academic/train/math_openthoughts.jsonl",
+      "count": 0
+    },
+    "chemistry": {
+      "path": "data_factory/academic/train/chemistry_openthoughts.jsonl",
+      "count": 0
+    },
+    "biology": {
+      "path": "data_factory/academic/train/biology_openthoughts.jsonl",
+      "count": 0
+    }
+  },
+  "updated_at": 1798676151.682442,
+  "megascience_derivations": {
+    "physics": {
+      "path": "data_factory/academic/train/physics_derivations.jsonl",
+      "count": 100
+    },
+    "math": {
+      "path": "data_factory/academic/train/math_derivations.jsonl",
+      "count": 100
+    },
+    "chemistry": {
+      "path": "data_factory/academic/train/chemistry_derivations.jsonl",
+      "count": 100
+    },
+    "biology": {
+      "path": "data_factory/academic/train/biology_derivations.jsonl",
+      "count": 100
+    }
+  }
+}
