@@ -44,21 +44,22 @@ export class LivingMindBridgeClient {
         const cfg = this.getConfig()
         const py = join(cfg.livingMindDir, '.venv', 'bin', 'python')
         if (!existsSync(py)) return false
-        const logFile = join(cfg.livingMindDir, cfg.dataDir, 'dsh_bridge.log')
+        const absDataDir = cfg.dataDir.startsWith('/') ? cfg.dataDir : join(cfg.livingMindDir, cfg.dataDir)
+        const logFile = join(absDataDir, 'dsh_bridge.log')
         let outFd: number | 'ignore' = 'ignore'
         try {
           outFd = openSync(logFile, 'a')
         } catch {
           outFd = 'ignore'
         }
-        const child = spawn(py, ['-m', 'living_mind.dsh_bridge'], {
+        const child = spawn(py, ['-m', 'living_mind.dsh_bridge', '--port', String(cfg.bridgePort)], {
           cwd: cfg.livingMindDir,
           detached: true,
           stdio: ['ignore', outFd, outFd],
           env: {
             ...process.env,
             PYTHONPATH: cfg.livingMindDir,
-            LIVING_MIND_DATA: cfg.dataDir,
+            LIVING_MIND_DATA: absDataDir,
             LIVING_MIND_DSH_PORT: String(cfg.bridgePort),
           },
         })

@@ -828,14 +828,35 @@ function LivingMindComposerPill({
 }
 
 /* ─── 6. Settings > General Row ─────────────────────────────────────────── */
+interface ConfigFormLike {
+  getSnapshot(): { status: string; value?: Record<string, unknown>; writable?: boolean }
+  subscribe(listener: () => void): () => void
+  set(field: string, value: unknown): Promise<boolean>
+}
+
+interface ConfigFormsLike {
+  get(entryId: string): ConfigFormLike | undefined
+}
+
+function unwrapCfgVal(v: unknown): unknown {
+  if (v !== null && typeof v === 'object' && typeof (v as { get?: unknown }).get === 'function') {
+    return unwrapCfgVal((v as { get: () => unknown }).get())
+  }
+  return v
+}
+
 function LivingMindSettingsRow({
   hubStore,
-  actions,
+  enabledStore,
+  setEnabled,
 }: {
   hubStore: SnapshotStore<LivingMindHubWire | null>
-  actions: LivingMindUIActions
+  enabledStore: SnapshotStore<boolean>
+  setEnabled: (next: boolean) => Promise<void>
 }): ReactElement {
   const hub = useStore(hubStore)
+  const enabled = useStore(enabledStore)
+  const [err, setErr] = useState<string | null>(null)
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0' }}>
       <div>
@@ -843,14 +864,24 @@ function LivingMindSettingsRow({
         <div style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>
           {hub?.connected
             ? `${hub.sealedLobes} sealed cartridges (${hub.totalLobeMb} MB) · ${hub.totalVaultWords.toLocaleString()} lossless words · 0 GB GPU`
-            : 'CPU Bridge offline — opens automatically when Living Mind tools run.'}
+            : enabled
+              ? 'CPU Bridge starting on demand (0 GB GPU RAM).'
+              : 'Disabled — toggle on to enable Living Mind tools, Vault, and Hub.'}
         </div>
+        {err && <div style={{ fontSize: 11, color: '#DC2626', marginTop: 3 }}>{err}</div>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Switch
-          label="Living Mind Auto-Memorize"
-          checked={hub?.autoMemorize !== false}
-          onChange={(v) => void actions.setSettings(v, hub?.autoSleepStudy !== false)}
+          label="Enable Living Mind"
+          checked={enabled}
+          onChange={async (v) => {
+            setErr(null)
+            try {
+              await setEnabled(v)
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : 'Could not save setting')
+            }
+          }}
         />
       </div>
     </div>
@@ -870,13 +901,14 @@ interface RemoteNamespace {
 }
 
 export const name = 'living-mind-client'
-export const inject = ['slots', 'locale']
+export const inject: readonly string[] = ['slots', 'locale', 'remote']
 
 export function apply(ctx: Context): void {
   const anyCtx = ctx as unknown as {
-    locale?: { register?: (ns: string, data: Record<string, Record<string, string>>) => void }
-    remote?: { $mount?: (c: typeof LM_REMOTE_CONTRIBUTION) => { livingMind?: RemoteNamespace; 'living-mind'?: RemoteNamespace } }
-    layout?: { selectPanel?: (id: string) => void }
+    get: (key: string) => unknown
+    inject: (deps: readonly string[], fn: (sub: Record<string, unknown>) => void) => void
+    locale?: { register?: (ns: string, data: Record<string, Record<string, string>>) => () => void }
+    remote?: { $mount?: (c: typeof LM_REMOTE_CONTRIBUTION) => Promise<() => Promise<void>> }
     slots?: {
       inject: (slot: string, fn: () => (() => void) | void) => void
       register: (meta: Record<string, unknown>, comp: unknown) => () => void
@@ -884,20 +916,47 @@ export function apply(ctx: Context): void {
     effect: (fn: () => (() => void) | void, label?: string) => void
   }
 
-  anyCtx.locale?.register?.(NS, { en: { ...en } })
+  anyCtx.effect(() => anyCtx.locale?.register?.(NS, { en: { ...en } }), 'dsh-living-mind: locale')
 
   const hubStore = createSnapshotStore<LivingMindHubWire | null>(null)
+  const enabledStore = createSnapshotStore<boolean>(true)
   let nsRef: RemoteNamespace | undefined
+  let layoutRef: { selectPanel?: (id: string | null) => void } | undefined
+  let formRef: ConfigFormLike | undefined
 
-  const mountRemote = (): RemoteNamespace | undefined => {
-    if (nsRef) return nsRef
-    const mounted = anyCtx.remote?.$mount?.(LM_REMOTE_CONTRIBUTION)
-    nsRef = mounted?.['living-mind'] ?? mounted?.livingMind
-    return nsRef
+  const syncFormEnabled = (): void => {
+    const snap = formRef?.getSnapshot()
+    if (snap && snap.status === 'ready') {
+      const val = unwrapCfgVal(snap.value?.enabled)
+      enabledStore.set(typeof val === 'boolean' ? val : true)
+    }
   }
 
+  anyCtx.inject(['configForms'], (sub) => {
+    const subEffect = (sub as { effect?: (fn: () => (() => void) | void, label?: string) => void }).effect
+    subEffect?.(() => {
+      const forms = sub.configForms as ConfigFormsLike | undefined
+      formRef = forms?.get('living-mind')
+      if (!formRef) return () => undefined
+      syncFormEnabled()
+      const unsub = formRef.subscribe(syncFormEnabled)
+      return () => {
+        unsub()
+        formRef = undefined
+      }
+    }, 'dsh-living-mind: configForms')
+  })
+
+  anyCtx.inject(['layout'], (sub) => {
+    const subEffect = (sub as { effect?: (fn: () => (() => void) | void, label?: string) => void }).effect
+    subEffect?.(() => {
+      layoutRef = sub.layout as { selectPanel?: (id: string | null) => void } | undefined
+      return () => { layoutRef = undefined }
+    }, 'dsh-living-mind: layout')
+  })
+
   const refresh = async (): Promise<void> => {
-    const ns = mountRemote()
+    const ns = nsRef
     if (!ns) return
     try {
       const r = await ns.hub()
@@ -907,9 +966,57 @@ export function apply(ctx: Context): void {
     }
   }
 
+  const setEnabled = async (next: boolean): Promise<void> => {
+    const prev = enabledStore.getSnapshot()
+    enabledStore.set(next)
+    if (formRef) {
+      const ok = await formRef.set('enabled', next)
+      if (!ok) {
+        enabledStore.set(prev)
+        throw new Error('Host rejected setting change')
+      }
+    }
+    if (next) void refresh()
+  }
+
+  // Properly await `ctx.remote.$mount(LM_REMOTE_CONTRIBUTION)` and resolve `ctx.get('remote.livingMind')`!
+  anyCtx.effect(() => {
+    let cancelled = false
+    let unmount: (() => Promise<void>) | undefined
+    let iv: number | undefined
+
+    if (anyCtx.remote?.$mount) {
+      void anyCtx.remote.$mount(LM_REMOTE_CONTRIBUTION).then(
+        async (dispose) => {
+          const mounted = (anyCtx.get('remote.livingMind') ?? anyCtx.get('remote.living-mind')) as RemoteNamespace | undefined
+          if (cancelled || !mounted) {
+            await dispose()
+            return
+          }
+          nsRef = mounted
+          unmount = dispose
+          await refresh()
+          if (!cancelled) {
+            iv = window.setInterval(() => { void refresh() }, 5000)
+          }
+        },
+        () => {
+          // mount failed; leave hubStore null so pill shows offline
+        },
+      )
+    }
+
+    return () => {
+      cancelled = true
+      if (iv !== undefined) window.clearInterval(iv)
+      nsRef = undefined
+      if (unmount) void unmount()
+    }
+  }, 'dsh-living-mind: mount remote & poll hub')
+
   const runAction = async (fn: (ns: RemoteNamespace) => Promise<{ ok: true; value: LivingMindActionResultWire } | { ok: false; error?: { message?: string } }>): Promise<string | null> => {
-    const ns = mountRemote()
-    if (!ns) return 'Living Mind remote not mounted yet.'
+    const ns = nsRef
+    if (!ns) return 'Living Mind remote still connecting — try again in a second.'
     const res = await fn(ns)
     if (!res.ok) return res.error?.message ?? 'Request failed'
     await refresh()
@@ -924,8 +1031,8 @@ export function apply(ctx: Context): void {
     studyLobe: (id) => runAction((ns) => ns.studyLobe(id)),
     memorize: (t, c, fp, d, r) => runAction((ns) => ns.memorize(t, c, fp, d, r)),
     searchVault: async (q) => {
-      const ns = mountRemote()
-      if (!ns) return { ok: false, hits: [], elapsed_ms: 0, error: 'Remote not mounted' }
+      const ns = nsRef
+      if (!ns) return { ok: false, hits: [], elapsed_ms: 0, error: 'Remote still connecting' }
       const res = await ns.searchVault(q)
       if (!res.ok) return { ok: false, hits: [], elapsed_ms: 0, error: res.error?.message ?? 'Failed' }
       try {
@@ -937,21 +1044,14 @@ export function apply(ctx: Context): void {
     },
     runSleep: () => runAction((ns) => ns.runSleep()),
     openHub: () => {
-      if (anyCtx.layout?.selectPanel) {
-        anyCtx.layout.selectPanel(PANEL_ID)
+      if (layoutRef?.selectPanel) {
+        layoutRef.selectPanel(PANEL_ID)
         return
       }
       const btn = document.querySelector('[data-dsh-plugin="dsh-living-mind"][data-dsh-part="sidebar-icon"]')?.closest('button, a, [role="button"]') as HTMLElement | null
       btn?.click()
     },
   }
-
-  // Gentle background refresh every 6s when mounted so Hub & turnTail stay live!
-  anyCtx.effect(() => {
-    void refresh()
-    const iv = window.setInterval(() => { void refresh() }, 6000)
-    return () => window.clearInterval(iv)
-  }, 'dsh-living-mind: poll hub')
 
   if (!anyCtx.slots) return
 
@@ -960,7 +1060,7 @@ export function apply(ctx: Context): void {
     id: 'living-mind',
     order: 42,
     locale: NS,
-    inject: () => ({ hubStore, actions }),
+    inject: () => ({ hubStore, enabledStore, setEnabled }),
   }, LivingMindSettingsRow))
 
   anyCtx.slots.inject('conversation.input.left', () => anyCtx.slots?.register({

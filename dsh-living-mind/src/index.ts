@@ -134,7 +134,7 @@ class LivingMindRemoteService extends TypertRemoteService {
   private readonly actions: LivingMindRemoteActions
 
   constructor(ctx: Context, actions: LivingMindRemoteActions) {
-    super(ctx, 'livingMindRemote', { namespace: 'living-mind' })
+    super(ctx, 'livingMindRemote', { namespace: 'livingMind' })
     this.actions = actions
   }
 
@@ -205,26 +205,51 @@ export function apply(ctx: Context, rawConfig: unknown): void {
   }
 
   // --- 1) Dynamic System Prompt Section (exact tool instructions + active cartridges) ---
+  let cachedHub: LivingMindHubWire | null = null
+  const fetchHubCached = async (): Promise<LivingMindHubWire> => {
+    const h = await fetchHub()
+    if (h.connected) cachedHub = h
+    return h
+  }
   ctx.inject(['systemPrompt'], (spCtx) => {
-    const sp = (spCtx as unknown as { systemPrompt?: { section?: (opts: { name: string; order: number; content: () => Promise<string> | string }) => () => void } }).systemPrompt
+    const sp = (spCtx as unknown as {
+      systemPrompt?: {
+        section?: (opts: {
+          name: string
+          order: number
+          text: () => string
+          interpolate?: boolean
+        }) => () => void
+      }
+    }).systemPrompt
     if (sp && typeof sp.section === 'function') {
       const dispose = sp.section({
         name: 'living-mind:guidance',
         order: 420,
-        content: async () => {
+        interpolate: false,
+        text: () => {
           if (!readCfg().enabled) return ''
-          const hub = await fetchHub().catch(() => null)
-          return buildLivingMindPromptSection(hub)
+          return buildLivingMindPromptSection(cachedHub)
         },
       })
       spCtx.effect(() => () => { if (typeof dispose === 'function') dispose() }, 'dsh-living-mind: system-prompt')
     }
   })
 
-  // --- 2) Automatic Turn-End Memorize Detector (Zero-Click Auto-Learn!) ---
-  const anyCtx = ctx as unknown as { on?: (ev: string, fn: (payload: unknown) => void) => () => void }
+  // Warm cached hub snapshot asynchronously (non-blocking, 0 GB GPU)
+  if (readCfg().enabled) {
+    void fetchHubCached().catch(() => undefined)
+  }
+
+  // --- 2) Automatic Turn-End Memorize Detector (Passive, NEVER intercepts waterfall!) ---
+  // NOTE: Do NOT listen on `agent/pre-step` — in `@deepseek-ai/dsh-agent-loop`,
+  // `agent/pre-step` is a Cordis `waterfall` middleware whose return value MUST be
+  // `{ kind: "enter" | "reject", ... }`. Using passive `session/event` + serial
+  // `agent/turn-stopping` guarantees we can NEVER disrupt or fail a chat turn!
+  const anyCtx = ctx as unknown as { on?: (ev: string, fn: (...args: unknown[]) => void) => () => void }
   if (typeof anyCtx.on === 'function') {
     const lastUserBySession = new Map<string, string>()
+    const lastAsstBySession = new Map<string, string>()
     const extractText = (val: unknown): string => {
       if (typeof val === 'string') return val
       if (Array.isArray(val)) return val.map(extractText).filter(Boolean).join('\n')
@@ -237,25 +262,24 @@ export function apply(ctx: Context, rawConfig: unknown): void {
       return ''
     }
 
-    const offPre = anyCtx.on('agent/pre-step', (payload: unknown) => {
+    const offSession = anyCtx.on('session/event', (session: unknown, event: unknown) => {
       try {
         if (!readCfg().enabled || !readCfg().autoMemorize) return
-        const rec = (payload && typeof payload === 'object') ? (payload as Record<string, unknown>) : null
-        if (!rec) return
-        const sid = String(rec.sessionId ?? rec.id ?? 'default')
-        const msgs = (rec.messages ?? (rec.step as Record<string, unknown> | undefined)?.messages) as unknown[] | undefined
-        if (Array.isArray(msgs)) {
-          for (let i = msgs.length - 1; i >= 0; i--) {
-            const m = msgs[i] as Record<string, unknown> | undefined
-            if (m && m.role === 'user') {
-              const t = extractText(m.content)
-              if (t.trim()) lastUserBySession.set(sid, t.trim())
-              break
-            }
-          }
+        const sRec = (session && typeof session === 'object') ? (session as Record<string, unknown>) : null
+        const eRec = (event && typeof event === 'object') ? (event as Record<string, unknown>) : null
+        if (!eRec) return
+        const sid = String(sRec?.id ?? eRec.sessionId ?? 'default')
+        const kind = String(eRec.type ?? eRec.kind ?? '')
+        const data = (eRec.data && typeof eRec.data === 'object') ? (eRec.data as Record<string, unknown>) : eRec
+        if (kind.includes('user') || data.role === 'user') {
+          const t = extractText(data.content ?? data.text ?? data.message)
+          if (t.trim()) lastUserBySession.set(sid, t.trim())
+        } else if (kind.includes('assistant') || data.role === 'assistant') {
+          const t = extractText(data.content ?? data.text ?? data.message)
+          if (t.trim()) lastAsstBySession.set(sid, t.trim())
         }
       } catch {
-        // Never disrupt agent turn loop
+        // Passive observer: never disrupt chat loop
       }
     })
 
@@ -265,20 +289,21 @@ export function apply(ctx: Context, rawConfig: unknown): void {
         const rec = (payload && typeof payload === 'object') ? (payload as Record<string, unknown>) : null
         const sid = String(rec?.sessionId ?? rec?.id ?? 'default')
         const userText = lastUserBySession.get(sid) ?? extractText(rec?.userMessage ?? rec?.input)
-        const asstText = extractText(rec?.assistantMessage ?? rec?.output ?? rec?.text)
+        const asstText = lastAsstBySession.get(sid) ?? extractText(rec?.assistantMessage ?? rec?.output ?? rec?.text)
         if (!userText || userText.length < 16) return
+        lastUserBySession.delete(sid)
         void bridge.request('POST', '/api/auto_detect', {
           user_text: userText.slice(0, 4000),
           assistant_text: asstText.slice(0, 2000),
           session_id: sid,
         })
       } catch {
-        // Never disrupt agent turn loop
+        // Passive observer: never disrupt chat loop
       }
     })
 
     ctx.effect(() => () => {
-      if (typeof offPre === 'function') offPre()
+      if (typeof offSession === 'function') offSession()
       if (typeof offStop === 'function') offStop()
     }, 'dsh-living-mind: auto-detect hooks')
   }
@@ -522,10 +547,10 @@ export function apply(ctx: Context, rawConfig: unknown): void {
     }
   }, 'dsh-living-mind: commands')
 
-  // --- 5) Typert Remote Service (`living-mind/*`) for Browser Hub UI ----------
+  // --- 5) Typert Remote Service (`livingMind/*`) for Browser Hub UI ----------
   ctx.inject(['typert'], (remoteCtx) => {
     new LivingMindRemoteService(remoteCtx, {
-      hub: fetchHub,
+      hub: fetchHubCached,
       setSettings: async (autoMemorize, autoSleepStudy) => {
         const r = await bridge.request('POST', '/api/settings', { auto_memorize: autoMemorize, auto_sleep_study: autoSleepStudy })
         return r.ok

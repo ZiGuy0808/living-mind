@@ -195,9 +195,9 @@ function p(name: string, description: string, codec: TypertCodec): InvocationPar
 }
 
 const mk = (method: string, params: InvocationParameterDescriptor[], result: TypertCodec): InvocationDescriptor => ({
-  id: `${LM_REMOTE_PACKAGE}#living-mind/${method}`,
+  id: `${LM_REMOTE_PACKAGE}#livingMind/${method}`,
   service: 'livingMindRemote',
-  namespace: 'living-mind',
+  namespace: 'livingMind',
   method,
   invocation: { kind: 'direct' },
   parameters: params,
