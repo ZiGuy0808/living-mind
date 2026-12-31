@@ -1,4 +1,26 @@
-# Living Mind — Modular Intelligence for Local LLMs
+<p align="center">
+  <img src="docs/screenshots/hero_banner.png" alt="Living Mind — Modular intelligence for local LLMs" width="100%" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/APPLE_SILICON-MLX-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="Apple Silicon MLX" />
+  <img src="https://img.shields.io/badge/ADAPTERS-3.44_MB_INT8-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="3.44 MB INT8" />
+  <img src="https://img.shields.io/badge/ROUTER-0.054_MS_CPU-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="0.054 ms CPU Router" />
+  <img src="https://img.shields.io/badge/FORGETTING-0.0%25-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="0% Forgetting" />
+  <img src="https://img.shields.io/badge/LICENSE-MIT-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="MIT License" />
+</p>
+
+<p align="center">
+  <a href="#plug-and-play-quick-start-apple-silicon-mac">Quick Start</a> ·
+  <a href="#use-with-any-app-openai-api--optional-deepseek-harness-plugin">OpenAI API</a> ·
+  <a href="#technical-deep-dive--verified-benchmarks">Benchmarks</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="dsh-living-mind/">DeepSeek Harness Plugin</a>
+</p>
+
+---
+
+# Drop any book. Teach your local LLM.
 
 **Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA locally, passes a closed-book quiz (`0%` RAG), and never forgets older books.**
 
