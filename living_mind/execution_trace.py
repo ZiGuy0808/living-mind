@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-from .cartridge_codec import adapter_size_mb, adapter_weight_path
+from .cartridge_codec import adapter_size_mb, adapter_weight_path, orthogonal_gain_normalize
 from .config import DATA_DIR, LOBES_DIR
 
 SKILL_PREFIXES = (
@@ -27,32 +27,42 @@ SKILL_PREFIXES = (
 )
 
 
-def classify_lobe(lobe_id: str) -> str:
-    """Classify an adapter as 'critic', 'skill', or 'factual_book'."""
-    ad_cfg = LOBES_DIR / lobe_id / "adapters" / "adapter_config.json"
+def classify_lobe(lobe_id: str, title: str = "", lobes_dir: Path = LOBES_DIR) -> str:
+    """
+    Canonical classifier shared across brain.py and execution_trace.py:
+      - 'critic'       : lightweight behavior/reasoning critic (rank <= 6 or 'critic' in id/title)
+      - 'skill'        : reasoning/coding/STEM skill adapter (stacks cleanly via L2-VP)
+      - 'factual_book' : dense factual book/scripture cartridge (requires isolated 1.0 phase)
+    """
+    lid = lobe_id.lower()
+    low = f"{lobe_id} {title}".lower()
+    if "critic" in low:
+        return "critic"
+    ad_cfg = lobes_dir / lobe_id / "adapters" / "adapter_config.json"
     if ad_cfg.exists():
         try:
             cfg = json.loads(ad_cfg.read_text(encoding="utf-8"))
-            if cfg.get("lobe_class"):
-                return str(cfg["lobe_class"])
+            explicit = cfg.get("lobe_class") or cfg.get("domain_type")
+            if explicit in ("critic", "skill", "factual_book"):
+                return str(explicit)
+            if int(cfg.get("lora_parameters", {}).get("rank", 16)) <= 6:
+                return "critic"
         except Exception:
             pass
-    lid = lobe_id.lower()
-    if "critic" in lid:
-        return "critic"
-    if any(lid.startswith(p) for p in SKILL_PREFIXES):
+    if any(lid.startswith(p) for p in SKILL_PREFIXES) or lid.endswith("_star"):
         return "skill"
     return "factual_book"
 
 
 def choose_execution_mode(active_lobes: list[dict[str, Any]]) -> tuple[str, str]:
     """
-    V5 Intelligent Execution Mode Selector:
+    V5.5 Intelligent Spectral + Domain-Type Execution Mode Selector (<0.2 ms CPU):
       - 0 LoRAs -> 'base_only' (0 overhead on casual chat)
       - 1 LoRA  -> 'single_full' (full 1.0 weight, ~8 ms swap)
-      - >=2 LoRAs with >=1 factual_book OR >=3 total -> 'multiphase_sequential'
-        (hot-swaps each specialist sequentially at FULL 1.0 weight to avoid SwiGLU alpha^2 dilution!)
-      - 2 complementary skills -> 'skill_rank_stack' (fast simultaneous single pass)
+      - 2..3 pure orthogonal skills/critics (0 factual books, total_rank <= 48, max_rho < 0.35)
+        -> 'skill_rank_stack' (L2 Variance-Preserving Simultaneous Rank-Stack in 1 pass!)
+      - Any factual_book alongside other modules OR max_rho >= 0.35 OR >3 modules
+        -> 'multiphase_sequential' (V5.5 Hybrid DAG: isolated 1.0 book phases + simultaneous skill stacks!)
     """
     if not active_lobes:
         return "base_only", "Stage-0 casual/abstention gate kept all adapters asleep (0 LoRAs woken)."
@@ -61,17 +71,37 @@ def choose_execution_mode(active_lobes: list[dict[str, Any]]) -> tuple[str, str]
         cls = classify_lobe(lid)
         return "single_full", f"Single clear match '{lid}' ({cls}) loaded at full 1.0 weight."
 
-    classes = [classify_lobe(a["book_id"]) for a in active_lobes]
-    has_factual = any(c == "factual_book" for c in classes)
-    if has_factual or len(active_lobes) >= 3:
-        why = (
-            "Multiple modules include factual book memory (prevents SwiGLU 50/50 weight dilution)"
-            if has_factual
-            else f"{len(active_lobes)} diverse modules woken — running sequential 1.0 phases"
-        )
-        return "multiphase_sequential", why
+    bids = [a["book_id"] for a in active_lobes]
+    classes = [classify_lobe(b) for b in bids]
+    factual_cnt = sum(1 for c in classes if c == "factual_book")
+    skill_cnt = sum(1 for c in classes if c == "skill")
 
-    return "skill_rank_stack", "2 complementary reasoning/coding skills stacked simultaneously."
+    total_rank = 0
+    for b in bids:
+        ad_cfg = LOBES_DIR / b / "adapters" / "adapter_config.json"
+        r = 16
+        if ad_cfg.exists():
+            try:
+                r = int(json.loads(ad_cfg.read_text(encoding="utf-8")).get("lora_parameters", {}).get("rank", 16))
+            except Exception:
+                pass
+        total_rank += r
+
+    _, max_rho = orthogonal_gain_normalize({b: 1.0 for b in bids}, LOBES_DIR)
+
+    # Fast Path A: Pure Orthogonal Skills + Critics (0 factual books, rank<=48, rho<0.35) -> Simultaneous L2-VP Stack!
+    if factual_cnt == 0 and total_rank <= 48 and max_rho < 0.35 and len(bids) <= 3:
+        return (
+            "skill_rank_stack",
+            f"{len(bids)} orthogonal skills/critics (rank={total_rank}, rho={max_rho:.2f}) stacked simultaneously via L2-VP.",
+        )
+
+    why = (
+        f"{factual_cnt} factual book(s) woken alongside other modules (V5.5 Hybrid DAG prevents SwiGLU cross-talk)"
+        if factual_cnt >= 1
+        else f"High-overlap or large-K modules ({len(bids)} LoRAs, rho={max_rho:.2f}) — running V5.5 Hybrid DAG"
+    )
+    return "multiphase_sequential", why
 
 
 def _adapter_file_meta(lobe_id: str) -> dict[str, Any]:
@@ -103,10 +133,15 @@ def build_execution_trace(
     phases = learned_out.get("phases") or []
 
     adapters_pulled = []
+    actual_weights = swap_info.get("active_lobes") or {}
     for a in active_lobes:
         bid = a["book_id"]
         meta = _adapter_file_meta(bid)
-        eff_weight = 1.0 if execution_mode in ("single_full", "multiphase_sequential") else a.get("weight", 1.0)
+        eff_weight = (
+            actual_weights[bid]
+            if bid in actual_weights
+            else (1.0 if execution_mode in ("single_full", "multiphase_sequential") else a.get("weight", 1.0))
+        )
         adapters_pulled.append(
             {
                 "lobe_id": bid,

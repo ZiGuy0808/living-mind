@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import mlx.core as mx
 import mlx.nn as nn
+import numpy as np
 from mlx.utils import tree_flatten, tree_unflatten
 import mlx_lm.models as _mlx_models
 from mlx_lm import generate, load
@@ -41,14 +42,22 @@ from .config import DEFAULT_MODEL_ID, FUSED_DIR, LOBES_DIR, SCRATCH_DIR, ensure_
 from .cartridge_codec import (
     adapter_size_mb,
     adapter_weight_path,
+    compute_pairwise_overlap_matrix,
     gram_vp_normalize,
     has_sealed_adapter,
     load_cartridge_tensors,
     merge_cartridges_knots_ties_fast,
+    orthogonal_gain_normalize,
 )
 from .config import DEFAULT_MODEL_ID, LOBES_DIR
+from .execution_trace import classify_lobe
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+
+
+def infer_lobe_domain_type(book_id: str, title: str = "", lobes_dir: Path = LOBES_DIR) -> str:
+    """Delegate directly to the single canonical `classify_lobe` classifier."""
+    return classify_lobe(book_id, title=title, lobes_dir=lobes_dir)
 
 
 def enable_training_grad_checkpoint(model: nn.Module) -> None:
@@ -186,14 +195,14 @@ class LivingBrain:
                 self._active_signature = "base"
                 self._active_lobes = {}
 
-    def activate_lobes(self, lobe_weights: dict[str, float]) -> dict[str, Any]:
+    def activate_lobes(self, lobe_weights: dict[str, float], *, skip_normalize: bool = False) -> dict[str, Any]:
         """
         Wake ONLY the requested isolated Book Lobe(s) into memory.
         - {} -> Base model (0 lobes awake)
         - {book_id: 1.0} -> Direct load of that single isolated lobe
-        - {book_a: 0.6, book_b: 0.4} -> Exact Rank-Stack Synapse Mixing!
-          Concatenates lora_a along rank axis and scales each lora_b by alpha_i:
-          x @ A_mix @ B_mix == sum_i alpha_i * (x @ A_i @ B_i) exactly!
+        - {lobe_a: 1.0, lobe_b: 1.0, ...} -> Orthogonality-Preserving Unscaled Rank-Stack Mixing!
+          Concatenates lora_a along rank axis and scales each lora_b by eff_alpha_i:
+          x @ A_mix @ B_mix == sum_i eff_alpha_i * (x @ A_i @ B_i) exactly!
         """
         t0 = time.perf_counter()
         with self._lock:
@@ -213,10 +222,10 @@ class LivingBrain:
                     "cache_hit": True,
                 }
 
-            # Gram Variance-Preserving Scaling (preserves full strength on orthogonal cartridges,
-            # prevents residual drift on overlapping cartridges!)
-            if len(clean_weights) > 1:
-                clean_weights = gram_vp_normalize(clean_weights, LOBES_DIR, max_norm=1.15)
+            # V5.5 Orthogonality-Preserving Gain Normalization (~1.0 full gain on orthogonal adapters!)
+            max_rho = 0.0
+            if len(clean_weights) > 1 and not skip_normalize:
+                clean_weights, max_rho = orthogonal_gain_normalize(clean_weights, LOBES_DIR)
 
             sig = json.dumps(clean_weights, sort_keys=True)
             if sig == self._active_signature:
@@ -224,6 +233,7 @@ class LivingBrain:
                     "active_lobes": clean_weights,
                     "swap_ms": round((time.perf_counter() - t0) * 1000, 2),
                     "cache_hit": True,
+                    "max_rho": max_rho,
                 }
 
             # Strip any previously active adapter cleanly
@@ -247,6 +257,7 @@ class LivingBrain:
                         model.load_weights(list(tensors.items()), strict=False)
                     else:
                         load_adapters(model, str(adapter_dir))
+                    model.eval()
                     mx.eval(model.parameters())
                     self._active_signature = sig
                     self._active_lobes = clean_weights
@@ -270,12 +281,20 @@ class LivingBrain:
 
             base_cfg = loaded_configs[0][2]
             fine_tune_type = base_cfg.get("fine_tune_type", "lora")
-            num_layers = int(base_cfg.get("num_layers", 16))
+            # Use max(num_layers) so heterogeneous stacks (e.g. 24L + 16L) never amputate deeper layers;
+            # shallower adapters are cleanly zero-padded on layers they don't adapt!
+            num_layers = max(int(cfg.get("num_layers", 16)) for _, _, cfg in loaded_configs)
             lora_params = dict(base_cfg.get("lora_parameters", {}))
             base_scale = float(lora_params.get("scale", 2.0)) or 2.0
 
-            # For K >= 4 simultaneous cartridges: Fast Core-Space KnOTS + TIES (~25 ms CPU, caps rank cleanly!)
-            if len(clean_weights) >= 4:
+            total_rank = sum(
+                int(cfg.get("lora_parameters", {}).get("rank", 16))
+                for _, _, cfg in loaded_configs
+            )
+
+            # For high-K (K >= 5 or total_rank > 64): TSV-M Orthogonal Procrustes Core Merger (~25 ms CPU!)
+            # For K = 2..4 with total_rank <= 64 (e.g. Physics + Python + Math + Critic): Exact Unscaled Rank-Stack!
+            if len(clean_weights) >= 5 or total_rank > 64:
                 r_cap = 36
                 mixed_weights, used_rank = merge_cartridges_knots_ties_fast(
                     loaded_items, density=0.55, r_cap=r_cap, base_scale=base_scale
@@ -283,6 +302,7 @@ class LivingBrain:
                 lora_params["rank"] = used_rank
                 linear_to_lora_layers(model, num_layers, lora_params, use_dora=False)
                 model.load_weights(mixed_weights, strict=False)
+                model.eval()
                 mx.eval(model.parameters())
                 self._active_signature = sig
                 self._active_lobes = clean_weights
@@ -291,13 +311,10 @@ class LivingBrain:
                     "swap_ms": round((time.perf_counter() - t0) * 1000, 2),
                     "cache_hit": False,
                     "mixed_rank": used_rank,
-                    "composition": "knots_ties_fast",
+                    "max_rho": max_rho,
+                    "composition": "tsvm_procrustes_fast",
                 }
 
-            total_rank = sum(
-                int(cfg.get("lora_parameters", {}).get("rank", 16))
-                for _, _, cfg in loaded_configs
-            )
             lora_params["rank"] = total_rank
 
             linear_to_lora_layers(
@@ -307,37 +324,47 @@ class LivingBrain:
                 use_dora=(fine_tune_type == "dora"),
             )
 
-            # Merge tensors by exact rank concatenation (normalizing cross-lobe scales cleanly!)
-            all_keys = set(loaded_tensors[0][2].keys())
+            # Merge tensors by exact rank concatenation (zero-padding shallower adapters on deeper layers!)
+            all_keys: set[str] = set()
+            for _, _, t in loaded_tensors:
+                all_keys.update(t.keys())
             mixed_weights: list[tuple[str, mx.array]] = []
             for key in sorted(all_keys):
-                if not all(key in t for _, _, t in loaded_tensors):
-                    continue
+                ref_arr = next(t[key] for _, _, t in loaded_tensors if key in t)
                 leaf = key.rsplit(".", 1)[-1]
                 if leaf == "lora_a":
-                    # LoRALinear: (in_dims, r) -> axis=1 | LoRASwitchLinear (MoE 3D): (experts, r, in_dims) -> axis=1
-                    arr = mx.concatenate([t[key] for _, _, t in loaded_tensors], axis=1)
+                    parts = []
+                    for (_, _, t), (_, _, cfg) in zip(loaded_tensors, loaded_configs):
+                        if key in t:
+                            parts.append(t[key])
+                        else:
+                            r_i = int(cfg.get("lora_parameters", {}).get("rank", 16))
+                            z_shape = (ref_arr.shape[0], r_i, ref_arr.shape[2]) if ref_arr.ndim == 3 else (ref_arr.shape[0], r_i)
+                            parts.append(mx.zeros(z_shape, dtype=ref_arr.dtype))
+                    arr = mx.concatenate(parts, axis=1)
                 elif leaf == "lora_b":
-                    # LoRALinear: (r, out_dims) -> axis=0 | LoRASwitchLinear (MoE 3D): (experts, out_dims, r) -> axis=2
-                    concat_axis = 2 if loaded_tensors[0][2][key].ndim == 3 else 0
+                    concat_axis = 2 if ref_arr.ndim == 3 else 0
                     scaled_bs = []
                     for (_, alpha, t), (_, _, cfg) in zip(loaded_tensors, loaded_configs):
-                        lobe_scale = float(cfg.get("lora_parameters", {}).get("scale", base_scale))
-                        eff_alpha = alpha * (lobe_scale / base_scale)
-                        scaled_bs.append(t[key] * mx.array(eff_alpha, dtype=t[key].dtype))
+                        if key in t:
+                            lobe_scale = float(cfg.get("lora_parameters", {}).get("scale", base_scale))
+                            eff_alpha = alpha * (lobe_scale / base_scale)
+                            scaled_bs.append(t[key] * mx.array(eff_alpha, dtype=t[key].dtype))
+                        else:
+                            r_i = int(cfg.get("lora_parameters", {}).get("rank", 16))
+                            z_shape = (ref_arr.shape[0], ref_arr.shape[1], r_i) if ref_arr.ndim == 3 else (r_i, ref_arr.shape[1])
+                            scaled_bs.append(mx.zeros(z_shape, dtype=ref_arr.dtype))
                     arr = mx.concatenate(scaled_bs, axis=concat_axis)
                 elif leaf == "m":
-                    # DoRA magnitude vector: weighted average
-                    wsum = sum(alpha for _, alpha, _ in loaded_tensors) or 1.0
-                    arr = sum(
-                        t[key] * mx.array(alpha / wsum, dtype=t[key].dtype)
-                        for _, alpha, t in loaded_tensors
-                    )
+                    present = [(alpha, t[key]) for _, alpha, t in loaded_tensors if key in t]
+                    wsum = sum(alpha for alpha, _ in present) or 1.0
+                    arr = sum(arr_i * mx.array(alpha / wsum, dtype=arr_i.dtype) for alpha, arr_i in present)
                 else:
-                    arr = loaded_tensors[0][2][key]
+                    arr = ref_arr
                 mixed_weights.append((key, arr))
 
             model.load_weights(mixed_weights, strict=False)
+            model.eval()
             mx.eval(model.parameters())
             self._active_signature = sig
             self._active_lobes = clean_weights
@@ -357,10 +384,11 @@ class LivingBrain:
         enable_thinking: bool = False,
         strip_thinking: bool = True,
         max_think_tokens: Optional[int] = None,
+        skip_normalize: bool = False,
     ) -> dict[str, Any]:
         with self._lock:
             model, tokenizer = self.ensure_loaded()
-            swap_info = self.activate_lobes(lobe_weights or {})
+            swap_info = self.activate_lobes(lobe_weights or {}, skip_normalize=skip_normalize)
             prompt = format_chat_prompt(tokenizer, messages, enable_thinking=enable_thinking)
             sampler = make_sampler(temp=temp, top_p=0.9)
             logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
@@ -417,90 +445,367 @@ class LivingBrain:
                 "xray": self.active_architecture_xray(),
             }
 
-    def generate_multiphase(
+    def _decompose_freeform_query(
         self,
         user_query: str,
         active_lobes: list[dict[str, Any]],
-        *,
-        max_tokens: int = 320,
-        brief_tokens: int = 130,
-        temp: float = 0.1,
-        vault_context_by_lobe: Optional[dict[str, str]] = None,
-    ) -> dict[str, Any]:
+    ) -> tuple[list[dict[str, Any]], list[str]]:
         """
-        Living Mind V5 — Zero-Dilution Multi-Phase 1.0 Sequential Hot-Swapping:
-        Instead of blending >=2 factual books or >=3 diverse modules at diluted 50/50 weight
-        (which causes SwiGLU alpha^2 factual recall collapse), wakes each specialist LoRA
-        sequentially at FULL 1.0 weight (~8 ms/swap) to extract sharp Specialist Briefs,
-        then fuses all briefs in a clean synthesis pass.
+        Living Mind V5.5 Free-Form Multi-LoRA DAG Micro-Planner:
+        Splits ANY natural multi-domain prompt (2, 3, 4, 5+ LoRAs) into an ordered execution DAG:
+          - Tier 1 (0 ms): Fast regex partition when explicit `(1) ... (2) ...` numbered clauses exist.
+          - Tier 2 (~120 ms, Frozen Base JSON planner): Decomposes arbitrary free-form prompts,
+            isolating each `factual_book` into its own FULL 1.0 phase while co-grouping coupled
+            orthogonal `skill` adapters into ONE simultaneous ~1.0 phase with `depends_on` edges!
+          - Deterministic Spectral Validator guarantees no phase ever mixes >=2 factual books or
+            high-overlap adapters (rho >= 0.35).
         """
-        t_total = time.perf_counter()
-        phases_log: list[dict[str, Any]] = []
-        briefs: list[str] = []
-        total_toks = 0
-        total_swap_ms = 0.0
+        lobes_use = active_lobes[:5]
+        valid_ids = {a["book_id"] for a in lobes_use}
+        meta_by_id = {}
+        for a in lobes_use:
+            bid = a["book_id"]
+            title = a.get("title") or bid
+            dtype = a.get("domain_type") or infer_lobe_domain_type(bid, title)
+            meta_by_id[bid] = {"book_id": bid, "title": title, "domain_type": dtype}
 
-        # Partition numbered sub-questions cleanly so each specialist ONLY answers its own part
-        # (prevents Specialist B from hallucinating answers to Specialist A's book!)
-        lobes_use = active_lobes[:4]
-        focused_queries: dict[str, str] = {a["book_id"]: user_query for a in lobes_use}
+        critics = [bid for bid, m in meta_by_id.items() if m["domain_type"] == "critic"]
+        non_critics = [a for a in lobes_use if meta_by_id[a["book_id"]]["domain_type"] != "critic"]
+
+        # Tier 1 Fast Path: Explicit numbered `(1) ... (2) ...` clauses (0 ms overhead!)
         raw_parts = [p.strip() for p in re.split(r"(?=\(\d+\)\s*)", user_query) if p.strip()]
         numbered_parts = [p for p in raw_parts if re.match(r"^\(\d+\)\s*", p)]
-        if len(numbered_parts) >= 2 and len(lobes_use) >= 2:
-            # Score each numbered clause against each specialist's title + book_id tokens
-            assigned: dict[str, list[str]] = {a["book_id"]: [] for a in lobes_use}
+        if len(numbered_parts) >= 2 and len(non_critics) >= 2 and len(numbered_parts) == len(non_critics):
+            assigned: dict[str, list[str]] = {a["book_id"]: [] for a in non_critics}
             unassigned: list[str] = []
             for part in numbered_parts:
                 pl = part.lower()
                 best_bid, best_hits = None, 0
-                for a in lobes_use:
-                    toks = set(re.findall(r"[a-z]{3,}", f"{a['book_id']} {a.get('title', '')}".lower().replace("_", " ")))
-                    toks -= {"the", "and", "for", "book", "books", "of"}
+                for a in non_critics:
+                    bid = a["book_id"]
+                    toks = set(re.findall(r"[a-z]{3,}", f"{bid} {meta_by_id[bid]['title']}".lower().replace("_", " ")))
+                    toks -= {"the", "and", "for", "book", "books", "of", "academic", "star"}
                     hits = sum(1 for t in toks if t in pl)
-                    # Strong cue for KJV / Bible clauses
-                    if "kjv" in a["book_id"].lower() and any(k in pl for k in ("kjv", "kings", "judges", "samuel", "genesis", "exodus", "bible", "psalm", "gospel")):
+                    if "kjv" in bid.lower() and any(k in pl for k in ("kjv", "kings", "judges", "samuel", "genesis", "exodus", "bible", "psalm", "gospel")):
+                        hits += 3
+                    if any(k in bid.lower() for k in ("python", "coding")) and any(k in pl for k in ("python", "function", "code", "script", "def ")):
                         hits += 3
                     if hits > best_hits:
-                        best_bid, best_hits = a["book_id"], hits
+                        best_bid, best_hits = bid, hits
                 if best_bid and best_hits > 0:
                     assigned[best_bid].append(part)
                 else:
                     unassigned.append(part)
-            # Assign any leftover clause to whichever specialist has 0 clauses
             for u in unassigned:
-                empty_bids = [a["book_id"] for a in lobes_use if not assigned[a["book_id"]]]
+                empty_bids = [a["book_id"] for a in non_critics if not assigned[a["book_id"]]]
                 if empty_bids:
                     assigned[empty_bids[0]].append(u)
-            for bid, cls_list in assigned.items():
-                if cls_list:
-                    focused_queries[bid] = " ".join(cls_list)
+            if all(assigned[a["book_id"]] for a in non_critics):
+                phases = []
+                for idx, a in enumerate(non_critics, 1):
+                    bid = a["book_id"]
+                    cleaned = [re.sub(r"^\(\d+\)\s*", "", c).strip() for c in assigned[bid]]
+                    phases.append({"id": f"p{idx}", "lobes": [bid], "query": " ".join(cleaned), "depends_on": []})
+                return phases, critics
 
-        # Phase 1..K: Isolated Specialist Extraction at FULL 1.0 weight (Zero Dilution!)
-        for idx, lobe in enumerate(lobes_use, 1):
-            bid = lobe["book_id"]
-            title = lobe.get("title") or bid
-            ctx = (vault_context_by_lobe or {}).get(bid, "")
-            focused_q = focused_queries.get(bid, user_query)
-            usr_p = f"VERIFIED EXCERPTS ({title}):\n{ctx}\n\n{focused_q}" if ctx else focused_q
-            msgs = [{"role": "user", "content": usr_p}]
-            out = self.generate_text(
-                messages=msgs,
+        # Tier 2: Free-Form Frozen Base DAG Micro-Planner (~120 ms)
+        spec_lines = "\n".join(
+            f"- {m['book_id']} ({m['domain_type']}): {m['title']}"
+            for m in meta_by_id.values()
+            if m["domain_type"] != "critic"
+        )
+        plan_prompt = (
+            "Break the USER QUESTION into an ordered JSON execution plan across the available specialist modules.\n"
+            "Rules:\n"
+            "1. Each `factual_book` module MUST be in its OWN phase with a clean, self-contained question for ONLY its book.\n"
+            "2. Coupled `skill` modules (e.g., physics + python, economics + math) that solve ONE combined task MAY be listed together in the same phase.\n"
+            "3. If a later phase needs a number/fact from an earlier phase (e.g. a Python calculation using a book fact), list that phase id in `depends_on`.\n"
+            "4. Use ONLY module ids from AVAILABLE MODULES.\n\n"
+            f"AVAILABLE MODULES:\n{spec_lines}\n\n"
+            f"USER QUESTION:\n{user_query}\n\n"
+            'Return ONLY valid JSON: {"phases": [{"id": "p1", "lobes": ["..."], "query": "...", "depends_on": []}]}'
+        )
+        plan_out = self.generate_text(
+            messages=[
+                {"role": "system", "content": "Output valid compact JSON only. No markdown fences or commentary."},
+                {"role": "user", "content": plan_prompt},
+            ],
+            lobe_weights={},
+            max_tokens=260,
+            temp=0.0,
+            enable_thinking=False,
+        )
+        raw_txt = (plan_out.get("text") or "").strip()
+        raw_txt = re.sub(r"^```(?:json)?\s*", "", raw_txt)
+        raw_txt = re.sub(r"\s*```$", "", raw_txt)
+        parsed_phases: list[dict[str, Any]] = []
+        try:
+            s, e = raw_txt.find("{"), raw_txt.rfind("}")
+            if s != -1 and e > s:
+                obj = json.loads(raw_txt[s : e + 1])
+                if isinstance(obj.get("phases"), list):
+                    parsed_phases = obj["phases"]
+        except Exception:
+            parsed_phases = []
+
+        # Deterministic Validator + Spectral Overlap Safety Enforcer + Split-ID Remap & Topo Sort
+        validated: list[dict[str, Any]] = []
+        seen_non_critics: set[str] = set()
+        split_id_map: dict[str, list[str]] = {}
+        for ph in parsed_phases:
+            if not isinstance(ph, dict):
+                continue
+            l_ids = [lid for lid in (ph.get("lobes") or []) if lid in valid_ids and meta_by_id[lid]["domain_type"] != "critic"]
+            q_str = str(ph.get("query") or "").strip() or user_query
+            deps = [str(d) for d in (ph.get("depends_on") or []) if isinstance(d, str)]
+            if not l_ids:
+                continue
+            orig_pid = str(ph.get("id") or f"p{len(validated)+1}")
+            # Enforce spectral + factual-book safety: split if >=2 factual books OR max_rho >= 0.35
+            f_cnt = sum(1 for lid in l_ids if meta_by_id[lid]["domain_type"] == "factual_book")
+            need_split = f_cnt >= 2 or (f_cnt >= 1 and len(l_ids) >= 2)
+            if not need_split and len(l_ids) >= 2:
+                G = compute_pairwise_overlap_matrix(l_ids, LOBES_DIR)
+                off = G - np.eye(len(l_ids), dtype=np.float32)
+                if float(np.max(off)) >= 0.35:
+                    need_split = True
+            if need_split:
+                new_ids = []
+                for sub_i, lid in enumerate(l_ids):
+                    pid = f"{orig_pid}_{sub_i+1}"
+                    new_ids.append(pid)
+                    validated.append({"id": pid, "lobes": [lid], "query": q_str, "depends_on": list(deps)})
+                    seen_non_critics.add(lid)
+                split_id_map[orig_pid] = new_ids
+            else:
+                validated.append({"id": orig_pid, "lobes": l_ids, "query": q_str, "depends_on": list(deps)})
+                seen_non_critics.update(l_ids)
+
+        # Remap any downstream `depends_on` referencing a split phase ID!
+        if split_id_map:
+            for ph in validated:
+                remapped: list[str] = []
+                for d in ph.get("depends_on") or []:
+                    if d in split_id_map:
+                        remapped.extend(split_id_map[d])
+                    else:
+                        remapped.append(d)
+                ph["depends_on"] = list(dict.fromkeys(remapped))
+
+        # Topological sort so upstream dependencies ALWAYS execute before downstream phases
+        if len(validated) >= 2:
+            id_to_ph = {ph["id"]: ph for ph in validated}
+            ordered: list[dict[str, Any]] = []
+            done_ids: set[str] = set()
+            remaining = list(validated)
+            for _ in range(len(validated)):
+                progressed = False
+                for ph in list(remaining):
+                    unresolved = [d for d in (ph.get("depends_on") or []) if d in id_to_ph and d not in done_ids and d != ph["id"]]
+                    if not unresolved:
+                        ordered.append(ph)
+                        done_ids.add(ph["id"])
+                        remaining.remove(ph)
+                        progressed = True
+                if not progressed:
+                    ordered.extend(remaining)
+                    break
+            validated = ordered
+
+        # Fallback: ensure every routed factual book participates; attach any unreferenced orthogonal skill
+        # to an existing skill phase (rather than firing an off-topic full-query phase!)
+        if not validated:
+            for idx, a in enumerate(non_critics, 1):
+                validated.append({"id": f"p{idx}", "lobes": [a["book_id"]], "query": user_query, "depends_on": []})
+        else:
+            for a in non_critics:
+                bid = a["book_id"]
+                if bid in seen_non_critics:
+                    continue
+                if meta_by_id[bid]["domain_type"] == "skill":
+                    # Co-group into an existing compatible skill phase if one exists (with rho < 0.35)
+                    attached = False
+                    for ph in validated:
+                        if all(meta_by_id[x]["domain_type"] == "skill" for x in ph["lobes"]) and len(ph["lobes"]) < 3:
+                            cand = ph["lobes"] + [bid]
+                            G = compute_pairwise_overlap_matrix(cand, LOBES_DIR)
+                            off = G - np.eye(len(cand), dtype=np.float32)
+                            if float(np.max(off)) < 0.35:
+                                ph["lobes"].append(bid)
+                                seen_non_critics.add(bid)
+                                attached = True
+                                break
+                    if not attached:
+                        validated.append({"id": f"p{len(validated)+1}", "lobes": [bid], "query": user_query, "depends_on": []})
+                else:
+                    validated.append({"id": f"p{len(validated)+1}", "lobes": [bid], "query": user_query, "depends_on": []})
+        return validated, critics
+
+    def generate_hybrid(
+        self,
+        user_query: str,
+        active_lobes: list[dict[str, Any]],
+        *,
+        max_tokens: int = 380,
+        brief_tokens: int = 160,
+        temp: float = 0.05,
+        enable_thinking: bool = False,
+        max_think_tokens: Optional[int] = None,
+        vault_context_by_lobe: Optional[dict[str, str]] = None,
+    ) -> dict[str, Any]:
+        """
+        Living Mind V5.5 — Unified Simultaneous + Sequential Hybrid Multi-LoRA Engine (2–5+ LoRAs):
+          - Stage 2 Spectral Auto-Dispatcher (<0.2 ms CPU):
+              * Fast Path A (Simultaneous L2 Variance-Preserving Rank-Stack):
+                If count(factual_book) == 0 AND total_rank <= 48 AND max_rho < 0.35 AND len <= 3,
+                wakes ALL active orthogonal skills/critics simultaneously in ~10 ms, 1 forward pass!
+              * Hybrid DAG Path B (Any Factual Book Alongside Other Modules OR High Overlap):
+                Decomposes ANY free-form prompt into a topologically sorted execution DAG where each
+                factual book runs isolated at 1.0 weight while coupled orthogonal skills stack
+                simultaneously via L2-VP (passing upstream briefs along `depends_on` edges), then synthesizes!
+        """
+        t_total = time.perf_counter()
+        lobes_use = [a for a in active_lobes[:5] if has_sealed_adapter(LOBES_DIR / a["book_id"])]
+        if not lobes_use:
+            return self.generate_text(
+                [{"role": "user", "content": user_query}],
+                lobe_weights={},
+                max_tokens=max_tokens,
+                temp=temp,
+                enable_thinking=enable_thinking,
+                max_think_tokens=max_think_tokens,
+            )
+
+        # Single-lobe fast path
+        if len(lobes_use) == 1:
+            bid = lobes_use[0]["book_id"]
+            res = self.generate_text(
+                [{"role": "user", "content": user_query}],
                 lobe_weights={bid: 1.0},
-                max_tokens=brief_tokens,
+                max_tokens=max_tokens,
+                temp=temp,
+                enable_thinking=enable_thinking,
+                max_think_tokens=max_think_tokens,
+            )
+            res["dispatch_mode"] = "single_1.0"
+            return res
+
+        # Stage 2: Spectral-Overlap & Domain-Type Auto-Dispatcher (<0.2 ms CPU)
+        bids = [a["book_id"] for a in lobes_use]
+        dtypes = {
+            a["book_id"]: (a.get("domain_type") or infer_lobe_domain_type(a["book_id"], a.get("title", "")))
+            for a in lobes_use
+        }
+        factual_count = sum(1 for dt in dtypes.values() if dt == "factual_book")
+        total_rank = 0
+        for bid in bids:
+            cfg_p = LOBES_DIR / bid / "adapters" / "adapter_config.json"
+            r = 16
+            if cfg_p.exists():
+                try:
+                    r = int(json.loads(cfg_p.read_text()).get("lora_parameters", {}).get("rank", 16))
+                except Exception:
+                    pass
+            total_rank += r
+
+        eff_weights, max_rho = orthogonal_gain_normalize({b: 1.0 for b in bids}, LOBES_DIR)
+
+        # FAST PATH A: Simultaneous L2 Variance-Preserving Rank-Stack (ONLY pure orthogonal skills/critics, 0 factual books!)
+        if factual_count == 0 and total_rank <= 48 and max_rho < 0.35 and len(bids) <= 3:
+            out = self.generate_text(
+                [{"role": "user", "content": user_query}],
+                lobe_weights=eff_weights,
+                max_tokens=max_tokens,
+                temp=temp,
+                enable_thinking=enable_thinking,
+                max_think_tokens=max_think_tokens,
+                skip_normalize=True,
+            )
+            out["dispatch_mode"] = "simultaneous_l2vp_stack"
+            out["max_rho"] = max_rho
+            out["phases"] = [
+                {
+                    "phase": f"Simultaneous L2-VP Stack ({len(bids)} LoRAs, rho={max_rho:.3f})",
+                    "lobe_id": "+".join(bids),
+                    "title": " + ".join(a.get("title") or a["book_id"] for a in lobes_use),
+                    "weights": eff_weights,
+                    "swap_ms": (out.get("swap_info") or {}).get("swap_ms", 0.0),
+                    "elapsed_s": out.get("elapsed_s", 0.0),
+                    "tokens": out.get("tokens", 0),
+                    "brief_preview": (out.get("text") or "")[:220],
+                }
+            ]
+            return out
+
+        # PATH B: Hybrid Simultaneous + Sequential 1.0 Execution DAG
+        dag_phases, critics = self._decompose_freeform_query(user_query, lobes_use)
+        title_by_id = {a["book_id"]: (a.get("title") or a["book_id"]) for a in lobes_use}
+
+        phases_log: list[dict[str, Any]] = []
+        briefs_by_id: dict[str, str] = {}
+        briefs_ordered: list[str] = []
+        total_toks = 0
+        total_swap_ms = 0.0
+
+        for idx, ph in enumerate(dag_phases, 1):
+            pid = ph["id"]
+            p_lobes = ph["lobes"]
+            p_query = ph["query"]
+            deps = ph.get("depends_on") or []
+
+            # Inject ONLY requested upstream dependency briefs!
+            dep_ctx_parts = [f"VERIFIED UPSTREAM BRIEF ({d}):\n{briefs_by_id[d]}" for d in deps if d in briefs_by_id]
+            vault_parts = [
+                f"VERIFIED EXCERPTS ({title_by_id.get(b, b)}):\n{vault_context_by_lobe[b]}"
+                for b in p_lobes
+                if vault_context_by_lobe and vault_context_by_lobe.get(b)
+            ]
+            prefix = "\n\n".join(vault_parts + dep_ctx_parts)
+            usr_p = f"{prefix}\n\n{p_query}" if prefix else p_query
+
+            is_code_or_math = any(dtypes.get(b) == "skill" for b in p_lobes)
+            p_weights = {b: 1.0 for b in p_lobes}
+            if len(p_lobes) > 1:
+                p_weights, p_rho = orthogonal_gain_normalize(p_weights, LOBES_DIR)
+            else:
+                p_rho = 0.0
+
+            sys_msg = (
+                "Answer EVERY part of the question completely, concisely, and factually from your memory before stopping. "
+                "Include exact names, numbers, dates, and terms when known. "
+                "If you do not know, say 'I do not know.'"
+                if not is_code_or_math
+                else (
+                    "Solve the task accurately and concisely using any verified upstream facts provided. "
+                    "When asked for code, write clean executable Python inside a ```python``` block."
+                )
+            )
+            p_budget = max(brief_tokens, 320) if is_code_or_math else brief_tokens
+            out = self.generate_text(
+                messages=[{"role": "system", "content": sys_msg}, {"role": "user", "content": usr_p}],
+                lobe_weights=p_weights,
+                max_tokens=p_budget,
                 temp=temp,
                 enable_thinking=False,
+                skip_normalize=True,
             )
             sw_ms = float((out.get("swap_info") or {}).get("swap_ms", 0.0))
             total_swap_ms += sw_ms
             total_toks += int(out.get("tokens", 0))
             brief_txt = (out.get("text") or "").strip()
-            briefs.append(f"[{title} (LoRA 100% weight)]:\n{brief_txt}")
+            briefs_by_id[pid] = brief_txt
+            p_titles = " + ".join(title_by_id.get(b, b) for b in p_lobes)
+            mode_tag = f"Simultaneous {len(p_lobes)}-LoRA" if len(p_lobes) > 1 else "100% Isolated"
+            briefs_ordered.append(f"[{pid} · {p_titles} ({mode_tag})]:\n{brief_txt}")
             phases_log.append(
                 {
-                    "phase": f"Phase {idx} · Specialist ({bid})",
-                    "lobe_id": bid,
-                    "title": title,
-                    "weight": 1.0,
+                    "phase": f"Phase {idx} · {mode_tag} ({'+'.join(p_lobes)})",
+                    "phase_id": pid,
+                    "lobe_id": "+".join(p_lobes),
+                    "title": p_titles,
+                    "weights": p_weights,
+                    "depends_on": deps,
+                    "max_rho": p_rho,
                     "swap_ms": round(sw_ms, 2),
                     "elapsed_s": out.get("elapsed_s", 0.0),
                     "tokens": out.get("tokens", 0),
@@ -508,36 +813,35 @@ class LivingBrain:
                 }
             )
 
-        # Final Synthesis Pass (Frozen Base integrates all sharp 1.0-weight Specialist Briefs!)
+        # Final Synthesis Pass (Base or Base + Rank-4 Critic @ 1.0!)
+        synth_weights = {critics[0]: 1.0} if critics else {}
         synth_sys = (
-            "You are Living Mind synthesizing verified specialist briefs gathered from isolated 100%-weight LoRA modules. "
-            "Combine the exact facts and details from EVERY relevant brief below into one clear, accurate, complete answer "
-            "to the user's question. Preserve exact numbers, names, and terms from the briefs."
+            "You are Living Mind synthesizing verified specialist briefs gathered from isolated 100%-weight LoRA modules "
+            "and simultaneous orthogonal skill stacks. Combine the exact facts, numbers, names, and code from EVERY relevant "
+            "brief below into one clear, accurate, complete answer to the user's original question."
         )
         synth_user = (
             "SPECIALIST BRIEFS:\n\n"
-            + "\n\n---\n\n".join(briefs)
+            + "\n\n---\n\n".join(briefs_ordered)
             + f"\n\nORIGINAL USER QUESTION:\n{user_query}"
         )
         synth_out = self.generate_text(
-            messages=[
-                {"role": "system", "content": synth_sys},
-                {"role": "user", "content": synth_user},
-            ],
-            lobe_weights={},
+            messages=[{"role": "system", "content": synth_sys}, {"role": "user", "content": synth_user}],
+            lobe_weights=synth_weights,
             max_tokens=max_tokens,
             temp=temp,
             enable_thinking=False,
+            skip_normalize=True,
         )
         synth_sw = float((synth_out.get("swap_info") or {}).get("swap_ms", 0.0))
         total_swap_ms += synth_sw
         total_toks += int(synth_out.get("tokens", 0))
         phases_log.append(
             {
-                "phase": "Final · Cross-Domain Synthesis",
-                "lobe_id": "base_synthesizer",
-                "title": "Frozen Base Full-Attention Synthesizer",
-                "weight": 1.0,
+                "phase": f"Final · Cross-Domain Synthesis ({critics[0] if critics else 'Frozen Base'})",
+                "lobe_id": critics[0] if critics else "base_synthesizer",
+                "title": title_by_id.get(critics[0], "Frozen Base Full-Attention Synthesizer") if critics else "Frozen Base Full-Attention Synthesizer",
+                "weights": synth_weights or {"base": 1.0},
                 "swap_ms": round(synth_sw, 2),
                 "elapsed_s": synth_out.get("elapsed_s", 0.0),
                 "tokens": synth_out.get("tokens", 0),
@@ -551,15 +855,41 @@ class LivingBrain:
             "elapsed_s": round(elapsed, 2),
             "tokens": total_toks,
             "tok_per_s": round(total_toks / elapsed, 1),
+            "dispatch_mode": "hybrid_dag_sequential_plus_stack",
+            "max_rho": max_rho,
             "swap_info": {
-                "active_lobes": {a["book_id"]: 1.0 for a in active_lobes[:4]},
+                "active_lobes": {b: 1.0 for b in bids},
                 "swap_ms": round(total_swap_ms, 2),
                 "cache_hit": False,
-                "mode": "multiphase_sequential",
+                "mode": "hybrid_dag",
             },
             "phases": phases_log,
             "xray": synth_out.get("xray") or self.active_architecture_xray(),
         }
+
+    def generate_multiphase(
+        self,
+        user_query: str,
+        active_lobes: list[dict[str, Any]],
+        *,
+        max_tokens: int = 320,
+        brief_tokens: int = 130,
+        temp: float = 0.1,
+        vault_context_by_lobe: Optional[dict[str, str]] = None,
+    ) -> dict[str, Any]:
+        """
+        Living Mind V5 — Zero-Dilution Multi-Phase 1.0 Sequential Hot-Swapping:
+        Delegates cleanly to V5.5 `generate_hybrid` (preserving Tier-1 zero-latency numbered
+        clause partitioning AND adding Tier-2 free-form DAG decomposition + simultaneous skill stacks!).
+        """
+        return self.generate_hybrid(
+            user_query=user_query,
+            active_lobes=active_lobes,
+            max_tokens=max_tokens,
+            brief_tokens=brief_tokens,
+            temp=temp,
+            vault_context_by_lobe=vault_context_by_lobe,
+        )
 
     def inspect_lobe_weights(self, book_id: str) -> dict[str, Any]:
         """
@@ -571,26 +901,26 @@ class LivingBrain:
         from safetensors import safe_open
 
         adir = LOBES_DIR / book_id / "adapters"
-        sfile = adir / "adapters.safetensors"
+        sfile = adapter_weight_path(adir)
         cfile = adir / "adapter_config.json"
-        if not sfile.exists():
+        if sfile is None or not sfile.exists():
             raise FileNotFoundError(f"No trained lobe found for {book_id}")
 
         cfg = json.loads(cfile.read_text()) if cfile.exists() else {}
-        scale = float(cfg.get("lora_parameters", {}).get("scale", 16.0))
+        scale = float(cfg.get("lora_parameters", {}).get("scale", 2.0))
         rank = int(cfg.get("lora_parameters", {}).get("rank", 16))
         num_layers = int(cfg.get("num_layers", 16))
 
         pairs: dict[str, dict[str, float]] = {}
         total_params = 0
-        with safe_open(str(sfile), framework="numpy") as f:
-            for k in f.keys():
-                arr = f.get_tensor(k).astype("float32")
-                total_params += int(arr.size)
-                prefix, leaf = k.rsplit(".", 1)
-                if prefix not in pairs:
-                    pairs[prefix] = {}
-                pairs[prefix][leaf] = float(math.sqrt(float((arr * arr).sum())))
+        tensors = load_cartridge_tensors(adir, dtype=mx.float32)
+        for k, t_arr in tensors.items():
+            arr = np.asarray(t_arr, dtype=np.float32)
+            total_params += int(arr.size)
+            prefix, leaf = k.rsplit(".", 1)
+            if prefix not in pairs:
+                pairs[prefix] = {}
+            pairs[prefix][leaf] = float(math.sqrt(float((arr * arr).sum())))
 
         layer_energy: dict[int, dict[str, Any]] = {}
         module_energy: dict[str, float] = {}

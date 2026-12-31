@@ -7,6 +7,7 @@ import shutil
 import threading
 import time
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -14,7 +15,7 @@ from typing import Any, Callable, Optional
 import mlx.core as mx
 import mlx.nn as nn
 import mlx.optimizers as optim
-from mlx.utils import tree_flatten, tree_map
+from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from mlx_lm.tuner.trainer import grad_checkpoint as apply_grad_checkpoint
 from mlx_lm.tuner.utils import linear_to_lora_layers
 from mlx_lm.utils import save_config
@@ -95,7 +96,7 @@ def _detect_is_moe(model: nn.Module) -> bool:
 
 
 def _extract_json_array(text: str) -> list[dict[str, Any]]:
-    """Robustly parse a JSON array (or salvage individual Q&A objects if an unescaped quote broke JSON)."""
+    """Robustly parse a JSON array (salvaging complete objects even if max_tokens truncated the closing ']')."""
     cleaned = text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
     cleaned = re.sub(r"\s*```$", "", cleaned)
@@ -109,6 +110,9 @@ def _extract_json_array(text: str) -> list[dict[str, Any]]:
                 return [item for item in data if isinstance(item, dict)]
         except json.JSONDecodeError:
             pass
+    # Salvage complete {...} objects even when max_tokens cut off before ']'!
+    if start != -1:
+        raw = cleaned[start : (end + 1 if end > start else len(cleaned))]
         salvaged: list[dict[str, Any]] = []
         for m in re.finditer(r"\{[^{}]+\}", raw, re.DOTALL):
             try:
@@ -255,13 +259,15 @@ def _tokenize_chat_example(
     assistant_answer: str,
     max_seq_length: int,
 ) -> tuple[list[int], int]:
-    """Tokenize a single chat pair and return (full_ids, answer_start_offset) aligned with Qwen3.5."""
+    """Tokenize a single chat pair and return (full_ids, answer_start_offset) aligned with Qwen3.5/4."""
+    msgs = (
+        [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}]
+        if system_prompt
+        else [{"role": "user", "content": user_prompt}]
+    )
     prompt_str = format_chat_prompt(
         tokenizer,
-        [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+        msgs,
         enable_thinking=False,
     )
     prompt_ids = tokenizer.encode(prompt_str, add_special_tokens=False)
@@ -312,6 +318,7 @@ def _student_distill_loss(
     temp: float = 1.5,
     ce_weight: float = 0.35,
     label_smoothing: float = 0.05,
+    num_trainable_layers: int = 16,
 ) -> tuple[mx.array, int]:
     """
     Symmetric Jensen-Shannon Top-K Context Distillation + Label-Smoothed CE Anchor.
@@ -322,7 +329,7 @@ def _student_distill_loss(
     targets = student_ids[0, ans_offset:]
     from .shadow_forge import _fast_backbone_hidden, _project_hidden
 
-    h_all = _fast_backbone_hidden(model, inputs, num_trainable_layers=16)
+    h_all = _fast_backbone_hidden(model, inputs, num_trainable_layers=num_trainable_layers)
     logits = _project_hidden(model, h_all[:, ans_offset - 1 :, :])[0]  # (T_ans, V)
     n_toks = int(targets.shape[0])
 
@@ -518,7 +525,9 @@ class StudyEngine:
                 f"TEXT:\n{ch_text}\n\n"
                 f"Rules:\n"
                 f"- NEVER ask for the title of the book or chapter.\n"
-                f"- Include '{book_title}' in the question so it is unambiguous without the text.\n"
+                f"- Include '{book_title}' in each question so it is unambiguous without the text.\n"
+                f"- When creating 2 questions, make Q1 a FORWARD factual question (Entity/Event -> Exact detail/number/consequence) "
+                f"and Q2 a REVERSE factual question (Role/Description/Consequence -> Exact named person, place/region, currency, or artifact).\n"
                 f"- required_facts MUST contain 1-3 short exact words/numbers from the ANSWER ONLY (do NOT put words from the question in required_facts).\n"
                 f'Return ONLY a JSON array of objects with keys: "question", "answer", "required_facts".'
             )
@@ -528,7 +537,7 @@ class StudyEngine:
                     {"role": "user", "content": prompt},
                 ],
                 lobe_weights={},
-                max_tokens=360,
+                max_tokens=520,
                 temp=0.2,
             )
             for it in _extract_json_array(res["text"]):
@@ -649,16 +658,16 @@ class StudyEngine:
         for idx, ch in enumerate(target_chapters):
             ch_text = "\n\n".join(p["text"] for p in ch["passages"])[:3400]
             prompt = (
-                f"You are creating dense, high-retention study cards for '{book_title}', {ch['title']}.\n\n"
+                f"You are creating crisp, atomic single-fact study cards for '{book_title}', {ch['title']}.\n\n"
                 f"TEXT:\n{ch_text}\n\n"
-                f"Write 8 diverse, factual Q&A study cards covering EVERY specific character name, year, number, "
-                f"artifact, law, quote, location, and cause-and-effect in this chapter.\n"
+                f"Write 8 crisp Q&A study cards covering EVERY specific character's action/creation, exact year, "
+                f"number, artifact, law, material, location, and consequence in this chapter.\n"
                 f"STRICT RULES:\n"
-                f"1. ONLY use facts explicitly stated in TEXT above — NEVER invent outside names, history, or facts.\n"
-                f"2. NEVER ask for the title of the book or the title of the chapter.\n"
-                f"3. Use explicit full names (no vague pronouns like 'she' or 'it') and mention '{book_title}' in each question.\n"
-                f"4. Include BOTH forward questions (e.g. 'Who did X and in what year?') AND reverse questions (e.g. 'What is X known for?').\n"
-                f"5. Write concise, natural plain-English answers (1-2 sentences, do NOT wrap answers in single quotes).\n"
+                f"1. Make 6 cards SHORT, ATOMIC single-fact questions (under 15 words) AND 2 cards concise TWO-PART questions "
+                f"(e.g. 'Who did X and in what year?' or 'What is X called and what happens if ...?') so both single and two-part recall are sharp.\n"
+                f"2. ONLY use facts explicitly stated in TEXT — NEVER invent outside names, dates, or facts, and NEVER mention wrong/distractor characters.\n"
+                f"3. NEVER ask for the title of the book or chapter. Always mention '{book_title}' in each question.\n"
+                f"4. ALWAYS write a complete 1-2 sentence plain-English answer (NEVER a bare 2-word fragment) that clearly states the exact name, year, number, or term.\n"
                 f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
             )
             res = self.brain.generate_text(
@@ -681,18 +690,21 @@ class StudyEngine:
                         first_sample = (q, a)
                     added += 1
 
-            # Pass B (Compact Reversal-Curse Shield — Berglund ICLR 2024 + Allen-Zhu 3.1):
-            # Generate 4 crisp, natural-English REVERSE (Attribute -> Entity) Q&A pairs per chapter
-            # (compact so training still gets >=2 full epochs without diluting forward recall!).
+            # Pass B (Atomic Subject-First Multi-Verb Reverse-Curse Shield — Berglund ICLR 2024 + Allen-Zhu 3.1):
+            # Short (<16 words), single-entity reverse questions using varied everyday verbs, ZERO distractor entities!
             rev_prompt = (
-                f"Write 4 short, natural REVERSE Q&A study cards for '{book_title}', {ch['title']}.\n\n"
+                f"Identify EVERY distinct named entity in TEXT below from '{book_title}', {ch['title']} "
+                f"(every person, place/region, landmark, artifact/tool, substance/material, currency/system, organization, and law).\n\n"
                 f"TEXT:\n{ch_text}\n\n"
-                f"CRITICAL RULE: Every question MUST give an attribute, event, consequence, number, or object "
-                f"and ask for the EXACT NAME of the character, place, tower, currency, or artifact!\n"
-                f"Examples of REVERSE questions:\n"
-                f"- 'In {book_title}, what is the name of the currency whose counterfeiting leads to exile?'\n"
-                f"- 'In {book_title}, which tower houses the Null Core?'\n"
-                f"Keep answers to 1 short exact sentence. Use ONLY facts in TEXT. Return ONLY a JSON array of {{\"q\", \"a\"}}."
+                f"Write 10 SHORT, ATOMIC REVERSE Q&A cards:\n"
+                f"- Each question must be SHORT (under 16 words), include '{book_title}', and ask for ONLY ONE entity name "
+                f"using minimal everyday clues — do NOT rely on rare descriptive adjectives from TEXT "
+                f"(e.g. ask 'In {book_title}, what is the [category/role] called?' or 'In {book_title}, who crafted/built/calibrated [Artifact]?').\n"
+                f"- Each answer MUST be 1 complete natural sentence explicitly naming the exact target term "
+                f"(e.g. 'The [category] is called [Exact Name], ...' or '[Exact Person] created/tuned [Artifact], ...' — NEVER a bare 2-word fragment).\n"
+                f"- POSITIVE FACTS ONLY: NEVER mention a wrong or unrelated character/place in a question or answer.\n"
+                f"- Use ONLY facts explicitly stated in TEXT.\n"
+                f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
             )
             t_res = self.brain.generate_text(
                 messages=[
@@ -700,35 +712,135 @@ class StudyEngine:
                     {"role": "user", "content": rev_prompt},
                 ],
                 lobe_weights={},
-                max_tokens=450,
-                temp=0.2,
+                max_tokens=1200,
+                temp=0.25,
             )
             rev_added = 0
-            for tr in _extract_json_array(t_res["text"])[:4]:
+            for tr in _extract_json_array(t_res["text"])[:10]:
                 rq = _clean_note_text(str(tr.get("q") or tr.get("question") or ""))
                 ra = _clean_note_text(str(tr.get("a") or tr.get("answer") or ""))
                 if rq and ra and not _is_meta_title_question(rq):
                     cards.append({"q": rq, "a": ra, "context": ch_text, "is_replay": False})
                     rev_added += 1
 
-            # Also add a clean chapter-facts synthesis card
-            if ch_text.strip():
+            # Pass C (Deterministic Tail-Sentence Anti-Primacy Extractor — eliminates LLM tail-paragraph dropout!):
+            tail_added = 0
+            sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", ch_text.strip()) if len(s.strip()) > 20]
+            if len(sents) >= 2:
+                tail_excerpt = " ".join(sents[-3:])[:900]
+                tail_prompt = (
+                    f"From ONLY this closing excerpt of '{book_title}', {ch['title']}:\n\n"
+                    f"EXCERPT:\n{tail_excerpt}\n\n"
+                    f"Write 2 short, atomic Q&A cards (under 16 words per question) capturing the exact named detail, "
+                    f"material, place, rule, or consequence in this closing excerpt (mention '{book_title}' in each question; "
+                    f"start each answer with the exact target term).\n"
+                    f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
+                )
+                tl_res = self.brain.generate_text(
+                    messages=[
+                        {"role": "system", "content": "Output valid JSON array only. No commentary."},
+                        {"role": "user", "content": tail_prompt},
+                    ],
+                    lobe_weights={},
+                    max_tokens=360,
+                    temp=0.2,
+                )
+                for tl in _extract_json_array(tl_res["text"])[:2]:
+                    tq = _clean_note_text(str(tl.get("q") or tl.get("question") or ""))
+                    ta = _clean_note_text(str(tl.get("a") or tl.get("answer") or ""))
+                    if tq and ta and not _is_meta_title_question(tq):
+                        cards.append({"q": tq, "a": ta, "context": ch_text, "is_replay": False})
+                        tail_added += 1
+
+            # Pass D (Positive-Only Multi-Verb Atomic Paraphrase — ZERO pink-elephant negative distractors!):
+            # Reinforce the chapter's key creator/action/number/place triples under alternate natural verb phrasing!
+            contrast_added = 0
+            con_prompt = (
+                f"From '{book_title}', {ch['title']} below, pick the 3 most important specific facts "
+                f"(such as who created/tuned/built a key item, an exact year or number, or a key place/rule).\n\n"
+                f"TEXT:\n{ch_text}\n\n"
+                f"Write 3 SHORT, ATOMIC Q&A cards (under 14 words per question) phrased in SIMPLE, DIRECT everyday language "
+                f"using fresh verbs/synonyms different from TEXT.\n"
+                f"RULES: Mention '{book_title}' in each question. Start each answer with the exact target name/number. "
+                f"POSITIVE FACTS ONLY — NEVER mention wrong characters or 'not X' negations.\n"
+                f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
+            )
+            c_res = self.brain.generate_text(
+                messages=[
+                    {"role": "system", "content": "Output valid JSON array only. No commentary."},
+                    {"role": "user", "content": con_prompt},
+                ],
+                lobe_weights={},
+                max_tokens=480,
+                temp=0.25,
+            )
+            for cr in _extract_json_array(c_res["text"])[:3]:
+                cq = _clean_note_text(str(cr.get("q") or cr.get("question") or ""))
+                ca = _clean_note_text(str(cr.get("a") or cr.get("answer") or ""))
+                if cq and ca and not _is_meta_title_question(cq):
+                    cards.append({"q": cq, "a": ca, "context": ch_text, "is_replay": False})
+                    contrast_added += 1
+
+            # Pass E (Zero-Extra-Cost Verbatim Paragraph Grounding — Raw Book CPT):
+            paras = [p.strip() for p in re.split(r"\n\s*\n", ch_text) if len(p.strip()) >= 40]
+            para_added = 0
+            for p_idx, para in enumerate(paras[:4], 1):
                 cards.append(
                     {
-                        "q": f"In {book_title}, summarize all key characters, numbers, and events in {ch['title']}.",
-                        "a": ch_text[:720],
+                        "q": f"In {book_title}, state all exact facts, names, numbers, and details from {ch['title']} (section {p_idx}).",
+                        "a": para[:900],
                         "context": ch_text,
                         "is_replay": False,
                     }
                 )
-                added += 1
+                para_added += 1
 
-            job.log(f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): {added} forward + {rev_added} natural reverse cards.")
+            job.log(
+                f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): "
+                f"{added} atomic-fwd + {rev_added} atomic-rev + {tail_added} tail + {contrast_added} multi-verb + {para_added} verbatim."
+            )
             if first_sample:
                 job.log(f"      sample card -> Q: {first_sample[0][:95]} | A: {first_sample[1][:115]}")
 
-        # Mix diverse open-domain replay anchors (25% ratio, sampled across 38 distinct items!)
-        replay_count = max(8, int(len(cards) * 0.25))
+        # Pass F (Positive-Only Book Chronology & Entity Directory — locks exact Year->Event and Person->Role cleanly, ZERO pink elephants!):
+        if len(target_chapters) >= 2:
+            digest_lines = []
+            for ch in target_chapters[:12]:
+                ch_snip = " ".join(p["text"] for p in ch["passages"])[:650].replace("\n", " ")
+                digest_lines.append(f"- {ch['title']}: {ch_snip}")
+            book_digest = "\n".join(digest_lines)
+            xch_prompt = (
+                f"Below is a chapter-by-chapter digest of '{book_title}'.\n\n"
+                f"{book_digest[:4500]}\n\n"
+                f"Write 6 crisp, POSITIVE-ONLY directory/timeline Q&A cards summarizing exact facts across '{book_title}':\n"
+                f"1. Complete chronological timeline of every exact year/date and who acted in that year.\n"
+                f"2. Complete directory of every named person and their exact creation, discovery, or role.\n"
+                f"3. Complete directory of every named place/region/structure and its exact function.\n"
+                f"4. Complete directory of every named artifact, currency, substance/material, and exact number.\n"
+                f"5-6. Two short atomic single-fact Q&As for the two most distinctive laws/punishments or discoveries.\n"
+                f"STRICT RULE: POSITIVE FACTS ONLY — NEVER write 'not X' or 'was it X or Y' negative questions!\n"
+                f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
+            )
+            x_res = self.brain.generate_text(
+                messages=[
+                    {"role": "system", "content": "Output valid JSON array only. No commentary."},
+                    {"role": "user", "content": xch_prompt},
+                ],
+                lobe_weights={},
+                max_tokens=1800,
+                temp=0.2,
+            )
+            xch_added = 0
+            for xr in _extract_json_array(x_res["text"])[:6]:
+                xq = _clean_note_text(str(xr.get("q") or xr.get("question") or ""))
+                xa = _clean_note_text(str(xr.get("a") or xr.get("answer") or ""))
+                if xq and xa and not _is_meta_title_question(xq):
+                    cards.append({"q": xq, "a": xa, "context": book_digest[:1600], "is_replay": False})
+                    xch_added += 1
+            job.log(f"SEAL Positive Book Directory & Timeline: added {xch_added} book-wide directory cards.")
+
+        # Mix diverse open-domain replay anchors (~20% ratio, sampled across 38 distinct items)
+        replay_count = max(8, int(len(cards) * 0.20))
         replay_sample = random.Random(42).sample(
             GENERAL_REPLAY_ANCHORS, k=min(replay_count, len(GENERAL_REPLAY_ANCHORS))
         )
@@ -799,6 +911,7 @@ class StudyEngine:
         resume: bool,
         round_label: str,
         job: StudyJob,
+        teacher_cache: Optional[dict[tuple[str, str, str], tuple[Optional[mx.array], Optional[mx.array]]]] = None,
     ) -> float:
         """
         Isolated Book Lobe Training with:
@@ -811,6 +924,11 @@ class StudyEngine:
         adapter_dir = lobe_dir / "adapters"
         adapter_dir.mkdir(parents=True, exist_ok=True)
         adapter_file = adapter_dir / "adapters.safetensors"
+        # CRITICAL: Remove any stale packed INT8 file so brain.activate_lobes() evaluates
+        # the freshly trained FP16 adapter during DiSC+SEAL and RLVR rounds!
+        int8_stale = adapter_dir / "adapters.int8.safetensors"
+        if int8_stale.exists():
+            int8_stale.unlink(missing_ok=True)
 
         # Save study cards for inspection
         notes_file = lobe_dir / "study_notes.jsonl"
@@ -825,23 +943,32 @@ class StudyEngine:
             model.eval()
 
             # PHASE A: Precompute Top-K Teacher Logprobs using FROZEN base model with chapter OPEN!
+            # System-prompt dropout (20% no-system / 80% MEMORY_SYSTEM_PROMPT) keeps sharp prompt alignment
+            # while ensuring the LoRA still fires cleanly under raw user prompts!
             t0_kd = time.perf_counter()
             prepared: list[dict[str, Any]] = []
             distill_count = 0
             for c in cards:
+                # Deterministic content hash (immune to list-index shifts so RLVR teacher_cache hits ~100%!)
+                sys_p = "" if (zlib.crc32(c["q"].encode("utf-8")) % 5 == 4) else MEMORY_SYSTEM_PROMPT
                 s_ids, s_off = _tokenize_chat_example(
-                    tokenizer, MEMORY_SYSTEM_PROMPT, c["q"], c["a"], cfg.max_seq_length
+                    tokenizer, sys_p, c["q"], c["a"], cfg.max_seq_length
                 )
                 if len(s_ids) - s_off < 2:
                     continue
                 t_idx, t_lp = None, None
-                if cfg.use_context_distillation and c.get("context"):
+                cache_key = (sys_p, c["q"], c["a"])
+                if teacher_cache is not None and cache_key in teacher_cache:
+                    t_idx, t_lp = teacher_cache[cache_key]
+                    if t_idx is not None:
+                        distill_count += 1
+                elif cfg.use_context_distillation and c.get("context"):
                     ctx_user = (
                         f"Reference passage:\n{c['context'][:1600]}\n\n"
                         f"Question: {c['q']}"
                     )
                     t_ids, t_off = _tokenize_chat_example(
-                        tokenizer, MEMORY_SYSTEM_PROMPT, ctx_user, c["a"], min(1280, cfg.max_seq_length + 512)
+                        tokenizer, sys_p, ctx_user, c["a"], min(1280, cfg.max_seq_length + 512)
                     )
                     # Only distill when answer token lengths align exactly
                     if (len(t_ids) - t_off) == (len(s_ids) - s_off):
@@ -849,6 +976,8 @@ class StudyEngine:
                             model, t_ids, t_off, k=cfg.distill_topk, temp=cfg.distill_temp
                         )
                         distill_count += 1
+                    if teacher_cache is not None:
+                        teacher_cache[cache_key] = (t_idx, t_lp)
                 prepared.append(
                     {
                         "student_ids": mx.array([s_ids], dtype=mx.int32),
@@ -864,12 +993,12 @@ class StudyEngine:
                     f"{distill_count}/{len(prepared)} cards in {time.perf_counter() - t0_kd:.1f}s (0 extra RAM)."
                 )
 
-            # Disjoint train/val split (never overlap val into train!)
+            # Keep ALL book cards in training so no key chapter fact is ever dropped by a random holdout!
+            # Use a small fixed sample of cards solely for start/end convergence monitoring.
             rng = random.Random(42 + iters)
             rng.shuffle(prepared)
-            val_n = min(4, max(1, len(prepared) // 8)) if len(prepared) >= 8 else 0
-            val_items = prepared[:val_n]
-            train_items = prepared[val_n:] if val_n else prepared
+            val_items = prepared[: min(6, len(prepared))]
+            train_items = prepared
 
             # PHASE B: Attach isolated LoRA adapters (auto-detecting Dense vs MoE!)
             is_moe = _detect_is_moe(model)
@@ -900,12 +1029,34 @@ class StudyEngine:
             }
             save_config(adapter_cfg, adapter_dir / "adapter_config.json")
 
-            peak_lr = cfg.rl_learning_rate if resume else cfg.learning_rate
-            warmup_steps = max(3, min(8, iters // 5))
-            warmup = optim.schedulers.linear_schedule(peak_lr * 0.1, peak_lr, warmup_steps)
-            cosine = optim.schedulers.cosine_decay(peak_lr, max(1, iters - warmup_steps), peak_lr * 0.15)
-            lr_sched = optim.schedulers.join_schedules([warmup, cosine], [warmup_steps])
-            optimizer = optim.AdamW(learning_rate=lr_sched, weight_decay=0.02)
+            # Guarantee ~5.5 full epochs across ALL forward + reverse + tail + multi-verb + directory cards
+            # Scales cleanly up to 1200 steps for longer multi-chapter books (avoids 480-step under-training!)
+            accum = max(1, cfg.grad_accumulation_steps)
+            if not resume and train_items:
+                min_epoch_iters = int((len(train_items) * 5.5 + accum - 1) // accum)
+                iters = max(iters, min(1200, min_epoch_iters))
+
+            # Genuine Dual-AdamW LoRA+ (Hayou et al., ICML 2024): calm lora_a key subspace, 4x sharper lora_b values!
+            peak_lr_a = cfg.rl_learning_rate if resume else cfg.learning_rate
+            lam_b = float(getattr(cfg, "lora_plus_lambda", 4.0) or 1.0)
+            peak_lr_b = peak_lr_a * lam_b
+            warmup_steps = max(3, min(10, iters // 6))
+            lr_sched_a = optim.schedulers.join_schedules(
+                [
+                    optim.schedulers.linear_schedule(peak_lr_a * 0.1, peak_lr_a, warmup_steps),
+                    optim.schedulers.cosine_decay(peak_lr_a, max(1, iters - warmup_steps), peak_lr_a * 0.12),
+                ],
+                [warmup_steps],
+            )
+            lr_sched_b = optim.schedulers.join_schedules(
+                [
+                    optim.schedulers.linear_schedule(peak_lr_b * 0.1, peak_lr_b, warmup_steps),
+                    optim.schedulers.cosine_decay(peak_lr_b, max(1, iters - warmup_steps), peak_lr_b * 0.12),
+                ],
+                [warmup_steps],
+            )
+            optimizer_a = optim.AdamW(learning_rate=lr_sched_a, weight_decay=0.03)
+            optimizer_b = optim.AdamW(learning_rate=lr_sched_b, weight_decay=0.03)
 
             def loss_fn(m, ex):
                 loss, _ = _student_distill_loss(
@@ -917,6 +1068,7 @@ class StudyEngine:
                     temp=cfg.distill_temp,
                     ce_weight=cfg.distill_ce_weight,
                     label_smoothing=cfg.label_smoothing,
+                    num_trainable_layers=num_layers,
                 )
                 return loss
 
@@ -936,8 +1088,8 @@ class StudyEngine:
 
             val_start = eval_val()
             job.log(
-                f"Training isolated LoRA lobe '{book_id}' [{round_label}] "
-                f"(scale={cfg.scale}, peak_lr={peak_lr:.1e}, grad_accum={cfg.grad_accumulation_steps}, "
+                f"Training isolated LoRA+ lobe '{book_id}' [{round_label}] "
+                f"(r={cfg.rank}, scale={cfg.scale}, lr_A={peak_lr_a:.1e}, lr_B={peak_lr_b:.1e}, grad_accum={cfg.grad_accumulation_steps}, "
                 f"moe={is_moe}, iters={iters}, train={len(train_items)}, val={len(val_items)}, val_start={val_start})"
             )
 
@@ -970,8 +1122,14 @@ class StudyEngine:
 
                 # Gradient clipping (prevents hybrid GatedDeltaNet / RLVR spikes!)
                 accum_grads, _ = optim.clip_grad_norm(accum_grads, max_norm=cfg.grad_clip_norm)
-                optimizer.update(model, accum_grads)
-                mx.eval(model.trainable_parameters(), optimizer.state)
+                flat_g = tree_flatten(accum_grads)
+                grads_a = tree_unflatten([(k, v) for k, v in flat_g if not k.endswith(".lora_b") and k != "lora_b"])
+                grads_b = tree_unflatten([(k, v) for k, v in flat_g if k.endswith(".lora_b") or k == "lora_b"])
+                if grads_a:
+                    optimizer_a.update(model, grads_a)
+                if grads_b:
+                    optimizer_b.update(model, grads_b)
+                mx.eval(model.trainable_parameters(), optimizer_a.state, optimizer_b.state)
 
                 if mx.get_cache_memory() > 512 * 1024 * 1024:
                     mx.clear_cache()
@@ -1029,9 +1187,10 @@ class StudyEngine:
         job.progress_pct = 42
         study_cards = self._generate_seal_study_notes(job.book_title, chapters, job)
 
-        # Phase 4: Isolated DiSC Top-K Context Distillation + LoRA Training
+        # Phase 4: Isolated DiSC Top-K Context Distillation + LoRA+ Training
         job.phase = "4/5 · DiSC Context Distillation into Isolated Lobe"
         job.progress_pct = 60
+        teacher_cache: dict[tuple[str, str, str], tuple[Optional[mx.array], Optional[mx.array]]] = {}
         size_mb = self._train_isolated_lobe_distill(
             book_id=job.book_id,
             cards=study_cards,
@@ -1040,6 +1199,7 @@ class StudyEngine:
             resume=False,
             round_label="DiSC+SEAL",
             job=job,
+            teacher_cache=teacher_cache,
         )
 
         # Phase 5: RLVR Closed-Book Self-Quiz & Context-Distilled Weak-Spot Loop
@@ -1070,11 +1230,14 @@ class StudyEngine:
             corrective_cards = self._generate_targeted_weak_spot_notes(
                 job.book_title, exam_by_id, missed, passed, job
             )
-            # Mix corrective cards with broad SEAL notes + diverse replay anchors
-            broad_sample = random.Random(100 + rl_round).sample(
-                study_cards, k=min(len(study_cards), max(16, len(corrective_cards)))
-            )
-            mixed_cards = corrective_cards + broad_sample
+            # Oversample ONLY missed-item corrective cards (4x) mixed with a 55-card stratified replay sample
+            # of study_cards so every missed fact gets guaranteed updates without spiking loss or forgetting!
+            n_missed_cards = max(1, len(corrective_cards) - len(passed))
+            missed_only = corrective_cards[:n_missed_cards]
+            passed_only = corrective_cards[n_missed_cards:]
+            replay_k = min(len(study_cards), 55)
+            broad_sample = random.Random(100 + rl_round).sample(study_cards, k=replay_k)
+            mixed_cards = (missed_only * 4) + passed_only + broad_sample
 
             size_mb = self._train_isolated_lobe_distill(
                 book_id=job.book_id,
@@ -1084,6 +1247,7 @@ class StudyEngine:
                 resume=True,
                 round_label=f"RLVR R{rl_round}",
                 job=job,
+                teacher_cache=teacher_cache,
             )
             cur_res = self._run_closed_book_exam(
                 exam,
@@ -1110,6 +1274,9 @@ class StudyEngine:
             shutil.copy2(best_file, adapter_file)
             best_file.unlink(missing_ok=True)
         cur_res = best_res
+
+        # Clear any cached FP16 / RLVR weights from GPU before packing INT8 so next query loads fresh INT8!
+        self.brain.reset_to_base()
 
         # Pack final sealed LoRA to Per-Channel INT8 (~3.44 MB) + extract spectral signature!
         try:
@@ -1181,10 +1348,11 @@ class StudyEngine:
         if not chosen:
             raise ValueError("Feed at least one book before entering Dream Mode.")
 
+        from .cartridge_codec import has_sealed_adapter
         mix_weights = {}
         seeds = []
         for b in chosen:
-            if (LOBES_DIR / b["book_id"] / "adapters" / "adapters.safetensors").exists():
+            if has_sealed_adapter(LOBES_DIR / b["book_id"]):
                 mix_weights[b["book_id"]] = 1.0 / len(chosen)
             ents = [e["name"] for e in b.get("top_entities", [])[:6]]
             seeds.append(f"Book '{b['title']}' (concepts: {', '.join(ents)})")

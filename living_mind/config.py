@@ -27,28 +27,29 @@ class StudyConfig:
     """Configuration for an isolated SEAL + Context Distillation + RLVR study run."""
 
     fine_tune_type: str = "lora"  # Native 4-bit LoRA (DoRA dequantizes 4-bit & unsupported on MoE)
-    rank: int = 16
-    scale: float = 2.0  # IMPORTANT: mlx-lm uses raw scale (y + scale*z), NOT alpha/rank!
-    dropout: float = 0.05
-    num_layers: int = 16
-    learning_rate: float = 1.0e-4  # scale*lr = 2e-4 (sweet spot; zero oscillation/collapse)
-    rl_learning_rate: float = 4.5e-5
+    rank: int = 24  # Orthogonal entity separation across mid+upper MoE layers (~7.55 MB INT8)
+    scale: float = 1.6  # RSLoRA-calibrated (2.0 * sqrt(16/24) ≈ 1.63) prevents r=24 overshoot
+    dropout: float = 0.04
+    num_layers: int = 24  # Spans mid-to-upper factual MLP + 6 Full-Attn layers on 40L Qwen 4 MoE
+    learning_rate: float = 1.2e-4  # LoRA+ calm A-matrix LR (lora_b gets 4x = 4.8e-4!)
+    lora_plus_lambda: float = 4.0  # Hayou et al. ICML 2024: genuine dual-AdamW 4x B/A ratio
+    rl_learning_rate: float = 2.5e-5  # Gentle surgical RLVR with missed-card oversampling (prevents val spikes)
     batch_size: int = 1
     grad_accumulation_steps: int = 2
     max_seq_length: int = 640
     grad_checkpoint: bool = True  # Co-resident GPU safe (even alongside Qwen 4 35B)
-    initial_iters: int = 60
-    max_rl_rounds: int = 3
-    rl_iters_per_round: int = 30
+    initial_iters: int = 90
+    max_rl_rounds: int = 2
+    rl_iters_per_round: int = 35
     mastery_target: float = 0.99
-    exam_questions: int = 6
-    replay_ratio: float = 0.25
+    exam_questions: int = 12  # Auto-exam spans forward + reverse across every chapter (up to 12 Qs)
+    replay_ratio: float = 0.20
     # Top-K Context Distillation (DiSC / OPCD) parameters
     use_context_distillation: bool = True
     distill_topk: int = 32
     distill_temp: float = 1.5
-    distill_ce_weight: float = 0.35
-    label_smoothing: float = 0.05
+    distill_ce_weight: float = 0.85  # Exact entity CE + 0.15 JS-KL fluency anchor
+    label_smoothing: float = 0.0
     grad_clip_norm: float = 1.0
     # Target factual MLP + full-attn projections (auto-detects MoE switch_mlp + shared_expert!)
     keys: Optional[list[str]] = None

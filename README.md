@@ -34,12 +34,12 @@ Most local AI setups force a bad tradeoff: paste chunks into the prompt every tu
   <img src="docs/screenshots/02_test_arena_side_by_side.png" alt="Living Mind Test Arena — Side-by-side Frozen Base Model vs Isolated LoRA (0% RAG) with live CPU Router preview" width="100%" />
 </p>
 
-### How It Studies a Book (Active Recall + Error-Only Drilling)
-Instead of passively fine-tuning on raw text, every LoRA is trained through a strict exam loop:
-1. **Closed-Book Pre-Test (No RAG):** Auto-generates verifiable questions from the book and tests the frozen base model first (`0%`).
-2. **Self-Written Study Notes (SEAL):** Rewrites chapters into dense Q&A notes in its own words instead of memorizing raw prose blindly.
-3. **Drill Only What It Missed (RLVR / Hard-Mined ORPO):** Re-takes the closed-book exam, drills *only* the questions it got wrong, and automatically rolls back if any round regresses.
-4. **Isolate & Seal (`3.44 MB` INT8):** Packs the winning adapter onto disk (`0 MB` idle RAM) so older books and skills stay `100%` untouched.
+### How It Studies a Book (Active Recall + Reversal-Curse Shield + LoRA+)
+Instead of passively fine-tuning on raw text, every book LoRA is trained through a strict, 100% book-agnostic exam loop:
+1. **Closed-Book Pre-Test (No RAG):** Auto-generates bidirectional (forward + reverse) verifiable questions across every chapter and tests the frozen base model first (`0%`).
+2. **Atomic Positive-Only Study Deck + Tail-Sentence Shield (SEAL):** Rewrites each chapter into short forward & minimal-clue reverse Q&As, dedicated closing-sentence cards (defeating LLM primacy bias), verbatim paragraphs, and a book-wide chronological directory — **banning negative "pink-elephant" distractors** so entities never bleed across chapters.
+3. **Dual-AdamW LoRA+ (`4×` B/A) Across Mid-to-Upper Layers (`L16–L39`, `r=24`, RSLoRA `s=1.6`):** Keeps input key-routing calm (`lr_A = 1.2e-4`) while carving sharp output entity boundaries (`lr_B = 4.8e-4`) with Top-K Context Distillation.
+4. **Surgical Error-Only Drilling (RLVR) & INT8 Packing (`3.44–7.55 MB`):** Re-takes the closed-book exam, oversamples only missed items with cached teacher logprobs, rolls back any regression, and packs into INT8 (`0 MB` idle RAM) so older books and skills stay `100%` untouched.
 
 ### Full Transparency (Live Execution Traces)
 Every single turn logs and displays an inspectable **`ExecutionTrace`** (`Inspect Trace` in the Studio UI + `GET /api/traces/live` + `data_*/traces/live_execution.jsonl`):
@@ -142,7 +142,7 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
 | :--- | :--- |
 | **Per-Channel INT8 LoRA Codec** | Shrinks Rank-16 LoRAs **`12.76 MB → 3.44 MB` (`3.7×`)** and Rank-4 Critics to **`1.04 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
 | **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
-| **Multi-LoRA & V5 Sequential `1.0` Hot-Swapping** | **Simultaneous 2-skill stack (`6–9 ms` swap, NO RAG):** Physics + Python `pytest` **`6/6 (100%)`**, Economics + Calculus **`0% Base → 33.3%`**. **V5 Multi-Phase `1.0` Sequential Hot-Swapping (`~45 ms` across 3 swaps, NO RAG):** On cross-book `Aethelgard + KJV`, fixes SwiGLU 50/50 factual dilution (**`1/6 (16.7%)` blended → `4/6 (66.7%)` sequential, `4×` higher**, matching `100%` of peak single-LoRA recall and `6/6` on KJV!). |
+| **V5.5 Hybrid Multi-LoRA Engine (Simultaneous + Sequential, `0%` RAG)** | **3-LoRA Simultaneous L2-VP Stack (`6.8 ms` avg swap, 1 pass):** `Physics + Python + Concise Critic` hit **`6/6 (100.0%)`** live `pytest` (vs `0/6` unscaled norm blowup). **2 Competing Factual Books (`Aethelgard + KJV`, 6 unseen forward+reverse Qs):** Simultaneous `0.5/0.5` got `1/6 (16.7%)`, unscaled `1.0/1.0` got `0/6 (0.0%)`, while **V5.5 Hybrid Sequential `1.0` hit `6/6 (100.0%)`** (`Aethelgard = 6/6`, `KJV = 6/6`) + **`4/4 (100.0%)`** extra unseen facts (`10/10 = 100%`, `7.55 MB` INT8)! **Zero-Exposure Second Book (*Clockwork Observatory of Halcyon*, 0 prompt tuning):** **`0/12 → 12/12 (100%)`** exam + **`6/6 (100.0%)`** unseen Qs + **3-Book Free-Form Synthesis (`Halcyon + Aethelgard + KJV`, zero regex)** **`PASS`** (`103.8 ms` total swap)! **Free-Form 3–4 LoRA Hybrid DAG** (`Aethelgard + KJV + Econ + Math / Physics + Python`): **`3/4`** end-to-end (`4/4` live `pytest`)! |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
 | **Lossless Exact-Lookup Vault (Optional)** | **`1,093` specialized books (`5.40M` words, `267,151` passages)** compressed losslessly in **`364.4 MB`** Zstd SQLite (`OpenStax`, `MedRAG` USMLE canon, `MIT OCW`, `LibreTexts`, `Pressbooks OER`, `DOAB` monographs, Python PEPs, Linux Man Pages, Rust Book, 66-book KJV Bible) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
@@ -161,7 +161,7 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
                ┌─────────────────▼──────────┐    ┌──────────────▼─────────────────────────┐
                │  OPTIONAL EXACT VAULT      │    │  FROZEN BASE + HOT-SWAP SLOT (MLX GPU) │
                │  (Lossless SQLite + Zstd)  │    │  • Frozen Base (Qwen3.5-4B / Qwen4 MoE)│
-               │  • 549 Books (113.8 MB)    │    │  • 0.71 ms INT8 Unpack + ~9 ms Swap    │
+               │  • 1,093 Books (364.4 MB)  │    │  • 0.71 ms INT8 Unpack + ~9 ms Swap    │
                │  • FTS5 + int8 + HippoRAG2 │    │  • Strict One-Model-at-a-Time GPU Lease│
                │  • Verbatim Quote Gate     │    │  • Two-Hat Mode (Solver ⇄ 1 MB Critic) │
                └────────────────────────────┘    └────────────────────▲───────────────────┘
@@ -210,7 +210,10 @@ PYTHONPATH=. .venv/bin/python experiments/run_academic_college_mastery.py
 # 5. Build the 509-Book Lossless World Knowledge Vault (74 MB Zstd)
 PYTHONPATH=. .venv/bin/python tools/build_world_knowledge_vault.py
 
-# 6. Cross-Domain Simultaneous 2-LoRA Stacking Benchmark (NO RAG)
+# 6. V5.5 Unified Simultaneous (3-LoRA) + Free-Form 3-to-4 LoRA Hybrid DAG Benchmark (NO RAG)
+PYTHONPATH=. .venv/bin/python benchmarks/bench_v55_hybrid_multilora.py
+
+# 7. Cross-Domain Simultaneous 2-LoRA Stacking Benchmark (NO RAG)
 PYTHONPATH=. .venv/bin/python benchmarks/bench_multi_lora_stack.py
 ```
 

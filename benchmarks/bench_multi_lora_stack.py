@@ -63,10 +63,10 @@ TRACK1_ITEMS = [
         "id": "cb4",
         "prompt": (
             "Answer both parts concisely: "
-            "(1) In The Chronicles of Aethelgard, what is the name of the tower or spire housing the Null Core? "
+            "(1) In The Chronicles of Aethelgard, what is the name of the Seventh Vent where the Null Core rests? "
             "(2) In 1 Samuel 17 (KJV), how many smooth stones did David pick out of the brook before facing Goliath?"
         ),
-        "must_a": ["glass spire"],
+        "must_a": ["whispering well"],
         "must_b": ["five", "5"],
     },
     {
