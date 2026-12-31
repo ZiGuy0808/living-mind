@@ -1,11 +1,11 @@
-# Living Mind
+# Living Mind — Modular Intelligence for Local LLMs
 
 **Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA locally, passes a closed-book quiz (`0%` RAG), and never forgets older books.**
 
-Most local AI setups force a bad tradeoff: paste chunks into the prompt every turn (RAG), or fine-tune the whole model and watch it forget everything else. **Living Mind** keeps your base model **100% frozen** and gives every book, subject, or skill its own isolated **`3.44 MB` INT8 LoRA** sitting asleep on SSD (`0 MB` RAM). When you ask a question, a fast CPU router wakes only the matching LoRA(s) and hot-swaps them in milliseconds — waking **zero LoRAs** on normal chat like `"hi"`.
+Most local AI setups force a bad tradeoff: paste chunks into the prompt every turn (RAG), or fine-tune the whole model and watch it forget everything else. **Living Mind** brings **Modular Intelligence** to local models: your base model stays **100% frozen**, and every book, subject, or skill lives in its own isolated **`3.44 MB` INT8 LoRA** sitting asleep on SSD (`0 MB` RAM). When you ask a question, a fast CPU router wakes only the matching LoRA(s) and hot-swaps them in milliseconds — waking **zero LoRAs** on normal chat like `"hi"`.
 
 <p align="center">
-  <img src="docs/screenshots/01_book_studio.png" alt="Living Mind Book Studio — Drag-and-drop PDF/TXT training, 0% RAG closed-book proof, live loss curve, and per-layer LoRA weight X-ray" width="100%" />
+  <img src="docs/screenshots/01_book_studio.png" alt="Living Mind — Dead-simple drag-and-drop white dropzone for training isolated 3.44 MB INT8 LoRAs on Mac" width="100%" />
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ cd living-mind
 ```
 
 <p align="center">
-  <img src="docs/screenshots/03_api_integrations.png" alt="Living Mind API and Integrations — 43 sealed LoRAs, 549 lossless vault books, OpenAI gateway and optional DeepSeek Harness plugin" width="100%" />
+  <img src="docs/screenshots/03_summaries_drawer.png" alt="Living Mind Summaries and Diagnostics Drawer — Live loss curve, per-layer LoRA weight X-ray, and 0% RAG exam proof on click" width="100%" />
 </p>
 
 Selectable models on `http://127.0.0.1:8791/v1`:

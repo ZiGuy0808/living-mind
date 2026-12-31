@@ -3,28 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Living Mind Studio — Local Multi-LoRA Book Lab (MLX)</title>
+  <title>Living Mind — Modular Intelligence Studio</title>
   <style>
     :root {
-      --bg: #07090f;
-      --surface: #0d111a;
-      --surface-2: #121826;
-      --surface-3: #182034;
-      --border: rgba(148, 163, 184, 0.14);
-      --border-strong: rgba(148, 163, 184, 0.26);
-      --text: #f1f5f9;
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #181f2e;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
       --text-2: #cbd5e1;
-      --muted: #8492a6;
-      --emerald: #34d399;
-      --emerald-dim: rgba(52, 211, 153, 0.12);
-      --blue: #60a5fa;
-      --blue-dim: rgba(96, 165, 250, 0.12);
-      --amber: #fbbf24;
-      --amber-dim: rgba(251, 191, 36, 0.12);
+      --muted: #8b9bb4;
+      --white: #ffffff;
+      --ink: #0f172a;
+      --ink-muted: #64748b;
+      --emerald: #10b981;
+      --emerald-bright: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.12);
+      --blue: #3b82f6;
+      --blue-bright: #60a5fa;
+      --blue-soft: rgba(59, 130, 246, 0.12);
       --rose: #fb7185;
-      --rose-dim: rgba(251, 113, 133, 0.12);
-      --radius: 14px;
-      --radius-sm: 9px;
+      --rose-soft: rgba(251, 113, 133, 0.12);
       --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     }
@@ -34,29 +34,30 @@
     body {
       font-family: var(--sans);
       background:
-        radial-gradient(ellipse 70% 45% at 15% -10%, rgba(52, 211, 153, 0.09), transparent),
-        radial-gradient(ellipse 65% 40% at 88% -5%, rgba(96, 165, 250, 0.09), transparent),
+        radial-gradient(ellipse 65% 45% at 50% -10%, rgba(59, 130, 246, 0.12), transparent),
+        radial-gradient(ellipse 50% 35% at 80% 100%, rgba(16, 185, 129, 0.08), transparent),
         var(--bg);
       color: var(--text);
-      height: 100vh;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ── Top Bar ──────────────────────────────────────────────────────── */
+    /* ── Minimal Top Bar ──────────────────────────────────────────────── */
     header {
-      height: 58px;
-      padding: 0 22px;
+      height: 62px;
+      padding: 0 28px;
       border-bottom: 1px solid var(--border);
-      background: rgba(9, 12, 20, 0.85);
-      backdrop-filter: blur(16px);
+      background: rgba(11, 14, 20, 0.82);
+      backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
 
     .brand {
@@ -64,559 +65,349 @@
       align-items: center;
       gap: 11px;
     }
-    .logo-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, var(--emerald), var(--blue));
-      display: grid;
-      place-items: center;
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--emerald-bright), var(--blue-bright));
       color: #061018;
       font-weight: 800;
       font-size: 13px;
-      letter-spacing: -0.5px;
-      box-shadow: 0 0 20px rgba(52, 211, 153, 0.25);
+      display: grid;
+      place-items: center;
     }
-    .brand-title {
+    .brand-name {
       font-weight: 700;
       font-size: 15px;
       letter-spacing: -0.2px;
     }
-    .brand-sub {
-      font-size: 11px;
+    .brand-tag {
+      font-size: 11.5px;
       color: var(--muted);
-      font-family: var(--mono);
     }
 
-    .nav-tabs {
+    .tabs {
       display: flex;
       gap: 4px;
       background: var(--surface);
       padding: 4px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
     }
-    .nav-tab {
+    .tab {
       border: none;
       background: transparent;
       color: var(--muted);
-      padding: 6px 14px;
-      border-radius: 7px;
+      padding: 7px 16px;
+      border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .nav-tab:hover { color: var(--text); }
-    .nav-tab.active {
-      background: var(--surface-3);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--white);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
 
-    .header-metrics {
+    .top-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-family: var(--mono);
-      font-size: 11.5px;
+      gap: 10px;
     }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .chip strong { color: var(--text); font-weight: 600; }
-    .chip.live { border-color: rgba(52, 211, 153, 0.35); color: var(--emerald); }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
-    }
-    .dot.idle { background: var(--amber); box-shadow: none; }
 
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
-      padding: 7px 14px;
-      border-radius: var(--radius-sm);
+      padding: 8px 15px;
+      border-radius: 10px;
       border: 1px solid var(--border-strong);
-      background: var(--surface-2);
+      background: var(--surface);
       color: var(--text);
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
       white-space: nowrap;
     }
     .btn:hover:not(:disabled) {
-      border-color: rgba(96, 165, 250, 0.5);
-      background: var(--surface-3);
+      border-color: rgba(255, 255, 255, 0.35);
+      background: var(--surface-2);
     }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn.primary {
-      background: linear-gradient(135deg, var(--emerald), #22c55e);
-      color: #05130d;
-      border: none;
+      background: var(--emerald);
+      border-color: transparent;
+      color: #ffffff;
     }
-    .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
-    .btn.blue {
-      background: var(--blue-dim);
-      border-color: rgba(96, 165, 250, 0.38);
-      color: #93c5fd;
+    .btn.primary:hover:not(:disabled) { background: #059669; }
+    .btn.dark-on-white {
+      background: var(--ink);
+      border-color: transparent;
+      color: #ffffff;
     }
-    .btn.danger {
-      background: var(--rose-dim);
-      border-color: rgba(251, 113, 133, 0.3);
-      color: var(--rose);
+    .btn.dark-on-white:hover:not(:disabled) { background: #1e293b; }
+    .btn.ghost-light {
+      background: #f1f5f9;
+      border-color: #e2e8f0;
+      color: #334155;
     }
-    .btn.sm { padding: 4px 10px; font-size: 11.5px; }
+    .btn.ghost-light:hover:not(:disabled) { background: #e2e8f0; }
+    .btn.sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+    .btn.danger { background: var(--rose-soft); border-color: rgba(251, 113, 133, 0.3); color: var(--rose); }
 
     /* ── Views ────────────────────────────────────────────────────────── */
-    .view {
-      flex: 1;
-      display: none;
-      overflow: hidden;
-    }
-    .view.active { display: flex; }
+    .view { display: none; flex: 1; }
+    .view.active { display: flex; flex-direction: column; }
 
-    /* ── Book Studio Layout ───────────────────────────────────────────── */
-    .studio-grid {
+    /* ── VIEW 1: DEAD-SIMPLE HERO DROP PAGE ──────────────────────────── */
+    .hero-stage {
       flex: 1;
-      display: grid;
-      grid-template-columns: 380px 1fr;
-      overflow: hidden;
-    }
-
-    .sidebar {
-      border-right: 1px solid var(--border);
-      background: rgba(11, 15, 25, 0.72);
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 46px 24px 48px;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
     }
 
-    .drop-section {
+    .hero-copy {
+      text-align: center;
+      max-width: 600px;
+    }
+    .hero-copy h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.9px;
+      line-height: 1.12;
+      margin-bottom: 10px;
+    }
+    .hero-copy p {
+      font-size: 15.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    /* THE INTERACTIVE WHITE DRAG-AND-DROP CARD */
+    .white-drop-card {
+      width: 100%;
+      background: var(--white);
+      color: var(--ink);
+      border-radius: 24px;
       padding: 18px;
-      border-bottom: 1px solid var(--border);
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.14);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .white-drop-card.drag {
+      transform: scale(1.015);
+      box-shadow:
+        0 28px 80px rgba(16, 185, 129, 0.28),
+        0 0 0 3px var(--emerald);
+    }
+
+    .drop-inner {
+      border: 2px dashed #cbd5e1;
+      border-radius: 18px;
+      padding: 48px 28px 40px;
+      text-align: center;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .white-drop-card:hover .drop-inner,
+    .white-drop-card.drag .drop-inner {
+      border-color: var(--emerald);
+      background: #ecfdf5;
+    }
+
+    .upload-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: var(--white);
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+      transition: transform 0.2s ease;
+    }
+    .white-drop-card:hover .upload-circle {
+      transform: translateY(-3px);
+    }
+    .upload-circle svg {
+      width: 28px;
+      height: 28px;
+      stroke: var(--ink);
+    }
+    .white-drop-card.drag .upload-circle svg {
+      stroke: var(--emerald);
+    }
+
+    .drop-headline {
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.3px;
+    }
+    .drop-hint {
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+    .drop-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .drop-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 10px 4px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #475569;
+    }
+    .auto-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 500;
+    }
+    .auto-toggle input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--emerald);
+    }
+    .format-pills {
+      display: flex;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .fmt-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    /* Live Progress Banner (ONLY shown while actively training) */
+    .live-study-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .live-study-card.visible { display: flex; }
+    .prog-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue-bright), var(--emerald-bright));
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    /* Compact Installed Modules Strip */
+    .modules-strip {
+      width: 100%;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-
-    .dropzone {
-      border: 1.5px dashed rgba(96, 165, 250, 0.35);
-      border-radius: var(--radius);
-      padding: 22px 16px;
-      text-align: center;
-      cursor: pointer;
-      background: linear-gradient(180deg, rgba(18, 24, 38, 0.8), rgba(13, 17, 26, 0.9));
-      transition: all 0.18s ease;
-    }
-    .dropzone:hover, .dropzone.drag {
-      border-color: var(--emerald);
-      background: rgba(52, 211, 153, 0.06);
-      transform: translateY(-1px);
-    }
-    .drop-icon {
-      width: 40px;
-      height: 40px;
-      margin: 0 auto 10px;
-      border-radius: 10px;
-      background: var(--emerald-dim);
-      border: 1px solid rgba(52, 211, 153, 0.25);
-      display: grid;
-      place-items: center;
-      color: var(--emerald);
-      font-size: 18px;
-    }
-    .drop-title {
-      font-size: 14px;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .drop-sub {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-
-    .drop-options {
+    .strip-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--text-2);
-    }
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .checkbox-label input { accent-color: var(--emerald); width: 14px; height: 14px; }
-
-    .sample-row {
-      display: flex;
-      gap: 8px;
+      gap: 12px;
       flex-wrap: wrap;
     }
-    .sample-btn {
-      flex: 1;
-      font-size: 11.5px;
-      padding: 6px 10px;
+    .strip-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.4px;
     }
-
-    .library-header {
-      padding: 12px 18px 8px;
+    .module-chips {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: 8px;
     }
-    .library-title-row {
-      display: flex;
-      justify-content: space-between;
+    .mod-chip {
+      display: inline-flex;
       align-items: center;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.9px;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .search-input {
-      width: 100%;
-      padding: 7px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
       background: var(--surface);
-      color: var(--text);
-      font-size: 12.5px;
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--blue); }
-
-    .library-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 6px 12px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .adapter-item {
-      padding: 11px 12px;
-      border-radius: 10px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.14s ease;
     }
-    .adapter-item:hover {
-      border-color: var(--border-strong);
-      background: var(--surface-2);
-    }
-    .adapter-item.selected {
-      border-color: rgba(52, 211, 153, 0.55);
-      background: rgba(52, 211, 153, 0.06);
-    }
-    .adapter-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 5px;
-    }
-    .adapter-name {
-      font-size: 13px;
-      font-weight: 600;
+    .mod-chip:hover {
+      border-color: var(--emerald-bright);
       color: var(--text);
-      line-height: 1.3;
-    }
-    .adapter-meta {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--muted);
-    }
-    .tag {
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 600;
-      border: 1px solid var(--border);
       background: var(--surface-2);
-      color: var(--text-2);
-      white-space: nowrap;
-      flex-shrink: 0;
+      transform: translateY(-1px);
     }
-    .tag.int8 { border-color: rgba(52, 211, 153, 0.35); background: var(--emerald-dim); color: var(--emerald); }
-    .tag.fp16 { border-color: rgba(96, 165, 250, 0.35); background: var(--blue-dim); color: var(--blue); }
-    .tag.pending { border-color: rgba(251, 191, 36, 0.35); background: var(--amber-dim); color: var(--amber); }
+    .mod-size {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--emerald-bright);
+    }
+    .mod-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald-bright);
+    }
 
-    /* ── Main Studio Canvas ───────────────────────────────────────────── */
-    .canvas {
+    /* ── VIEW 2: TEST ARENA (SIDE-BY-SIDE BASE VS LORA) ──────────────── */
+    .arena-stage {
       flex: 1;
-      overflow-y: auto;
-      padding: 24px 28px 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 22px;
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 14px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-    .card-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-    }
-    .card-sub {
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 14px 16px;
-    }
-    .kpi-label {
-      font-size: 11px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      margin-bottom: 6px;
-    }
-    .kpi-value {
-      font-family: var(--mono);
-      font-size: 22px;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .kpi-value.emerald { color: var(--emerald); }
-    .kpi-value.blue { color: var(--blue); }
-    .kpi-note {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    /* Before/After Bar */
-    .compare-bars {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-top: 4px;
-    }
-    .bar-row {
-      display: grid;
-      grid-template-columns: 200px 1fr 70px;
-      align-items: center;
-      gap: 12px;
-      font-size: 12.5px;
-    }
-    .bar-track {
-      height: 12px;
-      background: var(--surface-3);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.5s ease;
-    }
-    .bar-fill.base { background: #64748b; }
-    .bar-fill.lora { background: linear-gradient(90deg, var(--blue), var(--emerald)); }
-    .bar-pct {
-      font-family: var(--mono);
-      font-weight: 700;
-      text-align: right;
-    }
-
-    /* Pipeline Steps */
-    .pipeline {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      margin: 12px 0 16px;
-    }
-    .pipe-step {
-      padding: 9px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .pipe-step.done {
-      border-color: rgba(52, 211, 153, 0.4);
-      background: var(--emerald-dim);
-      color: var(--emerald);
-    }
-    .pipe-step.active {
-      border-color: rgba(96, 165, 250, 0.6);
-      background: var(--blue-dim);
-      color: var(--text);
-    }
-    .pipe-step strong { display: block; font-size: 11.5px; margin-bottom: 2px; }
-
-    /* Charts & Tables */
-    .split-2 {
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 18px;
-    }
-    .chart-wrap {
-      background: #080b12;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      height: 190px;
-      position: relative;
-    }
-    .chart-wrap svg { width: 100%; height: 100%; display: block; }
-
-    .exam-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-    .exam-table th {
-      text-align: left;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      color: var(--muted);
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .exam-table td {
-      padding: 10px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-      vertical-align: top;
-      line-height: 1.45;
-    }
-    .badge-pass {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      background: var(--emerald-dim);
-      color: var(--emerald);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-    }
-    .badge-fail {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      background: var(--rose-dim);
-      color: var(--rose);
-      border: 1px solid rgba(251, 113, 133, 0.35);
-    }
-
-    .log-box {
-      background: #05070c;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: #a5b4fc;
-      max-height: 180px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      line-height: 1.5;
-    }
-
-    /* Layer X-Ray bars */
-    .layer-bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      height: 130px;
-      padding: 10px 6px 4px;
-      background: #080b12;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-    .layer-col {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      height: 100%;
-      justify-content: flex-end;
-      gap: 4px;
-    }
-    .layer-bar {
-      width: 100%;
-      min-height: 4px;
-      border-radius: 4px 4px 0 0;
-      background: linear-gradient(180deg, var(--emerald), var(--blue));
-      opacity: 0.88;
-    }
-    .layer-lbl {
-      font-family: var(--mono);
-      font-size: 9px;
-      color: var(--muted);
-    }
-
-    /* ── Test Arena View ──────────────────────────────────────────────── */
-    .arena-wrap {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      max-width: 1280px;
+      max-width: 1160px;
       width: 100%;
       margin: 0 auto;
-      padding: 18px 24px 20px;
+      padding: 24px 24px 28px;
+      display: flex;
+      flex-direction: column;
       gap: 14px;
-      overflow: hidden;
+      height: calc(100vh - 62px);
     }
-
-    .arena-toolbar {
+    .arena-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -625,31 +416,30 @@
       padding: 12px 16px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 14px;
     }
-    .seg-group {
+    .seg {
       display: inline-flex;
       background: var(--bg);
       padding: 3px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
     }
-    .seg-btn {
+    .seg button {
       border: none;
       background: transparent;
       color: var(--muted);
       padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
-    .seg-btn.active {
-      background: var(--emerald-dim);
-      color: var(--emerald);
+    .seg button.active {
+      background: var(--emerald-soft);
+      color: var(--emerald-bright);
     }
-
-    .select-input {
+    .select-box {
       background: var(--surface-2);
       border: 1px solid var(--border-strong);
       color: var(--text);
@@ -658,557 +448,598 @@
       font-size: 12px;
       font-family: var(--mono);
     }
-
-    .router-preview {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    .router-line {
       padding: 10px 14px;
-      border-radius: 10px;
-      background: rgba(13, 17, 26, 0.9);
+      border-radius: 11px;
+      background: var(--surface);
       border: 1px solid var(--border);
       font-family: var(--mono);
       font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
     }
-
-    .chat-feed {
+    .chat-list {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 16px;
-      padding-right: 4px;
     }
-
-    .msg-turn {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .user-bubble {
+    .user-msg {
       align-self: flex-end;
       max-width: 75%;
-      background: var(--surface-3);
-      border: 1px solid var(--border-strong);
-      padding: 11px 15px;
-      border-radius: 14px 14px 4px 14px;
-      font-size: 13.5px;
-      line-height: 1.5;
+      background: var(--white);
+      color: var(--ink);
+      padding: 11px 16px;
+      border-radius: 16px 16px 4px 16px;
+      font-size: 14px;
+      font-weight: 500;
     }
-    .compare-grid {
+    .split-answers {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 14px;
     }
-    .compare-grid.single { grid-template-columns: 1fr; }
-    .answer-card {
+    .split-answers.single { grid-template-columns: 1fr; }
+    .ans-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 14px;
       padding: 16px 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    .answer-card.lora {
+    .ans-card.mod {
       border-color: rgba(52, 211, 153, 0.42);
-      background: linear-gradient(180deg, rgba(52, 211, 153, 0.04), var(--surface));
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.05), var(--surface));
     }
-    .answer-head {
+    .ans-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 12px;
-      font-weight: 700;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 700;
     }
-    .answer-body {
-      font-size: 13.5px;
-      line-height: 1.62;
+    .ans-body {
+      font-size: 14px;
+      line-height: 1.6;
       color: var(--text-2);
       white-space: pre-wrap;
     }
-    .answer-foot {
+    .ans-foot {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
       font-family: var(--mono);
       font-size: 11px;
       color: var(--muted);
     }
-
-    .prompts-strip {
-      display: flex;
-      gap: 7px;
-      flex-wrap: wrap;
-    }
-    .prompt-pill {
-      padding: 5px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-2);
-      font-size: 11.5px;
-      cursor: pointer;
-    }
-    .prompt-pill:hover { border-color: var(--emerald); color: var(--emerald); }
-
     .composer {
       display: flex;
       gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
       padding: 8px 10px;
+      background: var(--white);
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
     .composer input {
       flex: 1;
       border: none;
       background: transparent;
-      color: var(--text);
-      font-size: 13.5px;
+      color: var(--ink);
+      font-size: 14px;
       outline: none;
-      padding: 4px 6px;
+      padding: 6px 8px;
     }
+    .composer input::placeholder { color: #94a3b8; }
 
-    /* ── Architecture & Integrations View ─────────────────────────────── */
-    .arch-wrap {
+    /* ── SUMMARIES & DIAGNOSTICS MODAL DRAWER (Hidden until clicked!) ── */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: flex-end;
+      z-index: 50;
+    }
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: min(920px, 94vw);
+      height: 100vh;
+      background: var(--bg);
+      border-left: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6);
+    }
+    .drawer-head {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+    }
+    .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 24px 28px 40px;
-      max-width: 1220px;
-      width: 100%;
-      margin: 0 auto;
+      padding: 22px 24px 36px;
       display: flex;
       flex-direction: column;
       gap: 18px;
     }
-    pre.code-block {
-      background: #05070c;
+
+    .drawer-split {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .drawer-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 68vh;
+      overflow-y: auto;
+    }
+    .drawer-item {
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 12.5px;
+    }
+    .drawer-item:hover { background: var(--surface-2); }
+    .drawer-item.selected {
+      background: var(--emerald-soft);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 12px 14px;
+    }
+    .kpi-lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-val { font-family: var(--mono); font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .kpi-val.emerald { color: var(--emerald-bright); }
+    .kpi-val.blue { color: var(--blue-bright); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
       font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+    .tag.int8 { border-color: rgba(52, 211, 153, 0.35); background: var(--emerald-soft); color: var(--emerald-bright); }
+    .tag.fp16 { border-color: rgba(96, 165, 250, 0.35); background: var(--blue-soft); color: var(--blue-bright); }
+
+    .chart-box {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      height: 150px;
+    }
+    .chart-box svg { width: 100%; height: 100%; }
+
+    .layer-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 120px;
+      padding: 10px 6px 4px;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .layer-col {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 4px;
+    }
+    .layer-bar {
+      width: 100%;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, var(--emerald-bright), var(--blue-bright));
+    }
+    .layer-lbl { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+    table.exam {
+      width: 100%;
+      border-collapse: collapse;
       font-size: 12px;
-      color: #cbd5e1;
+    }
+    table.exam th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.exam td {
+      padding: 9px 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+    pre.code {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-2);
       overflow-x: auto;
       line-height: 1.55;
     }
 
-    @media (max-width: 980px) {
-      .studio-grid { grid-template-columns: 1fr; }
+    @media (max-width: 820px) {
+      .split-answers, .drawer-split { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .split-2, .compare-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="logo-mark">LM</div>
+      <div class="logo">LM</div>
       <div>
-        <div class="brand-title">Living Mind Studio</div>
-        <div class="brand-sub" id="hdr-model">Apple Silicon MLX · Multi-LoRA Runtime</div>
+        <div class="brand-name">Living Mind</div>
+        <div class="brand-tag">Modular Intelligence · Local MLX</div>
       </div>
     </div>
 
-    <nav class="nav-tabs">
-      <button class="nav-tab active" data-view="studio" onclick="switchView('studio', this)">Book Studio</button>
-      <button class="nav-tab" data-view="arena" onclick="switchView('arena', this)">Test Arena (Base vs LoRA)</button>
-      <button class="nav-tab" data-view="integrations" onclick="switchView('integrations', this)">API &amp; Integrations</button>
-    </nav>
+    <div class="tabs">
+      <button class="tab active" id="tab-drop" onclick="switchView('drop')">Add Book</button>
+      <button class="tab" id="tab-arena" onclick="switchView('arena')">Test It (Base vs LoRA)</button>
+    </div>
 
-    <div class="header-metrics">
-      <span class="chip live"><span class="dot" id="gpu-dot"></span><strong id="hdr-loras">0</strong> LoRAs</span>
-      <span class="chip"><strong id="hdr-disk">0 MB</strong> Disk · <strong>0 MB</strong> Idle RAM</span>
-      <button class="btn sm blue" id="warmup-btn" onclick="warmupModel()">Warmup GPU</button>
+    <div class="top-actions">
+      <button class="btn sm" onclick="openDrawer()">Summaries &amp; Diagnostics (<span id="hdr-count">0</span>)</button>
+      <button class="btn sm primary" id="warmup-btn" onclick="warmupModel()">Warmup GPU</button>
     </div>
   </header>
 
-  <!-- ═══ VIEW 1: BOOK STUDIO ═══ -->
-  <section class="view active" id="view-studio">
-    <div class="studio-grid">
-      <aside class="sidebar">
-        <div class="drop-section">
-          <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
-            <input type="file" id="file-input" accept=".pdf,.txt,.md" hidden />
-            <div class="drop-icon">+</div>
-            <div class="drop-title">Drop any Book (.pdf, .txt, .md)</div>
-            <div class="drop-sub">Trains an isolated 3.44 MB INT8 LoRA locally and runs an automatic 0% RAG closed-book quiz.</div>
-          </div>
+  <!-- ═══ VIEW 1: DEAD-SIMPLE DRAG & DROP HOME ═══ -->
+  <main class="view active" id="view-drop">
+    <div class="hero-stage">
+      <div class="hero-copy">
+        <h1>Drop any book. Teach your local LLM.</h1>
+        <p>Trains a tiny isolated 3.44 MB INT8 LoRA right on your Mac — zero RAG required, zero forgetting on older books.</p>
+      </div>
 
-          <div class="drop-options">
-            <label class="checkbox-label">
-              <input type="checkbox" id="auto-study" checked />
-              Auto-train LoRA + run 0% RAG exam
-            </label>
+      <!-- INTERACTIVE WHITE DRAG & DROP AREA -->
+      <div class="white-drop-card" id="dropzone">
+        <input type="file" id="file-input" accept=".pdf,.txt,.md" hidden />
+        <div class="drop-inner" onclick="document.getElementById('file-input').click()">
+          <div class="upload-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
           </div>
-
-          <div class="sample-row">
-            <button class="btn sample-btn" onclick="loadSample('chronicles_of_aethelgard.txt')">Try Sample: Aethelgard</button>
-            <button class="btn sample-btn" onclick="loadSample('chess_openings_and_tactics_manual.txt')">Sample: Chess</button>
+          <div class="drop-headline">Drag &amp; drop a book or PDF here</div>
+          <div class="drop-hint">or click anywhere in this box to choose a file from your Mac</div>
+          <div class="drop-actions" onclick="event.stopPropagation()">
+            <button class="btn dark-on-white" onclick="document.getElementById('file-input').click()">Choose File</button>
+            <button class="btn ghost-light" onclick="loadSample('chronicles_of_aethelgard.txt')">Try Sample Book (Aethelgard)</button>
           </div>
         </div>
-
-        <div class="library-header">
-          <div class="library-title-row">
-            <span>Isolated LoRA Library</span>
-            <span id="lib-count">0 adapters</span>
-          </div>
-          <input class="search-input" id="lib-search" placeholder="Filter books or subject LoRAs..." oninput="renderLibrary()" />
-        </div>
-
-        <div class="library-list" id="library-list"></div>
-      </aside>
-
-      <main class="canvas" id="studio-canvas">
-        <!-- Live Active Job Banner (shown when training) -->
-        <div class="card" id="job-card" style="display:none; border-color: rgba(96, 165, 250, 0.45);">
-          <div class="card-header">
-            <div>
-              <div class="card-title" id="job-title">Training LoRA Adapter...</div>
-              <div class="card-sub" id="job-phase">Initializing pipeline...</div>
-            </div>
-            <div class="header-metrics">
-              <span class="chip live"><strong id="job-pct">0%</strong></span>
-              <span class="chip"><strong id="job-tps">--</strong> tok/s</span>
-            </div>
-          </div>
-          <div class="pipeline" id="job-pipeline">
-            <div class="pipe-step" data-step="1"><strong>1. Exam Bank</strong>Auto-gen quiz</div>
-            <div class="pipe-step" data-step="2"><strong>2. Pre-Test</strong>0% RAG Base</div>
-            <div class="pipe-step" data-step="3"><strong>3. Study Notes</strong>SEAL rewrite</div>
-            <div class="pipe-step" data-step="4"><strong>4. Train LoRA</strong>Context distill</div>
-            <div class="pipe-step" data-step="5"><strong>5. RLVR + INT8</strong>Verify &amp; pack</div>
-          </div>
-          <div class="log-box" id="job-log">Waiting for training telemetry...</div>
-        </div>
-
-        <!-- Selected Book / LoRA Report Card -->
-        <div class="card" id="detail-card">
-          <div class="card-header">
-            <div>
-              <div class="card-title" id="det-title">Select a Book or Drop a File to Start</div>
-              <div class="card-sub" id="det-sub">Base model weights stay 100% frozen. Every book gets its own isolated INT8 LoRA adapter.</div>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;" id="det-actions"></div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="kpi">
-              <div class="kpi-label">Adapter Size</div>
-              <div class="kpi-value emerald" id="kpi-size">--</div>
-              <div class="kpi-note" id="kpi-fmt">Asleep on SSD (0 MB RAM)</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Base Score (0% RAG)</div>
-              <div class="kpi-value" id="kpi-pre">--</div>
-              <div class="kpi-note">Frozen base weights only</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">With LoRA (0% RAG)</div>
-              <div class="kpi-value emerald" id="kpi-post">--</div>
-              <div class="kpi-note">Zero external prompt lookup</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Indexed Words</div>
-              <div class="kpi-value blue" id="kpi-words">--</div>
-              <div class="kpi-note" id="kpi-chaps">Lossless Zstd Vault</div>
-            </div>
-          </div>
-
-          <div class="compare-bars" id="compare-bars" style="margin-top:18px; display:none;">
-            <div class="bar-row">
-              <span>Frozen Base Model (0% RAG)</span>
-              <div class="bar-track"><div class="bar-fill base" id="bar-pre" style="width:0%"></div></div>
-              <span class="bar-pct" id="pct-pre">0%</span>
-            </div>
-            <div class="bar-row">
-              <span style="color:var(--emerald); font-weight:600;">With Isolated LoRA (0% RAG)</span>
-              <div class="bar-track"><div class="bar-fill lora" id="bar-post" style="width:0%"></div></div>
-              <span class="bar-pct" style="color:var(--emerald);" id="pct-post">0%</span>
-            </div>
+        <div class="drop-footer">
+          <label class="auto-toggle">
+            <input type="checkbox" id="auto-study" checked />
+            Auto-train isolated LoRA + run 0% RAG exam immediately
+          </label>
+          <div class="format-pills">
+            <span class="fmt-pill">.PDF</span>
+            <span class="fmt-pill">.TXT</span>
+            <span class="fmt-pill">.MD</span>
           </div>
         </div>
+      </div>
 
-        <div class="split-2">
-          <div class="card">
-            <div class="card-header" style="margin-bottom:10px;">
-              <div>
-                <div class="card-title" style="font-size:14.5px;">Training Loss Curve</div>
-                <div class="card-sub">Live SEAL + Context Distillation &amp; RLVR optimization</div>
-              </div>
-              <span class="tag" id="loss-summary">No curve</span>
-            </div>
-            <div class="chart-wrap" id="loss-chart">
-              <div style="display:grid; place-items:center; height:100%; color:var(--muted); font-size:12px;">
-                Train a book or select a studied book to view its loss curve
-              </div>
-            </div>
+      <!-- LIVE TRAINING PROGRESS (Hidden until a book is actively training) -->
+      <div class="live-study-card" id="live-study-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div>
+            <div style="font-weight:700; font-size:14.5px;" id="live-title">Studying book...</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:2px;" id="live-phase">Preparing exam...</div>
           </div>
-
-          <div class="card">
-            <div class="card-header" style="margin-bottom:10px;">
-              <div>
-                <div class="card-title" style="font-size:14.5px;">LoRA Weight X-Ray (Per-Layer Norm)</div>
-                <div class="card-sub">Verifies isolated adapter delta weights on disk</div>
-              </div>
-              <span class="tag" id="xray-summary">Pending</span>
-            </div>
-            <div class="layer-bars" id="layer-bars">
-              <div style="margin:auto; color:var(--muted); font-size:12px;">Select a sealed adapter to inspect per-layer weight deltas</div>
-            </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="tag int8" id="live-pct">0%</span>
+            <button class="btn sm" onclick="openDrawer()">View Live Diagnostics</button>
           </div>
         </div>
+        <div class="prog-track"><div class="prog-fill" id="live-fill"></div></div>
+      </div>
 
-        <!-- Question-by-Question Closed-Book Exam Proof -->
-        <div class="card" id="exam-card" style="display:none;">
-          <div class="card-header" style="margin-bottom:10px;">
-            <div>
-              <div class="card-title" style="font-size:14.5px;">Closed-Book Exam Proof (0% RAG · 0 Tools)</div>
-              <div class="card-sub">Exact answers generated by Frozen Base vs Isolated LoRA Adapter with external lookup disabled</div>
-            </div>
-            <button class="btn sm primary" onclick="testSelectedInArena()">Test Live in Arena -></button>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="exam-table">
-              <thead>
-                <tr>
-                  <th style="width:28%;">Auto-Generated Question</th>
-                  <th style="width:36%;">Before · Base Model (0% RAG)</th>
-                  <th style="width:36%;">After · Isolated LoRA (0% RAG)</th>
-                </tr>
-              </thead>
-              <tbody id="exam-tbody"></tbody>
-            </table>
-          </div>
+      <!-- CLEAN CLICKABLE STRIP OF INSTALLED MODULES -->
+      <div class="modules-strip">
+        <div class="strip-head">
+          <span class="strip-label" id="strip-label">Loaded Modules (click any to inspect or test)</span>
+          <button class="btn sm" onclick="openDrawer()">Open Full Summaries -></button>
         </div>
-      </main>
+        <div class="module-chips" id="module-chips"></div>
+      </div>
     </div>
-  </section>
+  </main>
 
-  <!-- ═══ VIEW 2: TEST ARENA (BASE VS LORA) ═══ -->
+  <!-- ═══ VIEW 2: TEST IT (BASE VS LORA SIDE-BY-SIDE) ═══ -->
   <section class="view" id="view-arena">
-    <div class="arena-wrap">
-      <div class="arena-toolbar">
+    <div class="arena-stage">
+      <div class="arena-bar">
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <div class="seg-group">
-            <button class="seg-btn active" id="mode-weights" onclick="setChatMode('pure_weights')">Closed-Book LoRA Only (0% RAG)</button>
-            <button class="seg-btn" id="mode-vault" onclick="setChatMode('weights_plus_vault')">LoRA + Exact Quote Vault</button>
+          <div class="seg">
+            <button class="active" id="mode-weights" onclick="setChatMode('pure_weights')">0% RAG (LoRA Weights Only)</button>
+            <button id="mode-vault" onclick="setChatMode('weights_plus_vault')">LoRA + Exact Quote Vault</button>
           </div>
-          <label class="checkbox-label" style="font-size:12.5px;">
-            <input type="checkbox" id="compare-base" checked />
-            Side-by-side vs Frozen Base Model
+          <label style="display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-2); cursor:pointer;">
+            <input type="checkbox" id="compare-base" checked style="accent-color:var(--emerald);" />
+            Compare with Frozen Base Model
           </label>
         </div>
-
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:11.5px; color:var(--muted);">Router:</span>
-          <select class="select-input" id="manual-lora">
-            <option value="">Auto-Route (CPU Router)</option>
-          </select>
-        </div>
+        <select class="select-box" id="manual-lora">
+          <option value="">Auto-Route (CPU Router)</option>
+        </select>
       </div>
 
-      <div class="router-preview" id="router-preview">
-        <span style="color:var(--muted);">CPU Router Preview: type a prompt below to see which LoRA adapter wakes before generating.</span>
-        <span class="tag">0.0% casual chat wakeups</span>
+      <div class="router-line" id="router-preview">
+        <span style="color:var(--muted);">CPU Router Preview: type any question below to see which LoRA wakes before generating.</span>
+        <span class="tag">0.0% casual wakeups</span>
       </div>
 
-      <div class="chat-feed" id="chat-feed">
+      <div class="chat-list" id="chat-feed">
         <div class="card" style="text-align:center; padding:32px 20px;">
-          <div class="card-title" style="margin-bottom:6px;">Side-by-Side Closed-Book Proof</div>
-          <div class="card-sub" style="max-width:560px; margin:0 auto 16px;">
-            Ask anything about a studied book or subject. The left column runs the untouched frozen base model; the right column auto-routes and hot-swaps the matching LoRA in ~9 ms with 0% RAG.
+          <div style="font-size:17px; font-weight:700; margin-bottom:6px;">See the difference with 0% RAG</div>
+          <div style="font-size:13.5px; color:var(--muted); max-width:520px; margin:0 auto 16px;">
+            Left side runs the frozen base model. Right side wakes only the matching LoRA in milliseconds — zero prompt pasting.
           </div>
-          <div class="prompts-strip" style="justify-content:center;">
-            <button class="prompt-pill" onclick="fillAndSend('In The Chronicles of Aethelgard, what exact frequency in Hz is the Prism Key tuned to?')">Aethelgard: Prism Key Hz (0% RAG)</button>
-            <button class="prompt-pill" onclick="fillAndSend('In 2 Kings 18:4 (KJV), which king broke the brazen serpent and what name did he call it?')">KJV Bible: 2 Kings 18:4</button>
-            <button class="prompt-pill" onclick="fillAndSend('A monopolist has MC = 10 and constant price elasticity of demand of -2. What is the profit-maximizing price?')">Economics: Monopoly Lerner Price</button>
-            <button class="prompt-pill" onclick="fillAndSend('hi')">Casual Test: "hi" (0 LoRAs)</button>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn sm" onclick="fillAndSend('In The Chronicles of Aethelgard, what exact frequency in Hz is the Prism Key tuned to?')">Aethelgard: Prism Key Hz</button>
+            <button class="btn sm" onclick="fillAndSend('In 2 Kings 18:4 (KJV), which king broke the brazen serpent and what name did he call it?')">KJV Bible: 2 Kings 18:4</button>
+            <button class="btn sm" onclick="fillAndSend('A monopolist has MC = 10 and constant price elasticity of demand of -2. What is the profit-maximizing price?')">Economics: Monopoly Price</button>
+            <button class="btn sm" onclick="fillAndSend('hi')">Casual Test: "hi"</button>
           </div>
         </div>
       </div>
 
       <div class="composer">
-        <input id="chat-input" placeholder="Ask a question about any studied book or subject (Enter to run side-by-side)..." oninput="debouncedRoutePreview()" onkeydown="if(event.key==='Enter') sendChat()" />
-        <button class="btn primary" id="send-btn" onclick="sendChat()">Run Side-by-Side</button>
+        <input id="chat-input" placeholder="Ask anything about a book you dropped..." oninput="debouncedRoute()" onkeydown="if(event.key==='Enter') sendChat()" />
+        <button class="btn dark-on-white" id="send-btn" onclick="sendChat()">Ask Side-by-Side</button>
       </div>
     </div>
   </section>
 
-  <!-- ═══ VIEW 3: API & INTEGRATIONS ═══ -->
-  <section class="view" id="view-integrations">
-    <div class="arch-wrap">
-      <div class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-label">Sealed LoRA Adapters</div>
-          <div class="kpi-value emerald" id="arch-sealed">0</div>
-          <div class="kpi-note" id="arch-int8">0 INT8 packed (3.44 MB)</div>
+  <!-- ═══ SUMMARIES & DIAGNOSTICS DRAWER (Opens ONLY on click!) ═══ -->
+  <div class="drawer-backdrop" id="drawer-backdrop" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div>
+          <div style="font-weight:700; font-size:16px;">Summaries, Benchmarks &amp; Diagnostics</div>
+          <div style="font-size:12px; color:var(--muted);" id="drawer-sub">Detailed LoRA weight X-ray, loss curves, exam proofs &amp; API endpoints</div>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Total Adapter Disk</div>
-          <div class="kpi-value blue" id="arch-disk">0 MB</div>
-          <div class="kpi-note">0 MB GPU RAM while asleep</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Lossless Reference Vault</div>
-          <div class="kpi-value" id="arch-world">0</div>
-          <div class="kpi-note">Zstd-compressed books on disk</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">500-LoRA Router Speed</div>
-          <div class="kpi-value emerald">0.054 ms</div>
-          <div class="kpi-note">100% Recall@1 · 0% casual FP</div>
-        </div>
+        <button class="btn sm" onclick="closeDrawer()">Close</button>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">1. Plug Into Any Client (OpenAI-Compatible MLX Gateway)</div>
-            <div class="card-sub">Works with Open WebUI, Cursor, Continue, Python OpenAI SDK, and any local chat UI</div>
+      <div class="drawer-body">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-lbl">Active LoRAs</div>
+            <div class="kpi-val emerald" id="dk-loras">0</div>
           </div>
-          <span class="tag int8">127.0.0.1:8791/v1</span>
+          <div class="kpi">
+            <div class="kpi-lbl">Adapter Disk</div>
+            <div class="kpi-val blue" id="dk-disk">0 MB</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">Vault Books</div>
+            <div class="kpi-val" id="dk-books">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">500-LoRA Router</div>
+            <div class="kpi-val emerald">0.054 ms</div>
+          </div>
         </div>
-        <pre class="code-block"># Start the multi-LoRA OpenAI API server (hot-swaps LoRAs in ~9 ms per request)
+
+        <div class="drawer-split">
+          <div class="drawer-list" id="drawer-list"></div>
+
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+                <div>
+                  <div style="font-weight:700; font-size:15.5px;" id="det-title">Select a module</div>
+                  <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="det-meta">Isolated LoRA adapter</div>
+                </div>
+                <div style="display:flex; gap:6px;" id="det-btns"></div>
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;" id="det-tags"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <span style="font-size:13px; font-weight:700;">Training Loss Curve</span>
+                  <span class="tag" id="loss-tag">--</span>
+                </div>
+                <div class="chart-box" id="loss-chart"></div>
+              </div>
+              <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <span style="font-size:13px; font-weight:700;">LoRA Weight X-Ray</span>
+                  <span class="tag" id="xray-tag">--</span>
+                </div>
+                <div class="layer-bars" id="layer-bars"></div>
+              </div>
+            </div>
+
+            <div class="card" id="exam-card" style="display:none;">
+              <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Closed-Book Exam Proof (0% RAG)</div>
+              <table class="exam">
+                <thead>
+                  <tr><th>Question</th><th>Before (Base)</th><th>After (LoRA)</th></tr>
+                </thead>
+                <tbody id="exam-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <div style="font-size:13px; font-weight:700; margin-bottom:8px;">OpenAI API &amp; DeepSeek Harness Plugin</div>
+              <pre class="code"># Start OpenAI-compatible multi-LoRA API (http://127.0.0.1:8791/v1)
 ./start.sh --gateway
 
-# Selectable models exposed on http://127.0.0.1:8791/v1:
-#   living-mind-auto      -> CPU Router auto-wakes matching INT8 LoRA(s) (0% RAG)
-#   living-mind-two-hat   -> Fast Solver -> 9 ms swap to 1.04 MB Critic -> Surgical Fix
-#   living-mind-auto-rag  -> Auto-routed LoRA + Lossless Zstd Vault citations
-#   living-mind-base      -> Frozen base model only (0 LoRAs)</pre>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">2. Optional DeepSeek Harness Plugin (dsh-living-mind)</div>
-            <div class="card-sub">Adds live LoRA Hub sidebar, passive auto-memorize detector, and 6 custom-icon tools</div>
+# Optional DeepSeek Harness plugin (0 GB GPU CPU bridge on :8788)
+PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge</pre>
+            </div>
           </div>
-          <span class="tag fp16">127.0.0.1:8788 CPU Bridge</span>
         </div>
-        <pre class="code-block"># 1. Start the 0.0 GB GPU CPU Bridge
-PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge
-
-# 2. Build the optional DeepSeek Harness plugin
-cd dsh-living-mind && npm install && npm run build</pre>
       </div>
     </div>
-  </section>
+  </div>
 
   <script>
     let STATE = { books: [], selectedId: null, chatMode: 'pure_weights', activeJobId: null };
     let pollTimer = null;
-    let routeDebounce = null;
+    let routeTimer = null;
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function switchView(name, btn) {
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      document.getElementById('view-' + name).classList.add('active');
-      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      else {
-        const t = document.querySelector(`.nav-tab[data-view="${name}"]`);
-        if (t) t.classList.add('active');
+    function switchView(name) {
+      document.getElementById('view-drop').classList.toggle('active', name === 'drop');
+      document.getElementById('view-arena').classList.toggle('active', name === 'arena');
+      document.getElementById('tab-drop').classList.toggle('active', name === 'drop');
+      document.getElementById('tab-arena').classList.toggle('active', name === 'arena');
+    }
+
+    function openDrawer(bookId) {
+      document.getElementById('drawer-backdrop').classList.add('open');
+      if (bookId) selectBook(bookId);
+      else if (!STATE.selectedId && STATE.books.length) {
+        const pref = STATE.books.find(b => b.book_id === 'the_chronicles_of_aethelgard') || STATE.books[0];
+        if (pref) selectBook(pref.book_id);
       }
+    }
+    function closeDrawer() {
+      document.getElementById('drawer-backdrop').classList.remove('open');
     }
 
     async function refreshStatus() {
       try {
-        const res = await fetch('/api/status');
-        const data = await res.json();
-        STATE.books = data.books || [];
+        const r = await fetch('/api/status');
+        const d = await r.json();
+        STATE.books = d.books || [];
+        const sealed = d.sealed_lobe_count ?? 0;
+        const totalBooks = (d.world_vault_books || 0) + (d.book_count || 0);
 
-        const modelName = (data.brain?.model_id || 'Apple Silicon MLX').split('/').pop();
-        document.getElementById('hdr-model').textContent = `${modelName} · Frozen Base + Hot-Swap LoRAs`;
-        document.getElementById('hdr-loras').textContent = data.sealed_lobe_count ?? 0;
-        document.getElementById('hdr-disk').textContent = `${data.total_adapter_mb ?? 0} MB`;
-        document.getElementById('gpu-dot').className = data.brain?.loaded ? 'dot' : 'dot idle';
-        document.getElementById('warmup-btn').textContent = data.brain?.loaded ? 'GPU Warm' : 'Warmup GPU';
+        document.getElementById('hdr-count').textContent = sealed;
+        document.getElementById('dk-loras').textContent = sealed;
+        document.getElementById('dk-disk').textContent = `${d.total_adapter_mb ?? 0} MB`;
+        document.getElementById('dk-books').textContent = `${totalBooks}`;
+        document.getElementById('warmup-btn').textContent = d.brain?.loaded ? 'GPU Ready' : 'Warmup GPU';
+        document.getElementById('strip-label').textContent = `${sealed} Modular LoRAs Ready (${d.total_adapter_mb ?? 0} MB on disk · 0 MB idle RAM) — click any to inspect`;
 
-        document.getElementById('arch-sealed').textContent = data.sealed_lobe_count ?? 0;
-        document.getElementById('arch-int8').textContent = `${data.int8_adapter_count ?? 0} INT8 packed (~3.44 MB each)`;
-        document.getElementById('arch-disk').textContent = `${data.total_adapter_mb ?? 0} MB`;
-        document.getElementById('arch-world').textContent = `${(data.world_vault_books || 0) + (data.book_count || 0)} books`;
+        renderHomeChips();
+        renderDrawerList();
+        populateSelect();
 
-        renderLibrary();
-        populateManualSelect();
-
-        // Check running job
-        const running = (data.jobs || []).find(j => j.status === 'running' || j.status === 'queued');
-        if (running && !STATE.activeJobId) {
-          startJobPolling(running.job_id);
-        }
-
-        // Default selection: prefer aethelgard or first book with exam report
-        if (!STATE.selectedId && STATE.books.length > 0) {
-          const pref = STATE.books.find(b => b.book_id === 'the_chronicles_of_aethelgard')
-            || STATE.books.find(b => b.mastery_post != null)
-            || STATE.books.find(b => b.has_adapter)
-            || STATE.books[0];
-          if (pref) selectBook(pref.book_id);
-        }
-      } catch (e) {
-        console.error('Status fetch failed', e);
-      }
+        const running = (d.jobs || []).find(j => j.status === 'running' || j.status === 'queued');
+        if (running && !STATE.activeJobId) startJobPolling(running.job_id);
+      } catch (e) { console.error(e); }
     }
 
-    function renderLibrary() {
-      const q = (document.getElementById('lib-search').value || '').toLowerCase().trim();
-      const filtered = STATE.books.filter(b =>
-        !q || (b.title || '').toLowerCase().includes(q) || (b.book_id || '').toLowerCase().includes(q)
-      );
-      // Sort studied books with mastery scores & INT8 adapters to top
-      filtered.sort((a, b) => {
-        const scoreA = (a.mastery_post != null ? 3 : 0) + (a.adapter_format === 'INT8' ? 2 : 0) + (a.has_adapter ? 1 : 0);
-        const scoreB = (b.mastery_post != null ? 3 : 0) + (b.adapter_format === 'INT8' ? 2 : 0) + (b.has_adapter ? 1 : 0);
-        return scoreB - scoreA || (a.title || '').localeCompare(b.title || '');
+    function sortedBooks() {
+      return [...STATE.books].sort((a, b) => {
+        const sa = (a.book_id === 'the_chronicles_of_aethelgard' ? 10 : 0) + (a.adapter_format === 'INT8' ? 4 : 0) + (a.mastery_post != null ? 2 : 0);
+        const sb = (b.book_id === 'the_chronicles_of_aethelgard' ? 10 : 0) + (b.adapter_format === 'INT8' ? 4 : 0) + (b.mastery_post != null ? 2 : 0);
+        return sb - sa || (a.title || '').localeCompare(b.title || '');
       });
+    }
 
-      document.getElementById('lib-count').textContent = `${filtered.length} adapters`;
-      const el = document.getElementById('library-list');
-      if (!filtered.length) {
-        el.innerHTML = `<div style="padding:24px; text-align:center; color:var(--muted); font-size:12.5px;">No books yet. Drop a PDF/TXT above or click "Try Sample: Aethelgard".</div>`;
+    function renderHomeChips() {
+      const top = sortedBooks().filter(b => b.has_adapter).slice(0, 8);
+      const el = document.getElementById('module-chips');
+      if (!top.length) {
+        el.innerHTML = `<span style="color:var(--muted); font-size:13px;">No books trained yet — drop one above or click Try Sample Book!</span>`;
         return;
       }
-      el.innerHTML = filtered.map(b => {
-        const sel = b.book_id === STATE.selectedId ? 'selected' : '';
-        const fmtTag = b.adapter_format === 'INT8'
-          ? `<span class="tag int8">${b.adapter_size_mb} MB INT8</span>`
-          : b.has_adapter
-            ? `<span class="tag fp16">${b.adapter_size_mb} MB FP16</span>`
-            : `<span class="tag pending">Not trained</span>`;
-        const mastery = (b.mastery_pre != null && b.mastery_post != null)
-          ? `<span class="tag int8">${Math.round(b.mastery_pre * 100)}% -> ${Math.round(b.mastery_post * 100)}%</span>`
-          : '';
+      el.innerHTML = top.map(b => {
+        const shortName = (b.title || b.book_id).replace(/\s*\([^)]*\)/g, '').replace(/\s*(Cartridge|Specialist)/gi, '').trim();
         return `
-          <div class="adapter-item ${sel}" onclick="selectBook('${esc(b.book_id)}')">
-            <div class="adapter-top">
-              <div class="adapter-name">${esc(b.title || b.book_id)}</div>
-              ${fmtTag}
-            </div>
-            <div class="adapter-meta">
-              <span>${esc(b.book_id)}</span>
-              ${b.word_count ? `<span>· ${Number(b.word_count).toLocaleString()} words</span>` : ''}
-              ${mastery}
+          <button class="mod-chip" onclick="openDrawer('${esc(b.book_id)}')">
+            <span class="mod-dot"></span>
+            <span>${esc(shortName)}</span>
+            <span class="mod-size">${b.adapter_size_mb} MB</span>
+          </button>`;
+      }).join('') + (STATE.books.filter(b => b.has_adapter).length > 8
+        ? `<button class="mod-chip" onclick="openDrawer()" style="color:var(--muted);">+${STATE.books.filter(b => b.has_adapter).length - 8} more...</button>`
+        : '');
+    }
+
+    function renderDrawerList() {
+      const list = sortedBooks();
+      document.getElementById('drawer-list').innerHTML = list.map(b => {
+        const sel = b.book_id === STATE.selectedId ? 'selected' : '';
+        const score = (b.mastery_pre != null && b.mastery_post != null)
+          ? `${Math.round(b.mastery_pre * 100)}% -> ${Math.round(b.mastery_post * 100)}%`
+          : (b.has_adapter ? 'Sealed' : 'Untrained');
+        return `
+          <div class="drawer-item ${sel}" onclick="selectBook('${esc(b.book_id)}')">
+            <div style="font-weight:600; color:var(--text); margin-bottom:3px;">${esc(b.title || b.book_id)}</div>
+            <div style="display:flex; justify-content:space-between; font-family:var(--mono); font-size:10.5px; color:var(--muted);">
+              <span>${b.has_adapter ? `${b.adapter_size_mb} MB ${b.adapter_format}` : 'No LoRA'}</span>
+              <span style="color:var(--emerald-bright);">${score}</span>
             </div>
           </div>`;
       }).join('');
     }
 
-    function populateManualSelect() {
+    function populateSelect() {
       const sel = document.getElementById('manual-lora');
       const cur = sel.value;
-      const sealed = STATE.books.filter(b => b.has_adapter);
+      const sealed = sortedBooks().filter(b => b.has_adapter);
       sel.innerHTML = `<option value="">Auto-Route (CPU Router)</option>` + sealed.map(b =>
         `<option value="${esc(b.book_id)}">${esc(b.book_id)} (${b.adapter_size_mb} MB ${b.adapter_format})</option>`
       ).join('');
@@ -1217,30 +1048,29 @@ cd dsh-living-mind && npm install && npm run build</pre>
 
     async function selectBook(bookId) {
       STATE.selectedId = bookId;
-      renderLibrary();
-      const summary = STATE.books.find(b => b.book_id === bookId) || { book_id: bookId, title: bookId };
-
-      document.getElementById('det-title').textContent = summary.title || bookId;
-      document.getElementById('det-sub').textContent = `Adapter ID: ${bookId} · Frozen Base + Isolated Weight Delta`;
-      document.getElementById('kpi-size').textContent = summary.has_adapter ? `${summary.adapter_size_mb} MB` : 'Untrained';
-      document.getElementById('kpi-fmt').textContent = summary.has_adapter ? `${summary.adapter_format} LoRA · 0 MB idle RAM` : 'Click Train LoRA to seal';
-      document.getElementById('kpi-words').textContent = summary.word_count ? Number(summary.word_count).toLocaleString() : 'Subject';
-      document.getElementById('kpi-chaps').textContent = summary.chapter_count ? `${summary.chapter_count} chapters indexed` : 'Domain adapter';
-
-      const actEl = document.getElementById('det-actions');
-      actEl.innerHTML = `
-        <button class="btn primary sm" onclick="trainBook('${esc(bookId)}')">${summary.has_adapter ? 'Re-Train LoRA' : 'Train LoRA + Exam'}</button>
-        <button class="btn blue sm" onclick="testSelectedInArena()">Test in Arena</button>
-        <button class="btn danger sm" onclick="deleteBook('${esc(bookId)}')">Delete</button>
+      renderDrawerList();
+      const b = STATE.books.find(x => x.book_id === bookId) || { book_id: bookId, title: bookId };
+      document.getElementById('det-title').textContent = b.title || bookId;
+      document.getElementById('det-meta').textContent = `${bookId} · Frozen Base + Isolated Weight Delta`;
+      document.getElementById('det-btns').innerHTML = `
+        <button class="btn sm primary" onclick="trainBook('${esc(bookId)}')">${b.has_adapter ? 'Re-Train' : 'Train LoRA'}</button>
+        <button class="btn sm" onclick="testInArena('${esc(bookId)}')">Test Live</button>
+        <button class="btn sm danger" onclick="deleteBook('${esc(bookId)}')">Delete</button>
       `;
 
-      // Try fetching full report card (for vault books) or weight xray (for standalone adapters)
+      let tags = [];
+      if (b.has_adapter) tags.push(`<span class="tag ${b.adapter_format === 'INT8' ? 'int8' : 'fp16'}">${b.adapter_size_mb} MB ${b.adapter_format}</span>`);
+      if (b.mastery_pre != null && b.mastery_post != null) {
+        tags.push(`<span class="tag int8">0% RAG Exam: ${Math.round(b.mastery_pre * 100)}% -> ${Math.round(b.mastery_post * 100)}%</span>`);
+      }
+      if (b.word_count) tags.push(`<span class="tag">${Number(b.word_count).toLocaleString()} words indexed</span>`);
+      document.getElementById('det-tags').innerHTML = tags.join('');
+
       let full = null;
       try {
         const r = await fetch(`/api/xray/lobe/${encodeURIComponent(bookId)}/full`);
         if (r.ok) full = await r.json();
       } catch (_) {}
-
       if (!full) {
         try {
           const r2 = await fetch(`/api/xray/lobe/${encodeURIComponent(bookId)}`);
@@ -1248,370 +1078,234 @@ cd dsh-living-mind && npm install && npm run build</pre>
         } catch (_) {}
       }
 
-      const exam = full?.exam_report || null;
-      const pre = exam?.mastery_pre ?? summary.mastery_pre;
-      const post = exam?.mastery_post ?? summary.mastery_post;
-
-      if (pre != null || post != null) {
-        const prePct = Math.round((pre ?? 0) * 100);
-        const postPct = Math.round((post ?? 0) * 100);
-        document.getElementById('kpi-pre').textContent = `${prePct}%`;
-        document.getElementById('kpi-post').textContent = `${postPct}%`;
-        document.getElementById('compare-bars').style.display = 'flex';
-        document.getElementById('bar-pre').style.width = `${Math.max(prePct, 2)}%`;
-        document.getElementById('bar-post').style.width = `${Math.max(postPct, 2)}%`;
-        document.getElementById('pct-pre').textContent = `${prePct}%`;
-        document.getElementById('pct-post').textContent = `${postPct}%`;
-      } else {
-        document.getElementById('kpi-pre').textContent = '--';
-        document.getElementById('kpi-post').textContent = summary.has_adapter ? 'Sealed' : '--';
-        document.getElementById('compare-bars').style.display = 'none';
-      }
-
-      renderLossChart(exam?.loss_history || []);
-      renderLayerXray(full?.weight_xray || null);
-      renderExamTable(exam?.exam_rounds || []);
+      renderLoss(full?.exam_report?.loss_history || []);
+      renderXray(full?.weight_xray || null);
+      renderExam(full?.exam_report?.exam_rounds || []);
     }
 
-    function renderLossChart(history) {
+    function renderLoss(hist) {
       const box = document.getElementById('loss-chart');
-      const sum = document.getElementById('loss-summary');
-      if (!history || history.length < 2) {
-        sum.textContent = 'No curve';
-        box.innerHTML = `<div style="display:grid; place-items:center; height:100%; color:var(--muted); font-size:12px;">Loss telemetry appears during and after book LoRA training</div>`;
+      const tag = document.getElementById('loss-tag');
+      if (!hist || hist.length < 2) {
+        tag.textContent = 'No curve';
+        box.innerHTML = `<div style="display:grid; place-items:center; height:100%; font-size:11.5px; color:var(--muted);">Appears after book study</div>`;
         return;
       }
-      const losses = history.map(h => Number(h.loss));
-      const minL = Math.min(...losses) * 0.9;
-      const maxL = Math.max(...losses) * 1.05;
-      const span = Math.max(maxL - minL, 0.05);
-      const W = 500, H = 155, pad = 16;
-      const pts = losses.map((l, i) => {
-        const x = pad + (i / (losses.length - 1)) * (W - 2 * pad);
-        const y = H - pad - ((l - minL) / span) * (H - 2 * pad);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      const area = `${pad},${H - pad} ${pts.join(' ')} ${W - pad},${H - pad}`;
-      sum.textContent = `${losses[0].toFixed(2)} -> ${losses[losses.length - 1].toFixed(2)}`;
-      box.innerHTML = `
-        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="lossGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#34d399" stop-opacity="0.32" />
-              <stop offset="100%" stop-color="#34d399" stop-opacity="0.01" />
-            </linearGradient>
-          </defs>
-          <polygon points="${area}" fill="url(#lossGrad)" />
-          <polyline points="${pts.join(' ')}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linejoin="round" />
-        </svg>`;
+      const ys = hist.map(h => Number(h.loss));
+      const mn = Math.min(...ys) * 0.9, mx = Math.max(...ys) * 1.05, sp = Math.max(mx - mn, 0.05);
+      const W = 400, H = 130, p = 12;
+      const pts = ys.map((y, i) => `${(p + i / (ys.length - 1) * (W - 2 * p)).toFixed(1)},${(H - p - (y - mn) / sp * (H - 2 * p)).toFixed(1)}`);
+      tag.textContent = `${ys[0].toFixed(2)} -> ${ys[ys.length - 1].toFixed(2)}`;
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts.join(' ')}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
     }
 
-    function renderLayerXray(xray) {
+    function renderXray(xray) {
       const box = document.getElementById('layer-bars');
-      const sum = document.getElementById('xray-summary');
+      const tag = document.getElementById('xray-tag');
       const layers = xray?.layers || [];
       if (!layers.length) {
-        sum.textContent = 'No weights';
-        box.innerHTML = `<div style="margin:auto; color:var(--muted); font-size:12px;">Select a sealed LoRA adapter to inspect per-layer weight deltas</div>`;
+        tag.textContent = '--';
+        box.innerHTML = `<div style="margin:auto; font-size:11.5px; color:var(--muted);">No sealed weights</div>`;
         return;
       }
-      const norms = layers.map(l => Number(l.total_energy || l.delta_frobenius_norm || l.norm || 0));
-      const maxN = Math.max(...norms, 1e-6);
-      const paramCount = xray.adapter_params || xray.total_trainable_params || 0;
-      const totalParams = paramCount ? `${(paramCount / 1e6).toFixed(2)}M params` : `r=${xray.rank || 16}`;
-      sum.textContent = `${layers.length} layers · ${totalParams}`;
-      box.innerHTML = layers.slice(-20).map(l => {
-        const n = Number(l.total_energy || l.delta_frobenius_norm || l.norm || 0);
-        const h = Math.max(10, Math.round((n / maxN) * 96));
-        return `
-          <div class="layer-col" title="Layer ${l.layer}: delta energy ${n.toFixed(3)}">
-            <div class="layer-bar" style="height:${h}px;"></div>
-            <div class="layer-lbl">L${l.layer}</div>
-          </div>`;
+      const norms = layers.map(l => Number(l.total_energy || 0));
+      const mx = Math.max(...norms, 1e-6);
+      const params = xray.adapter_params ? `${(xray.adapter_params / 1e6).toFixed(2)}M` : `r=${xray.rank || 16}`;
+      tag.textContent = `${layers.length}L · ${params}`;
+      box.innerHTML = layers.slice(-16).map(l => {
+        const h = Math.max(8, Math.round((Number(l.total_energy || 0) / mx) * 86));
+        return `<div class="layer-col"><div class="layer-bar" style="height:${h}px;"></div><div class="layer-lbl">L${l.layer}</div></div>`;
       }).join('');
     }
 
-    function renderExamTable(rounds) {
+    function renderExam(rounds) {
       const card = document.getElementById('exam-card');
-      const tbody = document.getElementById('exam-tbody');
-      if (!rounds || rounds.length < 2) {
-        card.style.display = 'none';
-        return;
-      }
-      const pre = rounds[0]?.items || [];
-      const post = rounds[rounds.length - 1]?.items || [];
-      if (!pre.length) {
+      const tb = document.getElementById('exam-tbody');
+      if (!rounds || rounds.length < 2 || !rounds[0]?.items?.length) {
         card.style.display = 'none';
         return;
       }
       card.style.display = 'block';
-      tbody.innerHTML = pre.map((p, i) => {
+      const pre = rounds[0].items, post = rounds[rounds.length - 1].items;
+      tb.innerHTML = pre.map((p, i) => {
         const a = post[i] || {};
-        return `
-          <tr>
-            <td style="font-weight:600; color:var(--text);">${esc(p.question)}</td>
-            <td>
-              <div style="margin-bottom:5px;"><span class="${p.passed ? 'badge-pass' : 'badge-fail'}">${p.passed ? 'PASS' : 'FAIL'}</span></div>
-              <div style="color:var(--muted);">${esc((p.model_answer || '').slice(0, 220))}</div>
-            </td>
-            <td>
-              <div style="margin-bottom:5px;"><span class="${a.passed ? 'badge-pass' : 'badge-fail'}">${a.passed ? 'PASS' : 'FAIL'}</span></div>
-              <div style="color:var(--text-2);">${esc((a.model_answer || '').slice(0, 240))}</div>
-            </td>
-          </tr>`;
+        return `<tr>
+          <td style="font-weight:600;">${esc(p.question)}</td>
+          <td style="color:var(--muted);"><span class="tag" style="color:var(--rose); margin-bottom:4px;">${p.passed ? 'PASS' : 'FAIL'}</span><br/>${esc((p.model_answer || '').slice(0, 140))}</td>
+          <td><span class="tag int8" style="margin-bottom:4px;">${a.passed ? 'PASS' : 'FAIL'}</span><br/>${esc((a.model_answer || '').slice(0, 160))}</td>
+        </tr>`;
       }).join('');
     }
 
-    // ── Drag & Drop / Upload ───────────────────────────────────────────
+    // ── Drag & Drop Upload ─────────────────────────────────────────────
     const dz = document.getElementById('dropzone');
-    const fileInput = document.getElementById('file-input');
+    const fi = document.getElementById('file-input');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f) uploadFile(f); });
+    fi.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) uploadFile(f); fi.value = ''; });
 
-    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
-      e.preventDefault(); dz.classList.add('drag');
-    }));
-    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
-      e.preventDefault(); dz.classList.remove('drag');
-    }));
-    dz.addEventListener('drop', e => {
-      const f = e.dataTransfer?.files?.[0];
-      if (f) handleUpload(f);
-    });
-    fileInput.addEventListener('change', e => {
-      const f = e.target.files?.[0];
-      if (f) handleUpload(f);
-      fileInput.value = '';
-    });
-
-    async function handleUpload(file) {
+    async function uploadFile(file) {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('auto_study', document.getElementById('auto-study').checked ? 'true' : 'false');
-      const res = await fetch('/api/books/upload', { method: 'POST', body: fd });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert('Upload failed: ' + (err.detail || res.statusText));
-        return;
-      }
-      const data = await res.json();
+      const r = await fetch('/api/books/upload', { method: 'POST', body: fd });
+      if (!r.ok) { alert('Upload failed'); return; }
+      const d = await r.json();
       await refreshStatus();
-      if (data.book?.book_id) selectBook(data.book.book_id);
-      if (data.study_job?.job_id) startJobPolling(data.study_job.job_id);
+      if (d.study_job?.job_id) startJobPolling(d.study_job.job_id);
+      else if (d.book?.book_id) openDrawer(d.book.book_id);
     }
 
     async function loadSample(filename) {
-      const res = await fetch('/api/books/load_sample', {
+      const r = await fetch('/api/books/load_sample', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filename, auto_study: document.getElementById('auto-study').checked }),
       });
-      const data = await res.json();
+      const d = await r.json();
       await refreshStatus();
-      if (data.book?.book_id) selectBook(data.book.book_id);
-      if (data.study_job?.job_id) startJobPolling(data.study_job.job_id);
+      if (d.study_job?.job_id) startJobPolling(d.study_job.job_id);
+      else if (d.book?.book_id) openDrawer(d.book.book_id);
     }
 
     async function trainBook(bookId) {
-      const res = await fetch(`/api/books/${encodeURIComponent(bookId)}/study`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+      const r = await fetch(`/api/books/${encodeURIComponent(bookId)}/study`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
       });
-      const data = await res.json();
-      if (data.job?.job_id) startJobPolling(data.job.job_id);
+      const d = await r.json();
+      if (d.job?.job_id) { closeDrawer(); startJobPolling(d.job.job_id); }
     }
 
     async function deleteBook(bookId) {
-      if (!confirm(`Delete "${bookId}" and its isolated LoRA adapter?`)) return;
+      if (!confirm(`Delete "${bookId}"?`)) return;
       await fetch(`/api/books/${encodeURIComponent(bookId)}`, { method: 'DELETE' });
-      if (STATE.selectedId === bookId) STATE.selectedId = null;
+      STATE.selectedId = null;
       await refreshStatus();
     }
 
     function startJobPolling(jobId) {
       STATE.activeJobId = jobId;
-      document.getElementById('job-card').style.display = 'block';
+      const card = document.getElementById('live-study-card');
+      card.classList.add('visible');
       if (pollTimer) clearInterval(pollTimer);
       const poll = async () => {
-        try {
-          const r = await fetch(`/api/study/${encodeURIComponent(jobId)}`);
-          if (!r.ok) return;
-          const { job } = await r.json();
-          document.getElementById('job-title').textContent = `Studying: ${job.book_title}`;
-          document.getElementById('job-phase').textContent = job.phase || job.status;
-          document.getElementById('job-pct').textContent = `${job.progress_pct || 0}%`;
-          const lastLoss = (job.loss_history || []).slice(-1)[0];
-          document.getElementById('job-tps').textContent = lastLoss?.tok_sec ?? '--';
-          document.getElementById('job-log').textContent = (job.logs || []).slice(-22).join('\n');
-          document.getElementById('job-log').scrollTop = 99999;
-
-          // Update 5 pipeline boxes
-          const stepNum = parseInt((job.phase || '').match(/^(\d)\/5/)?.[1] || (job.status === 'completed' ? '6' : '1'), 10);
-          document.querySelectorAll('#job-pipeline .pipe-step').forEach(el => {
-            const n = Number(el.dataset.step);
-            el.className = 'pipe-step' + (n < stepNum ? ' done' : n === stepNum ? ' active' : '');
-          });
-
-          if (job.loss_history?.length >= 2) renderLossChart(job.loss_history);
-
-          if (job.status === 'completed' || job.status === 'failed') {
-            clearInterval(pollTimer);
-            pollTimer = null;
-            STATE.activeJobId = null;
-            await refreshStatus();
-            if (job.book_id) selectBook(job.book_id);
-          }
-        } catch (_) {}
+        const r = await fetch(`/api/study/${encodeURIComponent(jobId)}`);
+        if (!r.ok) return;
+        const { job } = await r.json();
+        document.getElementById('live-title').textContent = `Studying: ${job.book_title}`;
+        document.getElementById('live-phase').textContent = job.phase || job.status;
+        document.getElementById('live-pct').textContent = `${job.progress_pct || 0}%`;
+        document.getElementById('live-fill').style.width = `${job.progress_pct || 0}%`;
+        if (job.status === 'completed' || job.status === 'failed') {
+          clearInterval(pollTimer); pollTimer = null; STATE.activeJobId = null;
+          await refreshStatus();
+          if (job.book_id) selectBook(job.book_id);
+        }
       };
       poll();
       pollTimer = setInterval(poll, 2200);
     }
 
     async function warmupModel() {
-      const btn = document.getElementById('warmup-btn');
-      btn.disabled = true;
-      btn.textContent = 'Loading GPU...';
-      try {
-        await fetch('/api/model/warmup', { method: 'POST' });
-        await refreshStatus();
-      } finally {
-        btn.disabled = false;
-      }
+      const b = document.getElementById('warmup-btn');
+      b.disabled = true; b.textContent = 'Loading...';
+      try { await fetch('/api/model/warmup', { method: 'POST' }); await refreshStatus(); }
+      finally { b.disabled = false; }
     }
 
-    // ── Test Arena (Side-by-Side Base vs LoRA) ─────────────────────────
-    function setChatMode(mode) {
-      STATE.chatMode = mode;
-      document.getElementById('mode-weights').classList.toggle('active', mode === 'pure_weights');
-      document.getElementById('mode-vault').classList.toggle('active', mode === 'weights_plus_vault');
+    // ── Test Arena ─────────────────────────────────────────────────────
+    function setChatMode(m) {
+      STATE.chatMode = m;
+      document.getElementById('mode-weights').classList.toggle('active', m === 'pure_weights');
+      document.getElementById('mode-vault').classList.toggle('active', m === 'weights_plus_vault');
     }
-
-    function testSelectedInArena() {
+    function testInArena(bookId) {
+      closeDrawer();
       switchView('arena');
-      if (STATE.selectedId) {
-        const sel = document.getElementById('manual-lora');
-        sel.value = STATE.selectedId;
-      }
+      document.getElementById('manual-lora').value = bookId || '';
       document.getElementById('chat-input').focus();
     }
-
-    function debouncedRoutePreview() {
-      if (routeDebounce) clearTimeout(routeDebounce);
-      routeDebounce = setTimeout(updateRoutePreview, 180);
+    function debouncedRoute() {
+      if (routeTimer) clearTimeout(routeTimer);
+      routeTimer = setTimeout(updateRoutePreview, 180);
     }
-
     async function updateRoutePreview() {
       const q = document.getElementById('chat-input').value.trim();
       const box = document.getElementById('router-preview');
       if (!q) {
-        box.innerHTML = `<span style="color:var(--muted);">CPU Router Preview: type a prompt below to see which LoRA adapter wakes before generating.</span><span class="tag">0.0% casual chat wakeups</span>`;
+        box.innerHTML = `<span style="color:var(--muted);">CPU Router Preview: type any question below to see which LoRA wakes before generating.</span><span class="tag">0.0% casual wakeups</span>`;
         return;
       }
       const manual = document.getElementById('manual-lora').value;
       if (manual) {
-        box.innerHTML = `<span>Manual Override: waking <strong style="color:var(--emerald);">${esc(manual)}</strong> (100%)</span><span class="tag int8">Pinned LoRA</span>`;
+        box.innerHTML = `<span>Pinned LoRA: <strong style="color:var(--emerald-bright);">${esc(manual)}</strong></span><span class="tag int8">Manual</span>`;
         return;
       }
-      try {
-        const r = await fetch('/api/route/preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q }),
-        });
-        const d = await r.json();
-        const active = d.active_lobes || [];
-        if (!active.length) {
-          box.innerHTML = `<span>CPU Router (${d.route_ms} ms): <strong style="color:var(--blue);">0 LoRAs woken</strong> — staying on Frozen Base Model</span><span class="tag">Base Only</span>`;
-        } else {
-          const pills = active.map(a => `<span class="tag int8">${esc(a.book_id)} (${Math.round(a.weight * 100)}%)</span>`).join(' ');
-          box.innerHTML = `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span>CPU Router (${d.route_ms} ms) will wake:</span> ${pills}</div><span class="tag int8">${esc(d.mode)}</span>`;
-        }
-      } catch (_) {}
+      const r = await fetch('/api/route/preview', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q }),
+      });
+      const d = await r.json();
+      const act = d.active_lobes || [];
+      box.innerHTML = act.length
+        ? `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><span>CPU Router (${d.route_ms} ms) wakes:</span> ${act.map(a => `<span class="tag int8">${esc(a.book_id)} (${Math.round(a.weight * 100)}%)</span>`).join('')}</div><span class="tag int8">${esc(d.mode)}</span>`
+        : `<span>CPU Router (${d.route_ms} ms): <strong style="color:var(--blue-bright);">0 LoRAs woken</strong> — staying on Frozen Base Model</span><span class="tag">Base Only</span>`;
     }
-
-    function fillAndSend(text) {
-      document.getElementById('chat-input').value = text;
+    function fillAndSend(txt) {
+      document.getElementById('chat-input').value = txt;
       updateRoutePreview();
       sendChat();
     }
-
     async function sendChat() {
-      const input = document.getElementById('chat-input');
-      const msg = input.value.trim();
+      const inp = document.getElementById('chat-input');
+      const msg = inp.value.trim();
       if (!msg) return;
-      input.value = '';
-
+      inp.value = '';
       const feed = document.getElementById('chat-feed');
-      const compareBase = document.getElementById('compare-base').checked;
+      const cmp = document.getElementById('compare-base').checked;
       const manual = document.getElementById('manual-lora').value;
 
-      const turn = document.createElement('div');
-      turn.className = 'msg-turn';
-      turn.innerHTML = `
-        <div class="user-bubble">${esc(msg)}</div>
-        <div class="compare-grid ${compareBase ? '' : 'single'}">
-          ${compareBase ? `<div class="answer-card"><div class="answer-head"><span>Frozen Base Model</span><span class="tag">0 LoRAs · 0% RAG</span></div><div class="answer-body" style="color:var(--muted);">Generating baseline...</div></div>` : ''}
-          <div class="answer-card lora"><div class="answer-head"><span style="color:var(--emerald);">Living Mind (${STATE.chatMode === 'pure_weights' ? '0% RAG · LoRA Weights' : 'LoRA + Quote Vault'})</span><span class="tag int8">Routing &amp; Hot-Swapping...</span></div><div class="answer-body" style="color:var(--muted);">Waking matching LoRA on GPU...</div></div>
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
+      wrap.innerHTML = `
+        <div class="user-msg">${esc(msg)}</div>
+        <div class="split-answers ${cmp ? '' : 'single'}">
+          ${cmp ? `<div class="ans-card"><div class="ans-head"><span>Frozen Base Model</span><span class="tag">0 LoRAs · 0% RAG</span></div><div class="ans-body" style="color:var(--muted);">Generating...</div></div>` : ''}
+          <div class="ans-card mod"><div class="ans-head"><span style="color:var(--emerald-bright);">Living Mind</span><span class="tag int8">Waking LoRA...</span></div><div class="ans-body" style="color:var(--muted);">Generating...</div></div>
         </div>`;
-      feed.appendChild(turn);
+      feed.appendChild(wrap);
       feed.scrollTop = feed.scrollHeight;
 
       const btn = document.getElementById('send-btn');
       btn.disabled = true;
       try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const r = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            message: msg,
-            mode: STATE.chatMode,
-            compare_base: compareBase,
-            manual_lobe_weights: manual ? { [manual]: 1.0 } : null,
-            max_tokens: 280,
-            temp: 0.1,
+            message: msg, mode: STATE.chatMode, compare_base: cmp,
+            manual_lobe_weights: manual ? { [manual]: 1.0 } : null, max_tokens: 280, temp: 0.1,
           }),
         });
-        const data = await res.json();
-        const active = data.route?.active_lobes || [];
-        const activePills = active.length
-          ? active.map(a => `<span class="tag int8">${esc(a.book_id)} (${Math.round(a.weight * 100)}%)</span>`).join(' ')
-          : `<span class="tag">0 LoRAs woken (Base)</span>`;
+        const d = await r.json();
+        const act = d.route?.active_lobes || [];
+        const pills = act.length ? act.map(a => `<span class="tag int8">${esc(a.book_id)} (${Math.round(a.weight * 100)}%)</span>`).join(' ') : `<span class="tag">0 LoRAs woken</span>`;
+        const swapMs = d.learned?.swap_info?.swap_ms ?? 0;
 
-        const baseHtml = compareBase && data.base_comparison ? `
-          <div class="answer-card">
-            <div class="answer-head">
-              <span>Frozen Base Model</span>
-              <span class="tag">0 LoRAs · 0% RAG</span>
-            </div>
-            <div class="answer-body">${esc(data.base_comparison.text || '')}</div>
-            <div class="answer-foot">
-              <span>Gen: ${data.base_comparison.elapsed_s != null ? data.base_comparison.elapsed_s + 's' : '--'}</span>
-              <span>${data.base_comparison.tok_per_s != null ? data.base_comparison.tok_per_s + ' tok/s' : '--'}</span>
-            </div>
+        const left = cmp && d.base_comparison ? `
+          <div class="ans-card">
+            <div class="ans-head"><span>Frozen Base Model</span><span class="tag">0 LoRAs · 0% RAG</span></div>
+            <div class="ans-body">${esc(d.base_comparison.text || '')}</div>
+            <div class="ans-foot"><span>Gen: ${d.base_comparison.elapsed_s ?? '--'}s</span><span>${d.base_comparison.tok_per_s ?? '--'} tok/s</span></div>
           </div>` : '';
-
-        const swapMs = data.learned?.swap_info?.swap_ms ?? data.learned?.swap_ms ?? 0;
-        const loraHtml = `
-          <div class="answer-card lora">
-            <div class="answer-head">
-              <span style="color:var(--emerald);">Living Mind (${data.mode === 'pure_weights' ? '0% RAG · Pure Weights' : 'LoRA + Vault'})</span>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">${activePills}</div>
-            </div>
-            <div class="answer-body">${esc(data.learned?.text || '')}</div>
-            <div class="answer-foot">
-              <span>Router: ${data.route?.route_ms ?? 0} ms CPU</span>
-              <span>Swap: ${swapMs} ms</span>
-              <span>Gen: ${data.learned?.elapsed_s != null ? data.learned.elapsed_s + 's' : '--'}</span>
-              <span>${data.learned?.tok_per_s != null ? data.learned.tok_per_s + ' tok/s' : '--'}</span>
-            </div>
+        const right = `
+          <div class="ans-card mod">
+            <div class="ans-head"><span style="color:var(--emerald-bright);">Living Mind (${d.mode === 'pure_weights' ? '0% RAG · Pure Weights' : 'LoRA + Vault'})</span><div style="display:flex; gap:5px;">${pills}</div></div>
+            <div class="ans-body">${esc(d.learned?.text || '')}</div>
+            <div class="ans-foot"><span>Router: ${d.route?.route_ms ?? 0} ms CPU</span><span>Swap: ${swapMs} ms</span><span>Gen: ${d.learned?.elapsed_s ?? '--'}s</span><span>${d.learned?.tok_per_s ?? '--'} tok/s</span></div>
           </div>`;
-
-        turn.querySelector('.compare-grid').innerHTML = baseHtml + loraHtml;
+        wrap.querySelector('.split-answers').innerHTML = left + right;
         feed.scrollTop = feed.scrollHeight;
-      } catch (e) {
-        turn.querySelector('.compare-grid').innerHTML = `<div class="answer-card"><div class="answer-body" style="color:var(--rose);">Error: ${esc(e.message)}</div></div>`;
-      } finally {
-        btn.disabled = false;
-      }
+      } finally { btn.disabled = false; }
     }
 
     refreshStatus();
