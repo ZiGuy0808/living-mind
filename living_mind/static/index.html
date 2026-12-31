@@ -771,7 +771,7 @@
 
       <div class="pill-nav">
         <button class="active" id="tab-drop" onclick="switchView('drop')">Drop Book</button>
-        <button id="tab-arena" onclick="switchView('arena')">Test (0% RAG)</button>
+        <button id="tab-arena" onclick="switchView('arena')">Test (No RAG)</button>
       </div>
 
       <div class="hdr-right">
@@ -787,8 +787,8 @@
     <main class="view active" id="view-drop">
       <div class="drop-stage">
         <div class="stage-title">
-          <h1>Drop a book to teach your LLM.</h1>
-          <p>Trains an isolated 3.44 MB INT8 LoRA locally on your Mac — zero RAG, zero forgetting.</p>
+          <h1>Drop a book. No RAG.</h1>
+          <p>Trains an isolated 3.44 MB INT8 LoRA directly into modular weights on your Mac — zero forgetting.</p>
         </div>
 
         <input type="file" id="file-input" accept=".pdf,.txt,.md" hidden />
@@ -819,7 +819,7 @@
             <button class="glass-btn" onclick="loadSample('chronicles_of_aethelgard.txt')">Try Sample Book</button>
             <label class="calm-toggle">
               <input type="checkbox" id="auto-study" checked />
-              Auto-train + 0% RAG exam
+              Auto-train + No-RAG exam
             </label>
           </div>
 

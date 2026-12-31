@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/APPLE_SILICON-MLX-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="Apple Silicon MLX" />
+  <img src="https://img.shields.io/badge/NO_RAG-PURE_WEIGHTS-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="No RAG Pure Weights" />
+  <img src="https://img.shields.io/badge/APPLE_SILICON-MLX-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="Apple Silicon MLX" />
   <img src="https://img.shields.io/badge/ADAPTERS-3.44_MB_INT8-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="3.44 MB INT8" />
   <img src="https://img.shields.io/badge/ROUTER-0.054_MS_CPU-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="0.054 ms CPU Router" />
   <img src="https://img.shields.io/badge/FORGETTING-0.0%25-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="0% Forgetting" />
-  <img src="https://img.shields.io/badge/LICENSE-MIT-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="MIT License" />
 </p>
 
 <p align="center">
@@ -20,9 +20,9 @@
 
 ---
 
-# Drop any book. Teach your local LLM.
+# Drop any book. Teach your local LLM — no RAG.
 
-**Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA locally, passes a closed-book quiz (`0%` RAG), and never forgets older books.**
+**Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA directly into modular weights, passes a closed-book quiz with NO RAG, and never forgets older books.**
 
 Most local AI setups force a bad tradeoff: paste chunks into the prompt every turn (RAG), or fine-tune the whole model and watch it forget everything else. **Living Mind** brings **Modular Intelligence** to local models: your base model stays **100% frozen**, and every book, subject, or skill lives in its own isolated **`3.44 MB` INT8 LoRA** sitting asleep on SSD (`0 MB` RAM). When you ask a question, a fast CPU router wakes only the matching LoRA(s) and hot-swaps them in milliseconds — waking **zero LoRAs** on normal chat like `"hi"`.
 
