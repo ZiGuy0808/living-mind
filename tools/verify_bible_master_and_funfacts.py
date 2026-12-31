@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -21,7 +22,7 @@ def main() -> None:
     trivia = verify_trivia_in_kjv(books)
     shard_ids = [s[0] for s in SHARD_BOOK_RANGES]
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
 
     # 1) Re-merge 6 ALREADY-SEALED Bible cartridges with Spectral-Capped Balanced-KnOTS vs Average
     k_spec = compress_book_shards_knots(shard_ids, "kjv_master_spectral_r32", target_rank=32, merge_mode="balanced_sqrt")

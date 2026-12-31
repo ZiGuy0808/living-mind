@@ -4,7 +4,7 @@ from mathutils import Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 NAME = 'modern_glass_office_desk'
-OUT_DIR = Path('/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs')
+OUT_DIR = Path('$LIVING_MIND_ROOT/data_factory/gaming_aaa/deepseek_props/outputs')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 def mat(name, color, rough, metal, emit=None, estr=0.0):

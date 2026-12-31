@@ -10,7 +10,7 @@ from living_mind.config import StudyConfig
 from living_mind.daemon import EpisodicForgeQueue
 from living_mind.gpu_lease import OneModelGPULease
 
-MODELCTL = Path("/Users/ziongreen/modelctl")
+MODELCTL = Path(os.environ.get("MODELCTL_PATH", str(Path.home() / "modelctl")))
 
 
 def _modelctl(cmd: str) -> tuple[bool, str]:
@@ -54,7 +54,7 @@ def main() -> None:
         from living_mind.vault import ExactVault
 
         vault = ExactVault()
-        model_id = os.environ.get("LIVING_MIND_MODEL", "/Users/ziongreen/splash-models/unbound-mlx-4bit")
+        model_id = os.environ.get("LIVING_MIND_MODEL", "mlx-community/Qwen3.5-4B-MLX-4bit")
         brain = LivingBrain(model_id)
         eng = StudyEngine(vault, brain)
 

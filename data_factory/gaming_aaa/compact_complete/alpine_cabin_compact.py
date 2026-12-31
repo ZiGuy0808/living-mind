@@ -3,7 +3,7 @@ from pathlib import Path
 from mathutils import Vector, Matrix
 
 NAME = "alpine_cabin_compact"
-OUT_DIR = Path('/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/compact_complete/outputs')
+OUT_DIR = Path('$LIVING_MIND_ROOT/data_factory/gaming_aaa/compact_complete/outputs')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene

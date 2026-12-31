@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import argparse
@@ -526,7 +527,7 @@ def main() -> None:
     from living_mind.vault import ExactVault
 
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
 
     # 1) BEFORE Baseline on Base Qwen4-35B (0% RAG, closed-book!)
     print("\n=== BIBLE STAGE 1: BEFORE BASELINE ON BASE QWEN4-35B (20 HARD OBSCURE KJV TRIVIA) ===", flush=True)

@@ -209,7 +209,7 @@ def _spawn_sleep_worker() -> dict[str, Any]:
         env = os.environ.copy()
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
         env["LIVING_MIND_DATA"] = str(DATA_DIR)
-        env.setdefault("LIVING_MIND_MODEL", "/Users/ziongreen/splash-models/unbound-mlx-4bit")
+        env.setdefault("LIVING_MIND_MODEL", os.environ.get("LIVING_MIND_MODEL", "mlx-community/Qwen3.5-4B-MLX-4bit"))
         log_f = open(log_path, "a", encoding="utf-8")
         _worker_proc = subprocess.Popen(
             [sys.executable, str(worker_script)],
@@ -424,6 +424,29 @@ def verify_quotes(req: VerifyQuotesReq):
     return {"elapsed_ms": ms, "verified": verified, "total": len(checks), "checks": checks}
 
 
+_SAFE_LOBE_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
+_ALLOWED_DOC_EXTS = {".txt", ".md", ".markdown", ".pdf", ".rst", ".csv", ".json", ".jsonl"}
+_BLOCKED_PATH_PARTS = {".ssh", ".aws", ".gnupg", ".kube", ".config", "Keychains", "etc", "private"}
+
+
+def _validate_lobe_id(lobe_id: str) -> str:
+    lid = (lobe_id or "").strip()
+    if not _SAFE_LOBE_ID_RE.match(lid) or ".." in lid:
+        raise HTTPException(status_code=400, detail="Invalid lobe_id format.")
+    return lid
+
+
+def _validate_doc_path(raw_path: str) -> Path:
+    fp = Path(raw_path).expanduser().resolve()
+    if not fp.exists() or not fp.is_file():
+        raise HTTPException(status_code=404, detail=f"File not found: {fp.name}")
+    if fp.name.startswith(".env") or fp.suffix.lower() not in _ALLOWED_DOC_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type '{fp.suffix}'. Allowed: {sorted(_ALLOWED_DOC_EXTS)}")
+    if any(part in _BLOCKED_PATH_PARTS for part in fp.parts):
+        raise HTTPException(status_code=403, detail="Access to sensitive system or credential directories is blocked.")
+    return fp
+
+
 @app.post("/api/memorize")
 def memorize(req: MemorizeReq):
     t0 = time.perf_counter()
@@ -432,9 +455,7 @@ def memorize(req: MemorizeReq):
     title = req.title.strip()
 
     if req.file_path.strip():
-        fp = Path(req.file_path.strip()).expanduser()
-        if not fp.exists() or not fp.is_file():
-            raise HTTPException(status_code=404, detail=f"File not found: {fp}")
+        fp = _validate_doc_path(req.file_path.strip())
         raw_text = extract_text_from_file(fp)
         source_name = fp.name
         if not title:
@@ -482,6 +503,7 @@ def memorize(req: MemorizeReq):
 
 @app.post("/api/lobes/{lobe_id}/update")
 def update_lobe(lobe_id: str, req: UpdateLobeReq):
+    lobe_id = _validate_lobe_id(lobe_id)
     with _state_lock:
         pinned = set(_bridge_state.get("pinned_lobes", []))
         disabled = set(_bridge_state.get("disabled_lobes", []))
@@ -525,6 +547,7 @@ def update_lobe(lobe_id: str, req: UpdateLobeReq):
 
 @app.post("/api/lobes/{lobe_id}/study")
 def queue_lobe_study(lobe_id: str, run_now: bool = True):
+    lobe_id = _validate_lobe_id(lobe_id)
     b = vault.get_book(lobe_id)
     if not b:
         raise HTTPException(status_code=404, detail=f"Book/lobe not found in Vault: {lobe_id}")
@@ -536,12 +559,14 @@ def queue_lobe_study(lobe_id: str, run_now: bool = True):
 
 @app.delete("/api/lobes/{lobe_id}")
 def delete_lobe(lobe_id: str):
+    lobe_id = _validate_lobe_id(lobe_id)
     try:
         vault.delete_book(lobe_id)
     except Exception:
         pass
-    ldir = LOBES_DIR / lobe_id
-    if ldir.exists():
+    base_resolved = LOBES_DIR.resolve()
+    ldir = (LOBES_DIR / lobe_id).resolve()
+    if ldir != base_resolved and ldir.is_relative_to(base_resolved) and ldir.exists():
         shutil.rmtree(ldir, ignore_errors=True)
     with _state_lock:
         _bridge_state["pinned_lobes"] = [x for x in _bridge_state.get("pinned_lobes", []) if x != lobe_id]

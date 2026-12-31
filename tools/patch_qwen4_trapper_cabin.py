@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -32,7 +33,7 @@ def main() -> None:
     sc_cab = score_blender_aaa_structure(code, vr_cab)
     print(f"[Trapper Cabin Start] score={sc_cab['score']}/100 | blender_ok={vr_cab['blender_ok']} | err={vr_cab['error'][:180]}", flush=True)
 
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     for step in range(1, 7):
         if vr_cab["blender_ok"] and sc_cab["score"] >= 85:
             break

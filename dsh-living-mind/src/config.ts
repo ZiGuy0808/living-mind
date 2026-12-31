@@ -1,3 +1,5 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import Schema from '@deepseek-ai/schemastery'
 
 export interface LivingMindConfigValues {
@@ -9,7 +11,7 @@ export interface LivingMindConfigValues {
   readonly dataDir: string
 }
 
-export const DEFAULT_LIVING_MIND_DIR = '/Users/ziongreen/.gemini/antigravity/scratch/living-mind'
+export const DEFAULT_LIVING_MIND_DIR = process.env.LIVING_MIND_DIR || join(homedir(), 'living-mind')
 export const DEFAULT_DATA_DIR = 'data_qwen4'
 export const DEFAULT_BRIDGE_PORT = 8788
 

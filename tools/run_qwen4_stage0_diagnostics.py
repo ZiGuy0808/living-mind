@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -28,7 +29,7 @@ Return ONLY a single ```python ... ``` block."""
 
 
 def main() -> None:
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
 
     # 1) Base Qwen4-35B-A3B Diagnostic on Unseen AAA Blender Cabin
     print("=== DIAGNOSTIC 1: BASE QWEN4-35B ON UNSEEN AAA BLENDER CABIN ===", flush=True)

@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -260,7 +261,7 @@ def train_chess_critic_lobe(brain: LivingBrain, vault: ExactVault, iters: int = 
 
 def main() -> None:
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     arena = ChessArena(brain)
     eval_24 = json.loads((CHESS_FACTORY_DIR / "puzzles_eval_24.json").read_text())
 

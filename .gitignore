@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 .venv/
+node_modules/
+dsh-living-mind/lib/
+dsh-living-mind/lib-raw/
 __pycache__/
 *.pyc
 *.pyo
@@ -11,6 +14,9 @@ build/
 data/
 data_qwen4/
 .DS_Store
+*.log
+*.pem
+*.key
 *.db
 *.db-shm
 *.db-wal

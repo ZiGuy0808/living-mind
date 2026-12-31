@@ -5,7 +5,7 @@ from mathutils import Vector, Matrix
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 NAME = 'scifi_hologram_console'
-OUT_DIR = Path('/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs')
+OUT_DIR = Path('$LIVING_MIND_ROOT/data_factory/gaming_aaa/deepseek_props/outputs')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # ---------- Materials ----------

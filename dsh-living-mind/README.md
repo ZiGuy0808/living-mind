@@ -4,7 +4,7 @@ Native **DeepSeek Harness (DSH)** Cordis plugin for **Living Mind V3** — givin
 
 ## Architecture (Zero GPU Conflict · Strict One-Model-at-a-Time)
 - **Always-On CPU Bridge (`living_mind/dsh_bridge.py` on `127.0.0.1:8788`, `0.0 GB` GPU RAM):** Auto-spawned and supervised by `dsh-living-mind` whenever DeepSeek Harness starts. Serves all sealed cartridges, HippoRAG 2 Vault search, exact quote verification, auto-memorize detection, and durable SQLite WAL sleep queue with **zero GPU memory overhead** alongside Splash (`:8000`) or Strata (`:8080`).
-- **One-Model GPU Sleep Worker (`tools/dsh_sleep_worker.py`):** When queued books/notes are ready to train into `12.76 MB` cartridges, coordinates cleanly via `/Users/ziongreen/modelctl stop` → trains isolated Qwen 4 MLX cartridge (`0.0%` forgetting) → flushes Metal cache → restarts `/Users/ziongreen/modelctl splash`.
+- **One-Model GPU Sleep Worker (`tools/dsh_sleep_worker.py`):** When queued books/notes are ready to train into `12.76 MB` cartridges, coordinates cleanly via `~/modelctl stop` → trains isolated Qwen 4 MLX cartridge (`0.0%` forgetting) → flushes Metal cache → restarts `~/modelctl splash`.
 
 ## Surfaces Installed in DeepSeek Harness
 1. **Left Sidebar + Living Mind Hub (`sidebar.panellist` + `main`, id `living-mind`):**

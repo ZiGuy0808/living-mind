@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -34,7 +35,7 @@ def _save_summary(data: dict[str, Any]) -> None:
 def main() -> None:
     t_all = time.perf_counter()
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     summary: dict[str, Any] = json.loads(SUMMARY_PATH.read_text()) if SUMMARY_PATH.exists() else {"subjects": {}}
     eval_n = 40  # 40 untouched hard questions x 4 subjects = 160 untouched college exam items!
 

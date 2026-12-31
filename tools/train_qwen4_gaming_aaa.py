@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -655,7 +656,7 @@ def evaluate_after_unseen_structures(brain: LivingBrain) -> dict[str, Any]:
 
 def main() -> None:
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     m_builder = train_aaa_builder_lobe(brain, vault, iters=24)
     m_critic = train_aaa_critic_lobe(brain, vault, iters=24)
     eval_res = evaluate_after_unseen_structures(brain)

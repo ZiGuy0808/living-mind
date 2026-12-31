@@ -32,7 +32,7 @@ This folder holds our **model-agnostic, execution-verified reusable datasets, ge
 PYTHONPATH=. .venv/bin/python tools/build_deepseek_props.py
 
 # 2. Run Base Qwen 4 35B Stage 0 Diagnostics (Blender Cabin + Stockfish Chess)
-PYTHONPATH=. LIVING_MIND_DATA=data_qwen4 LIVING_MIND_MODEL=/Users/ziongreen/splash-models/unbound-mlx-4bit \
+PYTHONPATH=. LIVING_MIND_DATA=data_qwen4 LIVING_MIND_MODEL=$LIVING_MIND_MODEL \
   .venv/bin/python tools/run_qwen4_stage0_diagnostics.py
 
 # 3. Harvest any Antigravity subagent transcript into lm_trace_v1 JSONL

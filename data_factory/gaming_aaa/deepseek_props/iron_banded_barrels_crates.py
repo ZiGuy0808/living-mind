@@ -4,7 +4,7 @@ from mathutils import Vector, Euler
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 NAME = "iron_banded_barrels_crates"
-OUT_DIR = Path("/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs")
+OUT_DIR = Path("$LIVING_MIND_ROOT/data_factory/gaming_aaa/deepseek_props/outputs")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 rng = random.Random(11)
 

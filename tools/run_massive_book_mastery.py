@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -209,7 +210,7 @@ def train_temporal_override_lobe(
 
 def main() -> None:
     vault = ExactVault()
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     eng = StudyEngine(vault, brain)
     router = GuardedLobeRouter(vault)
     exam = json.loads((KNOWLEDGE_DIR / "codex_of_valdris_exam.json").read_text())

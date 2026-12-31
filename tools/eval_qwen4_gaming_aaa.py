@@ -1,3 +1,4 @@
+import os
 from __future__ import annotations
 
 import json
@@ -38,7 +39,7 @@ def _extract_python(text: str) -> str:
 
 
 def main() -> None:
-    brain = LivingBrain("/Users/ziongreen/splash-models/unbound-mlx-4bit")
+    brain = LivingBrain(os.environ.get("LIVING_MIND_MODEL", str(Path.home() / "splash-models" / "unbound-mlx-4bit")))
     tests = [
         (
             "after_trapper_cabin",

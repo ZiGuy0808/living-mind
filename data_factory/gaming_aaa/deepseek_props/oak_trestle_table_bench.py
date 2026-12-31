@@ -2,7 +2,7 @@ import bpy, bmesh, math, json
 from pathlib import Path
 
 NAME = 'oak_trestle_table_bench'
-OUT_DIR = Path('/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_factory/gaming_aaa/deepseek_props/outputs')
+OUT_DIR = Path('$LIVING_MIND_ROOT/data_factory/gaming_aaa/deepseek_props/outputs')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
