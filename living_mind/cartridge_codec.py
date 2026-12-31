@@ -272,6 +272,7 @@ def merge_cartridges_knots_ties_fast(
     density: float = 0.55,
     r_cap: int = 36,
     base_scale: float = 2.0,
+    norm_balance: bool = True,
 ) -> tuple[list[tuple[str, Any]], int]:
     """
     Fast Core-Space KnOTS (QR-SVD) + TIES Merger for K >= 4 simultaneous cartridges (~20-40 ms CPU!).
@@ -327,6 +328,17 @@ def merge_cartridges_knots_ties_fast(
             rb_i = R_B_all[:, col : col + ri]
             col += ri
             cores.append((al * sc) * (ra_i @ rb_i.T))
+
+        # 2b. Norm-Balanced KnOTS (equalize per-cartridge Frobenius norms so no adapter starves others)
+        if norm_balance and len(cores) >= 2:
+            norms = [float(np.linalg.norm(C)) for C in cores]
+            pos_norms = [n for n in norms if n > 1e-8]
+            if pos_norms:
+                med_norm = float(np.median(pos_norms))
+                cores = [
+                    C * (med_norm / n) if n > 1e-8 else C
+                    for C, n in zip(cores, norms)
+                ]
 
         # 3. TIES Trim + Sign Election + Disjoint Merge in R x R core space
         trimmed = []

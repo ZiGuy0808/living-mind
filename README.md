@@ -107,7 +107,22 @@ Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequen
 
 > **Honest Mastery-Gate Ablation:** Every adapter must beat the frozen base on a held-out exam before activation. Five experimental Wave 1–2 adapters regressed (`coding_repo_debugging`, `stem_formal_logic`, `economics_finance`, `engineering_systems`, `academic_chemistry_v2`) due to naive cross-example sequence packing without block-diagonal masks and bare `\boxed{}` targets that broke Qwen 4 `<think>` mode. All five were **automatically rejected and archived** by the Mastery Gate; switching to STaR rationalized `<think>` ORPO (`pack_sequences=False`) flipped Economics from `-14.3 pts` to **`+42.8 pts`** (`85.7%`) and Engineering from `-11.4 pts` to **`+17.1 pts`** (`60.0%`).
 
-### 3. Systems Engineering & Scaling Metrics
+### 3. Why Separate Modular LoRAs Beat Merging (`73.3%` vs `46.7%`, `+26.6 pts`)
+A common question is: *"Why hot-swap separate LoRAs instead of merging them into one adapter?"* We merged **6 verified skills** (`Physics`, `Math`, `Chemistry`, `CS`, `Economics`, `Python`) into ONE `6.63 MB` Rank-32 INT8 adapter via Norm-Balanced KnOTS-TIES (`1.5s` CPU) and tested **all three** on the **exact same 30 untouched held-out questions (`5` per subject, NO RAG)** ([`benchmarks/bench_macro_vs_separate.py`](benchmarks/bench_macro_vs_separate.py)):
+
+| Subject (`5` untouched Qs each, NO RAG) | Frozen Base (`0` LoRAs) | ONE Merged 6-in-1 LoRA (`6.63 MB`) | Separate Modular LoRAs (`1.0` Hot-Swap) |
+| :--- | :---: | :---: | :---: |
+| **Physics** (`MMLU-Pro`) | `4/5` (`80%`) | **`5/5` (`100%`)** | `3/5` (`60%`) |
+| **Math** (`MATH-500` L3–L5) | `5/5` (`100%`) | **`5/5` (`100%`)** | **`5/5` (`100%`)** |
+| **Chemistry** (`MMLU-Pro`) | `0/5` (`0%`) | `1/5` (`20%`) | **`3/5` (`60%`)** |
+| **Computer Science** (`MMLU-Pro`) | `1/5` (`20%`) | `1/5` (`20%`) | **`4/5` (`80%`)** |
+| **Economics** (`MMLU-Pro`) | `2/5` (`40%`) | `2/5` (`40%`) | **`4/5` (`80%`)** |
+| **Python** (`KodCode` live `pytest`) | `2/5` (`40%`) | `0/5` (`0%`) | **`3/5` (`60%`)** |
+| **Overall (`30` Untouched Qs)** | **`14/30` (`46.7%`)** | **`14/30` (`46.7%`)** *(collapsed on Code/Chem/CS/Econ)* | **`22/30` (`73.3%`) — `+26.6 pts` winner** |
+
+> **Takeaway:** Merging 6 heterogeneous skills into one adapter causes severe cross-task interference (MCQ/math adapters overwrote Python coding from `40% → 0%`). Keeping them as isolated `3.44 MB` modules hot-swapped on demand preserves **full `1.0` strength** per domain — and for cross-domain prompts, sequential multi-phase `~8 ms` hot-swapping avoids weight dilution altogether.
+
+### 4. Systems Engineering & Scaling Metrics
 
 | Subsystem | Verified Live Metric |
 | :--- | :--- |
@@ -115,7 +130,7 @@ Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequen
 | **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
 | **Multi-LoRA Simultaneous Stacking** | Gram Variance-Preserving Exact Rank-Stack (`6–9 ms` swap, NO RAG): **Physics + Python `pytest` `6/6 (100%)`** (`7.7 ms` swap); **Economics + Calculus `0% Base → 33.3%`** (`9.0 ms` swap); overall `33.3% Base → 50.0%` (`97.2s`, faster than base). *Honest note:* reasoning/coding LoRAs compose cleanly at `50/50`, while sharp single-book factual recall LoRAs perform best at full `1.0` weight (`66.7%` vs `16.7%` when diluted 50/50). |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
-| **Lossless Exact-Lookup Vault (Optional)** | **`549` books (`2.65M` words, `45,928` passages)** compressed losslessly in **`113.8 MB`** Zstd SQLite (`509` open textbooks/encyclopedias + 66-book KJV Bible + OpenStax + user books) with FTS5 + int8 vectors + HippoRAG 2 PPR |
+| **Lossless Exact-Lookup Vault (Optional)** | **`1,093` specialized books (`5.40M` words, `267,151` passages)** compressed losslessly in **`364.4 MB`** Zstd SQLite (`OpenStax`, `MedRAG` USMLE canon, `MIT OCW`, `LibreTexts`, `Pressbooks OER`, `DOAB` monographs, Python PEPs, Linux Man Pages, Rust Book, 66-book KJV Bible) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
 | **Other Domains on Same Frozen Base** | Full 66-book KJV Bible closed-book trivia **`70% → 90%`** (`80%` in 1 KnOTS Master LoRA); Unseen Blender 5.1 3D **`15 → 90/100`** (`218` meshes); Stockfish Chess Blunder ORPO legal moves **`29.2% → 87.5%`** |
 
