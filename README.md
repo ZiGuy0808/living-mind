@@ -1,37 +1,77 @@
-# Living Mind V4
+# Living Mind
 
-**Plug-in `3.44 MB` INT8 neural cartridges ("lobes") + `1.04 MB` Rank-4 Critics + 509-Book Lossless World Knowledge Vault for Apple Silicon MLX — zero catastrophic forgetting.**
+**Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA locally, passes a closed-book quiz (`0%` RAG), and never forgets older books.**
 
-Instead of overwriting your base model every time it learns a textbook, codebase, or skill, Living Mind keeps the base model **100% frozen**. Every subject, skill, or critic mindset lives in its own isolated **`3.44 MB` INT8** (or **`1.04 MB` Rank-4**) LoRA cartridge asleep on SSD (`0 MB` RAM). When you ask a question, a **3-Layer 500-Cartridge CPU Router** (`0.054 ms` p50 at 500 cartridges, `0.0%` false wakeups on casual chat) wakes only the 1–3 cartridges you need and hot-swaps them in `~9 ms`.
+Most local AI setups force a bad tradeoff: paste chunks into the prompt every turn (RAG), or fine-tune the whole model and watch it forget everything else. **Living Mind** keeps your base model **100% frozen** and gives every book, subject, or skill its own isolated **`3.44 MB` INT8 LoRA** sitting asleep on SSD (`0 MB` RAM). When you ask a question, a fast CPU router wakes only the matching LoRA(s) and hot-swaps them in milliseconds — waking **zero LoRAs** on normal chat like `"hi"`.
+
+<p align="center">
+  <img src="docs/screenshots/01_book_studio.png" alt="Living Mind Book Studio — Drag-and-drop PDF/TXT training, 0% RAG closed-book proof, live loss curve, and per-layer LoRA weight X-ray" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/02_test_arena_side_by_side.png" alt="Living Mind Test Arena — Side-by-side Frozen Base Model vs Isolated LoRA (0% RAG) with live CPU Router preview" width="100%" />
+</p>
 
 ---
 
-## Verified Live Results (Apple M1 Max 64 GB · Qwen 4 35B-A3B 4-bit MLX)
+## Plug-and-Play Quick Start (Apple Silicon Mac)
 
-All benchmarks measured locally on one Mac (`0` cloud teacher calls at inference, `0%` RAG, `0` tools unless noted, strictly 13-gram deduplicated against held-out exams).
+Requires **macOS on Apple Silicon (M1 / M2 / M3 / M4)** and Python `3.12+`.
 
-### 1. V4 Core Engine & 500-Cartridge Scaling Upgrades
-- **Per-Channel INT8 Cartridge Codec (`living_mind/cartridge_codec.py`)**: Shrinks Rank-16 cartridges **`12.76 MB → 3.44 MB` (`3.7×` smaller!)** and Rank-4 Critics to **`1.04 MB`** with **`0.71 ms` unpack** and **zero accuracy tax** (`academic_math_v2` `3.44 MB` INT8 matched FP16 V1 at exact **`70.0%`** on `MATH-500` L3–L5 while running `29%` faster).
-- **3-Layer 500-Cartridge Router (`living_mind/router.py`, `benchmarks/bench_router_500.py`)**: Stage-0 Explicit Null/Casual Gate + Okapi BM25 + `M=8` Multi-Prototypes + Arrow–LoGo Spectral Signatures → **`100.0%` Recall@1**, **`100.0%` Recall@3**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning!"`, `"write a polite thank you email"`), **`0.054 ms` CPU p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 cartridges!
-- **Simultaneous Multi-Cartridge Composition**: Gram Variance-Preserving scaling + Fast Core-Space KnOTS+TIES (`6` cartridges merged in `1.2s` CPU).
-- **World Knowledge Lossless Vault (`tools/build_world_knowledge_vault.py`)**: Streamed and Zstd-indexed **`509` full open textbooks & reference volumes** (`159` LibreTexts + `200` Pressbooks + `150` Wikimedia = **`1,650,271` words, `19,275` passages**) in **`74.09 MB`** on SSD (`~2.61M` total lossless words across `540+` books with KJV Bible + OpenStax).
-- **Two-Hat Solver ⇄ Critic Mode (`living-mind-two-hat` on `:8791/v1`)**: Fast Solver → `9 ms` swap to `1.04 MB` INT8 Rank-4 Critic → Surgical Fix, wired directly into DeepSeek Harness alongside `living-mind-auto`, `living-mind-auto-rag`, and `living-mind-base`.
+```bash
+git clone https://github.com/ZiGuy0808/living-mind.git
+cd living-mind
+./start.sh
+```
 
-### 2. Wave 4 STaR Self-Play + Rationalized ORPO (`5 × 3.44 MB` INT8 · `175` Untouched `MMLU-Pro` Qs)
-Trained via **STaR Self-Play + Rationalized On-Policy ORPO** (`pack_sequences=False`, real `<think>` chains, `5–7 min` per cartridge on M1 Max) — **5/5 verified wins, zero losses**:
+`./start.sh` creates `.venv`, installs dependencies, and opens **Living Mind Book Studio** in your browser (`http://127.0.0.1:8787`):
+1. **Drop any `.pdf`, `.txt`, or `.md`** (or click **Try Sample: Aethelgard** to test an unseen book immediately).
+2. Watch the base model take a **`0%` RAG Pre-Test** (`0%`), train an isolated **`3.44 MB` INT8 LoRA** locally, and re-take the same closed-book exam (`100%`).
+3. Switch to **Test Arena** to compare **Frozen Base Model vs Isolated LoRA** side-by-side with `0%` RAG.
 
-| `3.44 MB` INT8 Cartridge (`35` untouched 10-opt Qs each) | Base Qwen 4 35B | Pure `3.44 MB` Cartridge (`0%` RAG) | Gain & Speedup |
+> **Default model:** `mlx-community/Qwen3.5-4B-MLX-4bit` (runs smoothly on 16 GB Macs). Have 32–64 GB RAM? Set `LIVING_MIND_MODEL` in `.env` to run `Qwen 4 35B-A3B 4-bit` MLX.
+
+### Use With Any App (OpenAI API & Optional DeepSeek Harness Plugin)
+
+```bash
+# Expose all your LoRAs as an OpenAI-compatible API at http://127.0.0.1:8791/v1
+# Works with Open WebUI, Cursor, Continue, or any OpenAI SDK client
+./start.sh --gateway
+```
+
+<p align="center">
+  <img src="docs/screenshots/03_api_integrations.png" alt="Living Mind API and Integrations — 43 sealed LoRAs, 549 lossless vault books, OpenAI gateway and optional DeepSeek Harness plugin" width="100%" />
+</p>
+
+Selectable models on `http://127.0.0.1:8791/v1`:
+- `living-mind-auto` — CPU router wakes the matching INT8 LoRA(s) automatically (`0%` RAG)
+- `living-mind-two-hat` — Fast Solver → `~9 ms` swap to `1.04 MB` Rank-4 Critic → Surgical Fix
+- `living-mind-auto-rag` — Auto-routed LoRA + optional exact quote lookup from the lossless Zstd vault
+- `living-mind-base` — Frozen base model only (`0` LoRAs)
+
+An optional native **DeepSeek Harness** plugin (live LoRA Hub sidebar, passive auto-memorize detector, 6 tools, `0.0 GB` GPU CPU bridge on `:8788`) is included in [`dsh-living-mind/`](dsh-living-mind/).
+
+---
+
+## Technical Deep Dive & Verified Benchmarks
+
+All benchmarks below were measured locally on one **Apple M1 Max (64 GB)** running **Qwen 4 35B-A3B (4-bit MLX)** with **`0` cloud calls at inference**, **`0%` RAG**, **`0` tools**, and strict **13-gram deduplication** against untouched held-out exams.
+
+### 1. Wave 4 STaR Self-Play + Rationalized ORPO (`5 × 3.44 MB` INT8 · `175` Untouched `MMLU-Pro` Qs)
+Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequences=False`, `5–7 min` per adapter on M1 Max) — **5/5 verified wins, zero regressions**:
+
+| `3.44 MB` INT8 LoRA (`35` untouched 10-opt Qs each) | Frozen Base | Pure `3.44 MB` LoRA (`0%` RAG) | Gain & Speedup |
 | :--- | :---: | :---: | :--- |
 | **`economics_star`** (`MMLU-Pro` Economics) | `42.9%` (`15/35`) | **`85.7%` (`30/35`)** | **`+42.8 pts` (`2.00×`) · `1.92×` faster** |
 | **`computer_science_star`** (`MMLU-Pro` CS) | `48.6%` (`17/35`) | **`82.9%` (`29/35`)** | **`+34.3 pts` (`1.71×`) · `1.64×` faster** |
 | **`psychology_neuroscience`** (`MMLU-Pro` Psych) | `45.7%` (`16/35`) | **`74.3%` (`26/35`)** | **`+28.6 pts` (`1.63×`) · `1.42×` faster** |
 | **`engineering_star`** (`MMLU-Pro` Engineering) | `42.9%` (`15/35`) | **`60.0%` (`21/35`)** | **`+17.1 pts` (`1.40×`) · `1.62×` faster** |
 | **`history_civilizations`** (`MMLU-Pro` History) | `48.6%` (`17/35`) | **`51.4%` (`18/35`)** | **`+2.8 pts` · `1.21×` faster** |
-| **5-Subject STaR Average (`175` Qs · `17.2 MB` total)** | **`45.7%` (`80/175`)** | **`70.9%` (`124/175`)** | **`+25.1 pts` average · `1.53×` faster** |
+| **5-Subject STaR Average (`175` Qs · `17.2 MB` total)** | **`45.7%` (`80/175`)** | **`70.9%` (`124/175`)** | **`+25.1 pts` avg · `1.53×` faster** |
 
-### 3. Wave 1–3 Coding, Rank-4 Critics, Law, Medicine & College STEM (`3.44 MB` / `1.04 MB` INT8)
+### 2. Coding, `1.04 MB` Rank-4 Critics, Law, Medicine & College STEM (`0%` RAG)
 
-| Cartridge | Size / Rank | Untouched Held-Out Exam (`0%` RAG) | Base → Cartridge | Gain & Speedup |
+| Isolated LoRA Adapter | Format / Size | Untouched Held-Out Exam (`0%` RAG) | Base → LoRA | Gain & Speedup |
 | :--- | :---: | :--- | :---: | :--- |
 | **`coding_python_algorithms`** | `3.44 MB` INT8 (`r=16`) | 24 unseen `KodCode` live `pytest` Pass@1 | **`20.8% → 45.8%`** | **`+25.0 pts` (`2.20×`) · `42%` faster** |
 | **`critic_stem_steps`** | **`1.04 MB` INT8 (`r=4`)** | 40 balanced `Math-Shepherd` step-error audit | **`75.0%` (F1 `68.7`) → `85.0%` (F1 `85.0`)** | **`+16.3` F1 · `4.1×` faster** |
@@ -43,19 +83,19 @@ Trained via **STaR Self-Play + Rationalized On-Policy ORPO** (`pack_sequences=Fa
 | **`academic_biology`** | `12.76 MB` FP16 (`r=16`) | 40 unseen `MMLU-Pro` Biology (10-opt) | **`42.5% → 75.0%`** *(77.5% w/ Vault)* | **`+32.5 pts` · `18%` faster** |
 | **`academic_chemistry`** | `12.76 MB` FP16 (`r=16`) | 40 unseen `MMLU-Pro` Chemistry (10-opt) | **`27.5% → 52.5%`** | **`+25.0 pts` (`1.91×`) · `28%` faster** |
 
-> **Honest Ablation & Mastery Gate:** Every cartridge is gated by held-out Before/After verification. During Wave 1–2, five experimental cartridges regressed (`coding_repo_debugging`, `stem_formal_logic`, `economics_finance`, `engineering_systems`, `academic_chemistry_v2`) because naive cross-example sequence packing without block-diagonal masks and bare `\boxed{}` targets without real `<think>` chains disrupt Qwen 4 thinking mode. All five were **automatically rejected and archived** by the Mastery Gate, and replacing bare targets with Wave 4 **STaR Rationalized `<think>` ORPO** (`pack_sequences=False`) flipped Economics from `-14.3 pts` to **`+42.8 pts`** (`85.7%`) and Engineering from `-11.4 pts` to **`+17.1 pts`** (`60.0%`).
+> **Honest Mastery-Gate Ablation:** Every adapter must beat the frozen base on a held-out exam before activation. Five experimental Wave 1–2 adapters regressed (`coding_repo_debugging`, `stem_formal_logic`, `economics_finance`, `engineering_systems`, `academic_chemistry_v2`) due to naive cross-example sequence packing without block-diagonal masks and bare `\boxed{}` targets that broke Qwen 4 `<think>` mode. All five were **automatically rejected and archived** by the Mastery Gate; switching to STaR rationalized `<think>` ORPO (`pack_sequences=False`) flipped Economics from `-14.3 pts` to **`+42.8 pts`** (`85.7%`) and Engineering from `-11.4 pts` to **`+17.1 pts`** (`60.0%`).
 
-### 4. Multi-Domain Memory, Creative Craft & `0.0%` Forgetting on the Exact Same Frozen Base
+### 3. Systems Engineering & Scaling Metrics
 
-| Domain / Capability | Verified Live Result |
+| Subsystem | Verified Live Metric |
 | :--- | :--- |
-| **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100.0%)`** live hot-swap across legacy FP16 (`the_chronicles_of_aethelgard` `528 Hz`, `kjv_02_historical` Hezekiah/Nehushtan, `academic_physics` `γ=1.25`) and brand-new INT8 cartridges (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
-| **Full 66-Book King James Bible (`821,119` words)** | `100%` lossless Zstd Vault (`3.33×`, `~70 ms` HippoRAG 2 search) · 20 Hard Obscure KJV Trivia (`0%` RAG): **`70% → 90%`** (`95.6%` exact facts) across 6 isolated shards · **`80%` (`16/20`)** in **ONE KnOTS SVD Master Cartridge** (`896 ms` CPU) |
-| **Unseen Book Closed-Book Mastery (`0%` RAG)** | **`0% → 100%`** (`5/5` on Qwen 4, `6/6` on Qwen 3.5-4B) with **`0.0%` forgetting** |
-| **Unseen Games & Blender 5.1 3D (`6.39 MB`)** | Unseen Trapper's Timber Cabin **`15 → 90/100`** (`218` meshes, `.glb`/`.fbx`); Unseen Modern Glass Studio **`84/100`** zero-shot; Unseen Neon Asteroid Dodger (`90/100`) & Orbital Gravity Sling (`80/100`, `0` console errors) |
-| **Stockfish Chess RLVR (`6.39 MB`)** | Thinking-Low (`200`-tok cap) tripled base solve rate (`4.2% → 12.5%`); Blunder-Only ORPO tripled legal moves **`29.2% → 87.5%`** |
-| **Qwen 4 MoE MLX Gradient Fix (`shadow_forge.py`)** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
-| **Native DeepSeek Harness Plugin (`dsh-living-mind`)** | Always-on `0.0 GB` GPU CPU bridge (`127.0.0.1:8788`), live cartridge OpenAI MLX Gateway (`127.0.0.1:8791/v1`) with prefix KV caching & Two-Hat Critic mode, 6 custom-icon tools, passive auto-memorize detector, and **Living Mind Hub** sidebar UI |
+| **Per-Channel INT8 LoRA Codec** | Shrinks Rank-16 LoRAs **`12.76 MB → 3.44 MB` (`3.7×`)** and Rank-4 Critics to **`1.04 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
+| **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
+| **Multi-LoRA Composition** | Gram Variance-Preserving scaling + Arrow–LoGo Spectral Signatures + Fast Core-Space KnOTS+TIES (`6` adapters merged in `1.2s` CPU) |
+| **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
+| **Lossless Exact-Lookup Vault (Optional)** | **`549` books (`2.65M` words, `45,928` passages)** compressed losslessly in **`113.8 MB`** Zstd SQLite (`509` open textbooks/encyclopedias + 66-book KJV Bible + OpenStax + user books) with FTS5 + int8 vectors + HippoRAG 2 PPR |
+| **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
+| **Other Domains on Same Frozen Base** | Full 66-book KJV Bible closed-book trivia **`70% → 90%`** (`80%` in 1 KnOTS Master LoRA); Unseen Blender 5.1 3D **`15 → 90/100`** (`218` meshes); Stockfish Chess Blunder ORPO legal moves **`29.2% → 87.5%`** |
 
 ---
 
@@ -63,89 +103,65 @@ Trained via **STaR Self-Play + Rationalized On-Policy ORPO** (`pack_sequences=Fa
 
 ```text
                     ┌────────────────────────────────────────────────────────┐
-   User Query ────▶ │   3-Layer 500-Cartridge CPU Router (0.054 ms p50)      │
-                    │   Stage-0 Null Gate (0% Casual FP) · BM25 · M=8 Protos │
+   User Query ────▶ │   3-Layer 500-LoRA CPU Router (0.054 ms p50, 0W GPU)   │
+                    │   Stage-0 Casual Gate (0% FP) · BM25 · M=8 Prototypes  │
                     └────────────┬──────────────────────────────┬────────────┘
                                  │                              │
                ┌─────────────────▼──────────┐    ┌──────────────▼─────────────────────────┐
-               │  100% LOSSLESS COLD VAULT  │    │  HOT GUARDED LOBE SLOT (MLX Metal GPU) │
-               │  (SQLite + Zstd · 74 MB)   │    │  • Frozen Base (Qwen3.5-4B / Qwen4 MoE)│
-               │  • 540+ Books (~2.61M wds) │    │  • Strict One-Model-at-a-Time GPU Lease│
-               │  • FTS5 + int8 + HippoRAG2 │    │  • 0.7 ms INT8 Unpack + 9 ms Hot-Swap  │
-               │  • Temporal Edges & Quotes │    │  • Two-Hat Society (Solver ⇄ 1MB Critic)│
+               │  OPTIONAL EXACT VAULT      │    │  FROZEN BASE + HOT-SWAP SLOT (MLX GPU) │
+               │  (Lossless SQLite + Zstd)  │    │  • Frozen Base (Qwen3.5-4B / Qwen4 MoE)│
+               │  • 549 Books (113.8 MB)    │    │  • 0.71 ms INT8 Unpack + ~9 ms Swap    │
+               │  • FTS5 + int8 + HippoRAG2 │    │  • Strict One-Model-at-a-Time GPU Lease│
+               │  • Verbatim Quote Gate     │    │  • Two-Hat Mode (Solver ⇄ 1 MB Critic) │
                └────────────────────────────┘    └────────────────────▲───────────────────┘
-                                                                      │ 9 ms swap
+                                                                      │ ~9 ms swap
                                                  ┌────────────────────┴───────────────────┐
-                                                 │  SLEEPING INT8 CARTRIDGES (0 MB RAM)   │
-                                                 │  • STaR / STEM / Code: 3.44 MB each    │
-                                                 │  • Rank-4 Critics:     1.04 MB each    │
-                                                 │  • 66-Book Bible / KnOTS SVD Master    │
+                                                 │  SLEEPING ISOLATED LORAS (0 MB RAM)    │
+                                                 │  • Books / STaR / Code: 3.44 MB INT8   │
+                                                 │  • Rank-4 Critics:      1.04 MB INT8   │
+                                                 │  • Multi-Book KnOTS SVD Master LoRAs   │
                                                  └────────────────────────────────────────┘
 ```
 
 ---
 
-## Quick Start (Any Apple Silicon Mac)
+## Clean Repository Layout
 
-Requires **macOS on Apple Silicon (M1/M2/M3/M4)** and Python `3.12+` (with `uv` recommended).
-
-```bash
-git clone https://github.com/ZiGuy0808/living-mind.git
-cd living-mind
-
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[embeddings,chess]"
-
-cp .env.example .env
-# Edit .env to choose your MLX model (defaults to mlx-community/Qwen3.5-4B-MLX-4bit for 16 GB+ Macs)
-# Launch the local Neural Lab UI at http://127.0.0.1:8787
-.venv/bin/python run.py
+```text
+living-mind/
+├── start.sh                    # 1-command plug-and-play launcher (Studio UI or --gateway)
+├── run.py                      # Direct Uvicorn entry point for Book Studio (:8787)
+├── xray.py                     # CLI weight & indexing X-Ray inspector
+├── benchmark_living_mind.py    # Zero-contamination unseen book benchmark (0% RAG)
+├── living_mind/                # Core library (MLX brain, INT8 codec, router, SEAL/RLVR, vault, Studio UI)
+├── tools/                      # Runtime servers (OpenAI :8791 gateway, World Vault builder, sleep worker)
+├── benchmarks/                 # 500-LoRA router stress test (bench_router_500.py)
+├── experiments/                # Reproducible research & overnight STaR/STEM/Bible/3D/Chess scripts
+├── sample_books/               # Built-in unseen demo books for 1-click testing
+├── dsh-living-mind/            # Optional DeepSeek Harness plugin & sidebar Hub UI
+└── docs/                       # GitHub Pages showcase & live screenshots
 ```
 
-### Use Qwen 4 35B-A3B & Live Cartridge OpenAI Gateway (32–64 GB Macs)
+### Reproduce Key Benchmarks
 ```bash
-export LIVING_MIND_MODEL="/path/to/your/qwen4-35b-a3b-mlx-4bit"
-export LIVING_MIND_DATA="./data_qwen4"
-
-# Start the 0.0 GB GPU CPU Bridge (:8788) & Live Cartridge MLX Gateway (:8791/v1)
-PYTHONPATH=. .venv/bin/python -m living_mind.dsh_bridge &
-PYTHONPATH=. .venv/bin/python tools/run_living_mind_gateway.py
-```
-
-### Reproduce Benchmarks
-```bash
-# 1. 500-Cartridge Router Stress Test (0.054 ms p50, 100% Recall@1, 0% OOD FPR)
+# 1. 500-LoRA Router Stress Test (0.054 ms p50, 100% Recall@1, 0% OOD FPR)
 PYTHONPATH=. .venv/bin/python benchmarks/bench_router_500.py
 
-# 2. Wave 4 STaR Self-Play + Rationalized ORPO INT8 Cartridge Factory
-PYTHONPATH=. .venv/bin/python tools/run_wave4_star_expansion.py
-
-# 3. Build the 509-Book World Knowledge Lossless Vault (74 MB Zstd SQLite)
-PYTHONPATH=. .venv/bin/python tools/build_world_knowledge_vault.py
-
-# 4. 4-Subject College Academic STEM Mastery (Physics, Math, Chem, Bio)
-PYTHONPATH=. .venv/bin/python tools/run_academic_college_mastery.py
-
-# 5. Unseen Book Closed-Book Mastery (0% RAG)
+# 2. Unseen Book Closed-Book Mastery (0% RAG)
 .venv/bin/python benchmark_living_mind.py
+
+# 3. Wave 4 STaR Self-Play INT8 Factory (MMLU-Pro 45.7% -> 70.9%)
+PYTHONPATH=. .venv/bin/python experiments/run_wave4_star_expansion.py
+
+# 4. 4-Subject College STEM Mastery (Physics, Math, Chemistry, Biology)
+PYTHONPATH=. .venv/bin/python experiments/run_academic_college_mastery.py
+
+# 5. Build the 509-Book Lossless World Knowledge Vault (74 MB Zstd)
+PYTHONPATH=. .venv/bin/python tools/build_world_knowledge_vault.py
 ```
-
----
-
-## Project Layout
-
-- `living_mind/cartridge_codec.py` — Per-channel INT8 cartridge packing (`3.44 MB` / `1.04 MB`, `0.71 ms` unpack), Arrow–LoGo Spectral Signatures, Gram Variance-Preserving scaling, Fast Core-Space KnOTS+TIES
-- `living_mind/router.py` & `benchmarks/bench_router_500.py` — 3-Layer 500-Cartridge CPU Router (`0.054 ms` p50, Stage-0 Null Gate, Okapi BM25, `M=8` Multi-Prototypes)
-- `living_mind/factory_trainer.py` & `tools/run_wave4_star_expansion.py` — STaR Self-Play + Rationalized On-Policy ORPO INT8 Cartridge Factory with Mastery Gate & 13-gram contamination guards
-- `living_mind/vault.py` & `tools/build_world_knowledge_vault.py` — 100% lossless Zstd SQLite Vault (`540+` books, `~2.61M` words), Quad-Hybrid search (**FTS5 + int8 + Entity Graph + HippoRAG 2 PPR**), Temporal Edges, Quote Verifier
-- `living_mind/brain.py` & `living_mind/openai_gateway.py` — MLX core, `~9 ms` hot-swapper, Exact Rank-Stack Synapse Mixer (Dense + MoE), OpenAI-compatible `:8791/v1` gateway with prefix KV caching & Two-Hat Critic mode
-- `living_mind/study_engine.py`, `living_mind/academic_arena.py`, `living_mind/shadow_forge.py`, `living_mind/critic_forge.py`, `living_mind/iq_engine.py` — SEAL + DiSC + RLVR, OpenStax ORPO, Shadow-Build Craft ORPO, Execution-Grounded Critic distillation, Two-Hat Society
-- `living_mind/dsh_bridge.py` & `dsh-living-mind/` — Always-on `0.0 GB` GPU CPU bridge (`127.0.0.1:8788`) and native DeepSeek Harness plugin + Hub UI
-- `data_factory/` — Clean, reusable multi-branch datasets & scrubbed `lm_trace_v1` frontier engineering logs (`overnight_v4_engineering.jsonl`)
-- `docs/index.html` — Interactive GitHub Pages showcase
 
 ---
 
 ## Security & Privacy
 
-Living Mind runs **100% locally** (`127.0.0.1`-only servers, zero telemetry, gitignored secrets/weights, strict path-traversal & sensitive-directory guards on document ingestion and lobe deletion). See [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE) (MIT).
+Living Mind runs **100% locally** (`127.0.0.1`-only servers, zero telemetry, gitignored secrets and model weights, strict path-traversal and sensitive-directory guards on file ingest and adapter deletion). See [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE) (MIT).

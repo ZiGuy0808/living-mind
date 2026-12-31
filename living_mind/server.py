@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from .brain import LivingBrain
 from .branches import DATA_FACTORY_DIR, get_branch_overview
+from .cartridge_codec import adapter_size_mb, adapter_weight_path, has_sealed_adapter
 from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, SAMPLE_BOOKS_DIR, StudyConfig, ensure_dirs
 from .daemon import AutonomousSleepDaemon, compress_lobes_knots_svd
 from .iq_engine import IQSocietyEngine
@@ -21,7 +22,7 @@ from .vault import ExactVault, extract_text_from_file
 
 ensure_dirs()
 
-app = FastAPI(title="Living Mind V3 — Self-Improving Local Brain", version="0.3.0")
+app = FastAPI(title="Living Mind V4 — Local Multi-LoRA Book Studio", version="0.4.0")
 
 vault = ExactVault()
 router = GuardedLobeRouter(vault)
@@ -84,14 +85,91 @@ def get_status():
     books = vault.list_books()
     trained = router.available_trained_lobes()
     samples = sorted(p.name for p in SAMPLE_BOOKS_DIR.glob("*.txt"))
+
+    int8_count = 0
+    total_adapter_mb = 0.0
+    enriched_books = []
+    for b in books:
+        bid = b["book_id"]
+        lobe_dir = LOBES_DIR / bid
+        sealed = has_sealed_adapter(lobe_dir)
+        wp = adapter_weight_path(lobe_dir / "adapters") if sealed else None
+        is_int8 = bool(wp and wp.name.endswith(".int8.safetensors"))
+        sz_mb = adapter_size_mb(lobe_dir) if sealed else 0.0
+        if is_int8:
+            int8_count += 1
+        total_adapter_mb += sz_mb
+        eb = dict(b)
+        eb["has_adapter"] = sealed
+        eb["adapter_size_mb"] = sz_mb
+        eb["adapter_format"] = "INT8" if is_int8 else ("FP16" if sealed else None)
+        enriched_books.append(eb)
+
+    # Also expose any standalone sealed LoRA directories not in vault.db (e.g. merged/critic adapters)
+    known_ids = {b["book_id"] for b in enriched_books}
+    extra_adapters = []
+    if LOBES_DIR.exists():
+        for d in sorted(LOBES_DIR.iterdir()):
+            if not d.is_dir() or d.name in known_ids:
+                continue
+            if has_sealed_adapter(d):
+                wp = adapter_weight_path(d / "adapters")
+                is_int8 = bool(wp and wp.name.endswith(".int8.safetensors"))
+                sz_mb = adapter_size_mb(d)
+                if is_int8:
+                    int8_count += 1
+                total_adapter_mb += sz_mb
+                extra_adapters.append(
+                    {
+                        "book_id": d.name,
+                        "title": d.name.replace("_", " ").title(),
+                        "word_count": 0,
+                        "chapter_count": 0,
+                        "lobe_status": "sealed",
+                        "mastery_pre": None,
+                        "mastery_post": None,
+                        "has_adapter": True,
+                        "adapter_size_mb": sz_mb,
+                        "adapter_format": "INT8" if is_int8 else "FP16",
+                    }
+                )
+
+    world_vault_books = 0
+    wv_db = DATA_DIR / "world_vault.db"
+    if wv_db.exists():
+        try:
+            import sqlite3
+            with sqlite3.connect(str(wv_db)) as conn:
+                row = conn.execute("SELECT COUNT(*) FROM books").fetchone()
+                world_vault_books = int(row[0]) if row else 0
+        except Exception:
+            pass
+
+    sealed_total = sum(1 for b in enriched_books if b["has_adapter"]) + len(extra_adapters)
     return {
         "brain": brain.status(),
-        "book_count": len(books),
-        "sealed_lobe_count": len(trained),
-        "books": books,
+        "book_count": len(enriched_books),
+        "sealed_lobe_count": sealed_total,
+        "int8_adapter_count": int8_count,
+        "total_adapter_mb": round(total_adapter_mb, 1),
+        "world_vault_books": world_vault_books,
+        "books": enriched_books + extra_adapters,
         "samples": samples,
         "jobs": study_engine.list_jobs()[:10],
     }
+
+
+class RoutePreviewRequest(BaseModel):
+    query: str
+
+
+@app.post("/api/route/preview")
+def preview_route(req: RoutePreviewRequest):
+    q = (req.query or "").strip()
+    if not q:
+        return {"active_lobes": [], "route_ms": 0.0, "mode": "base_only"}
+    dec = router.route(q)
+    return dec.to_dict()
 
 
 @app.post("/api/model/warmup")

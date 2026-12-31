@@ -1081,6 +1081,23 @@ class StudyEngine:
             best_file.unlink(missing_ok=True)
         cur_res = best_res
 
+        # Pack final sealed LoRA to Per-Channel INT8 (~3.44 MB) + extract spectral signature!
+        try:
+            from .cartridge_codec import extract_spectral_signature, save_cartridge_int8
+            import numpy as np
+
+            if adapter_file.exists():
+                raw_tensors = mx.load(str(adapter_file))
+                pack_info = save_cartridge_int8(raw_tensors, adapter_file.parent, keep_fp16=False)
+                size_mb = float(pack_info.get("size_mb", size_mb))
+                job.adapter_size_mb = size_mb
+                sig = extract_spectral_signature(adapter_file.parent)
+                if sig is not None:
+                    np.savez_compressed(LOBES_DIR / job.book_id / "spectral_sig.npz", **sig)
+                job.log(f"  [INT8 Codec] Packed sealed LoRA to {size_mb:.2f} MB INT8 + spectral signature.")
+        except Exception as _pack_err:
+            job.log(f"  [INT8 Codec] Keeping FP16 adapter ({_pack_err})")
+
         job.mastery_post = cur_res["pass_rate"]
         job.phase = "Sealed & Remembered Forever"
         job.progress_pct = 100

@@ -395,17 +395,24 @@
     </section>
 
     <section id="quickstart">
-      <h2>Quick Start on Apple Silicon</h2>
-      <pre>git clone &lt;your-repo-url&gt; living-mind
+      <h2>1-Command Quick Start on Apple Silicon</h2>
+      <p class="sec-lead">
+        Drop any PDF, TXT, or Markdown book in the built-in Book Studio (<code>http://127.0.0.1:8787</code>), watch it train an isolated <code>3.44 MB</code> INT8 LoRA locally, and test Base vs LoRA side-by-side with <code>0%</code> RAG.
+      </p>
+      <div style="margin-bottom:20px; border-radius:14px; overflow:hidden; border:1px solid var(--border);">
+        <img src="screenshots/01_book_studio.png" alt="Living Mind Book Studio" style="width:100%; display:block;" />
+      </div>
+      <div style="margin-bottom:24px; border-radius:14px; overflow:hidden; border:1px solid var(--border);">
+        <img src="screenshots/02_test_arena_side_by_side.png" alt="Living Mind Test Arena Side-by-Side" style="width:100%; display:block;" />
+      </div>
+      <pre>git clone https://github.com/ZiGuy0808/living-mind.git
 cd living-mind
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[embeddings,chess]"
 
-# Start the interactive Neural Lab at http://127.0.0.1:8787
-.venv/bin/python run.py
+# Launch the drag-and-drop Book Studio UI (auto-creates .venv &amp; opens browser)
+./start.sh
 
-# Or run the zero-contamination Closed-Book benchmark
-.venv/bin/python benchmark_living_mind.py</pre>
+# Or launch the OpenAI-compatible multi-LoRA gateway at http://127.0.0.1:8791/v1
+./start.sh --gateway</pre>
     </section>
 
     <footer>
