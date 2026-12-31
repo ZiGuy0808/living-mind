@@ -113,7 +113,7 @@ Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequen
 | :--- | :--- |
 | **Per-Channel INT8 LoRA Codec** | Shrinks Rank-16 LoRAs **`12.76 MB → 3.44 MB` (`3.7×`)** and Rank-4 Critics to **`1.04 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
 | **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
-| **Multi-LoRA Composition** | Gram Variance-Preserving scaling + Arrow–LoGo Spectral Signatures + Fast Core-Space KnOTS+TIES (`6` adapters merged in `1.2s` CPU) |
+| **Multi-LoRA Simultaneous Stacking** | Gram Variance-Preserving Exact Rank-Stack (`6–9 ms` swap, NO RAG): **Physics + Python `pytest` `6/6 (100%)`** (`7.7 ms` swap); **Economics + Calculus `0% Base → 33.3%`** (`9.0 ms` swap); overall `33.3% Base → 50.0%` (`97.2s`, faster than base). *Honest note:* reasoning/coding LoRAs compose cleanly at `50/50`, while sharp single-book factual recall LoRAs perform best at full `1.0` weight (`66.7%` vs `16.7%` when diluted 50/50). |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
 | **Lossless Exact-Lookup Vault (Optional)** | **`549` books (`2.65M` words, `45,928` passages)** compressed losslessly in **`113.8 MB`** Zstd SQLite (`509` open textbooks/encyclopedias + 66-book KJV Bible + OpenStax + user books) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
@@ -180,7 +180,19 @@ PYTHONPATH=. .venv/bin/python experiments/run_academic_college_mastery.py
 
 # 5. Build the 509-Book Lossless World Knowledge Vault (74 MB Zstd)
 PYTHONPATH=. .venv/bin/python tools/build_world_knowledge_vault.py
+
+# 6. Cross-Domain Simultaneous 2-LoRA Stacking Benchmark (NO RAG)
+PYTHONPATH=. .venv/bin/python benchmarks/bench_multi_lora_stack.py
 ```
+
+---
+
+## Roadmap
+
+- **CUDA / Linux / Windows Backends:** Multi-LoRA runtime adapters for **vLLM**, **llama.cpp**, and **PyTorch/PEFT** so NVIDIA RTX / AMD GPUs get the same `3.44 MB` INT8 hot-swap flow currently on Apple Silicon MLX.
+- **1,000+ Specialized Textbook & Technical Corpus Vault:** Expanding the open lossless vault (`LibreTexts`, `OpenStax`, `Pressbooks`, `NCBI Bookshelf`, RFC/systems manuals) + matching STaR INT8 LoRA modules for Systems/OS, Cybersecurity, Biochemistry, and Quantitative Finance.
+- **Adaptive Per-Query Multi-LoRA Weighting:** Keeping factual book LoRAs at full weight (`1.0`) while composing reasoning/coding LoRAs simultaneously without dilution.
+- **One-Click Shareable `.int8.safetensors` LoRA Bundles:** Export & import verified `3.44 MB` domain modules with their held-out exam scorecards attached.
 
 ---
 
