@@ -26,3 +26,6 @@ data_qwen4/
 *.blend
 *.blend1
 .pytest_cache/
+
+# Private local curated engineering trajectories
+data_factory/frontier_logs/

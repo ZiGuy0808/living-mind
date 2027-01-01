@@ -43,8 +43,176 @@ NULL_CASUAL_PROMPTS: tuple[str, ...] = (
     "what time is it right now",
 )
 
-# Common English words that occur heavily in giant books (like the 821K-word Bible)
-# and must NEVER hijack STEM / coding / technical queries!
+# Generic coding / meta / prose words that must NEVER give BM25 entity boosts to unrelated cartridges
+# (e.g., Blender 3D scripts containing 'Python'/'script'/'build' or code variables like 'price'/'rate'/'cap')
+CODE_GENERIC_HIJACK_WORDS: frozenset[str] = frozenset(
+    {
+        "python", "code", "script", "scripts", "build", "built", "function", "functions",
+        "return", "returns", "error", "errors", "test", "tests", "file", "files", "class",
+        "value", "values", "input", "inputs", "output", "outputs", "check", "checks",
+        "fix", "fixed", "patch", "bug", "bugs", "assert", "assertion", "rate", "cost",
+        "price", "total", "budget", "cap", "item", "items", "data", "exact", "frequency",
+        "true", "false", "none", "null", "string", "list", "dict", "array", "index",
+        "count", "size", "type", "import", "from", "module", "export", "const", "inline",
+        "struct", "void", "main", "print", "echo", "debug", "debugging", "task", "tasks",
+        "observed", "expected", "verify", "changes", "needed", "write", "update", "create",
+        "delete", "read", "run", "running", "pass", "passed", "fail", "failed", "failed",
+        "default", "method", "object", "cache", "key", "keys", "node", "bash", "shell",
+        "json", "text", "line", "block", "blocks", "clean", "short", "concise", "reply",
+    }
+)
+
+# Domain-Anchor Guards: Niche specialist adapters require >=1 authentic domain cue in the query
+# so generic code identifiers or shared English words NEVER cause cross-domain false wakes!
+NICHE_DOMAIN_GUARDS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
+    # Blender / 3D Art & AAA Critic
+    (
+        ("aaa_critic", "aaa_structures", "blender"),
+        frozenset({
+            "blender", "bpy", "mesh", "meshes", "shader", "shaders", "3d", "render",
+            "viewport", "lighting", "rig", "rigging", "ik", "cathedral", "cabin",
+            "scene", "geometry", "bevel", "cycles", "eevee", "gltf", "fbx", "sculpt",
+            "texture", "textures", "voxel", "material", "materials", "bmesh", "armature",
+            "camera", "pbr", "emission", "art director",
+        }),
+    ),
+    # Chess Tactics & Critic
+    (
+        ("chess_",),
+        frozenset({
+            "chess", "fen", "pgn", "checkmate", "castling", "gambit", "pawn", "knight",
+            "bishop", "rook", "queen", "elo", "stockfish", "opening", "endgame",
+            "blunder", "uci", "sicilian", "check", "mate",
+        }),
+    ),
+    # HTML5 / Canvas Game Craft
+    (
+        ("game_craft", "flappy", "breakout", "snake"),
+        frozenset({
+            "game", "canvas", "html5", "sprite", "sprites", "hitbox", "fps", "arcade",
+            "paddle", "asteroid", "flappy", "snake", "breakout", "platformer",
+            "webaudio", "godot", "three.js", "phaser", "pygame", "player", "score",
+        }),
+    ),
+    # Economics & Finance (stops code variables like `price`/`cart`/`tax`/`rate` from waking Economics!)
+    (
+        ("economics_",),
+        frozenset({
+            "monopol", "cournot", "duopol", "oligopol", "elasticity", "lerner",
+            "utility", "deadweight", "gdp", "inflation", "macroeconom", "microeconom",
+            "supply", "demand", "marginal", "equilibrium", "tariff", "nash",
+            "cobb-douglas", "econom", "fiscal", "monetary", "bond", "yield",
+            "portfolio", "arbitrage", "interest rate", "profit-maximizing",
+            "consumer", "producer", "surplus", "market", "firm", "keynesian", "phillips",
+        }),
+    ),
+    # Bible / KJV Scripture (stops 821K-word Bible entities like 'escape'/'safe'/'empty' from hijacking code!)
+    (
+        ("kjv_",),
+        frozenset({
+            "bible", "kjv", "scripture", "scriptures", "testament", "gospel", "verse",
+            "genesis", "exodus", "leviticus", "numbers", "deuteronomy", "joshua", "judges",
+            "samuel", "kings", "chronicles", "psalm", "psalms", "proverbs", "ecclesiastes",
+            "isaiah", "jeremiah", "ezekiel", "daniel", "matthew", "mark", "luke", "john",
+            "acts", "romans", "corinthians", "galatians", "revelation", "hebrews",
+            "jesus", "christ", "moses", "david", "goliath", "elijah", "elisha", "hezekiah",
+            "naaman", "gideon", "shamgar", "paul", "apostle", "prophet", "israel",
+            "jerusalem", "serpent", "nehushtan", "solomon", "abraham", "noah", "pharaoh",
+            "philistines", "jordan", "lord", "god", "epistle", "parable", "covenant",
+        }),
+    ),
+    # History & Civilizations (stops history Qs mentioning Einstein/Newton from stealing physics calculations!)
+    (
+        ("history_",),
+        frozenset({
+            "history", "historical", "century", "empire", "dynasty", "war", "treaty",
+            "revolution", "civilization", "ancient", "medieval", "colonial", "kingdom",
+            "emperor", "pharaoh", "roman", "ottoman", "ming", "victorian", "renaissance",
+            "reformation", "cold war", "world war", "independence", "constitution", "battle",
+        }),
+    ),
+    # Standalone Reasoning Critics (only wake on explicit critique/audit/verify/Two-Hat intent, never hijack raw coding!)
+    (
+        ("critic_", "deepseek_critic"),
+        frozenset({
+            "critique", "critic", "audit", "review", "proofread",
+            "step-by-step", "grade", "evaluate", "flaw", "mistake", "verdict",
+        }),
+    ),
+)
+
+# High-precision STEM / Coding Domain Boosts (guarantees authentic domain queries never lose to noisy BM25!)
+DOMAIN_AFFINITY_CUES: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
+    (
+        ("academic_physics",),
+        frozenset({
+            "physics", "relativity", "lorentz", "dilation", "quantum", "photon",
+            "kinematics", "velocity", "acceleration", "gravity", "capacitor", "inductor",
+            "resonance", "magnetic", "thermodynamics", "entropy", "optics", "wavelength",
+            "momentum", "torque", "newton", "coulomb", "faraday", "maxwell", "doppler",
+        }),
+    ),
+    (
+        ("academic_chemistry",),
+        frozenset({
+            "chemistry", "molecule", "stoichiometry", "molarity", "enthalpy", "gibbs",
+            "catalyst", "titration", "isotope", "orbital", "covalent", "ionic", "ph", "alkane",
+        }),
+    ),
+    (
+        ("academic_biology",),
+        frozenset({
+            "biology", "mitochondria", "ribosome", "meiosis", "mitosis", "photosynthesis",
+            "enzyme", "genome", "allele", "chromosome", "transcription", "translation", "atp", "cell",
+        }),
+    ),
+    (
+        ("academic_math",),
+        frozenset({
+            "calculus", "integral", "derivative", "eigenvalue", "matrix", "polynomial",
+            "differential", "combinatorics", "probability", "theorem", "proof", "trigonometry",
+        }),
+    ),
+)
+
+_GUARD_REGEX_CACHE: dict[frozenset[str], re.Pattern[str]] = {}
+
+
+def _any_word_match(cues: frozenset[str], q_low: str) -> bool:
+    pat = _GUARD_REGEX_CACHE.get(cues)
+    if pat is None:
+        # Word-boundary regex prevents 'ik' matching 'like' or 'rig' matching 'right'!
+        parts = [re.escape(c) for c in cues]
+        pat = re.compile(r"\b(?:" + "|".join(parts) + r")\b", re.IGNORECASE)
+        _GUARD_REGEX_CACHE[cues] = pat
+    return bool(pat.search(q_low))
+
+
+def _strip_code_noise_for_routing(query: str) -> str:
+    """
+    When routing prompts that include long pasted code blocks, keep the prose + language labels +
+    error lines while trimming verbose code interiors so variable names (e.g. `price`, `tax`, `cap`)
+    don't hijack unrelated domain adapters (like `economics_star` or `aaa_structures_blender`)!
+    """
+    if "```" not in query:
+        return query
+    def _repl(m: re.Match[str]) -> str:
+        lang = (m.group(1) or "").strip()
+        body = (m.group(2) or "").strip()
+        if len(body) <= 220:
+            return f" {lang} {body} "
+        first_lines = " ".join(body.splitlines()[:3])[:160]
+        return f" {lang} {first_lines} "
+    return re.sub(r"```([a-zA-Z0-9_+-]*)\n?(.*?)```", _repl, query, flags=re.DOTALL)
+
+
+def _passes_domain_guard(bid: str, q_low: str) -> bool:
+    """Return False if `bid` is a niche domain adapter whose domain cues are absent from `q_low`."""
+    bl = bid.lower()
+    for prefixes, cues in NICHE_DOMAIN_GUARDS:
+        if any(bl.startswith(p) or p in bl for p in prefixes):
+            return _any_word_match(cues, q_low)
+    return True
 COMMON_HIJACK_WORDS: frozenset[str] = frozenset(
     {
         "law", "laws", "field", "fields", "word", "words", "light", "order", "ring",
@@ -253,7 +421,9 @@ class GuardedLobeRouter:
                 threshold=threshold,
             )
 
-        q_low = query.lower().strip()
+        q_route_text = _strip_code_noise_for_routing(query)
+        q_low = q_route_text.lower().strip()
+        q_full_low = query.lower().strip()
         q_clean = re.sub(r"[^a-z0-9\s]", "", q_low).strip()
         q_words = q_clean.split()
 
@@ -270,11 +440,14 @@ class GuardedLobeRouter:
 
         q_terms_raw = [t for t in re.findall(r"[a-zA-Z0-9':_-]{3,}", q_low) if t not in STOPWORDS]
         q_terms = set(q_terms_raw)
-        # Preserve capitalized proper-noun cues from original query (skip sentence-initial word)
-        orig_words = re.findall(r"\b[A-Z][a-zA-Z0-9'-]{2,}\b", query)
-        proper_query_terms = {w.lower() for w in orig_words[1:]} if len(orig_words) > 1 else set()
+        # Preserve capitalized proper-noun cues from original prose (skip sentence-initial word & code keywords)
+        orig_words = re.findall(r"\b[A-Z][a-zA-Z0-9'-]{2,}\b", q_route_text)
+        proper_query_terms = {
+            w.lower() for w in orig_words[1:]
+            if w.lower() not in CODE_GENERIC_HIJACK_WORDS and w.lower() not in COMMON_HIJACK_WORDS
+        } if len(orig_words) > 1 else set()
 
-        q_embs = self.vault.embed_texts([query])
+        q_embs = self.vault.embed_texts([q_route_text[:1200]])
         q_vec = None
         if q_embs is not None:
             v = q_embs[0]
@@ -320,8 +493,12 @@ class GuardedLobeRouter:
                     scores[bid] += t_sc
                     reasons[bid].append(f"title:{','.join(hits[:3])}")
 
-            # 2. Length-Normalized Okapi BM25 Entity Fingerprint (k1=1.2, b=0.75) + Common-Word Hijack Shield
-            bm25_terms = [t for t in q_terms if (t not in COMMON_HIJACK_WORDS or t in proper_query_terms)]
+            # 2. Length-Normalized Okapi BM25 Entity Fingerprint (k1=1.2, b=0.75) + Common-Word & Code Hijack Shield
+            bm25_terms = [
+                t for t in q_terms
+                if (t not in COMMON_HIJACK_WORDS and t not in CODE_GENERIC_HIJACK_WORDS)
+                or t in proper_query_terms
+            ]
             if bm25_terms:
                 ph = ",".join("?" for _ in bm25_terms)
                 ent_rows = conn.execute(
@@ -339,7 +516,7 @@ class GuardedLobeRouter:
                     if bid not in trained:
                         continue
                     enorm = er["entity_norm"]
-                    if enorm in STOPWORDS or enorm in COMMON_HIJACK_WORDS or len(enorm) < 4:
+                    if enorm in STOPWORDS or enorm in COMMON_HIJACK_WORDS or enorm in CODE_GENERIC_HIJACK_WORDS or len(enorm) < 4:
                         continue
                     df = entity_df[enorm]
                     # Only treat as proper noun if genuinely rare/capitalized in user query (not KJV sentence-start "Are"/"How"/"Write"!)
@@ -370,16 +547,34 @@ class GuardedLobeRouter:
                     if null_embs is not None:
                         mu_n, sd_n = self._get_null_sem_stats(bid, P, null_embs)
                         z_sem = (sim - mu_n) / sd_n
-                        if z_sem > 1.35 and sim > 0.44:
-                            sem_boost = min(1.35, 0.28 * (z_sem - 1.0))
+                        if z_sem > 1.75 and sim > 0.50:
+                            sem_boost = min(1.35, 0.28 * (z_sem - 1.2))
                             semantic_scores[bid] += sem_boost
                             scores[bid] += sem_boost
                             reasons[bid].append(f"sem_z:{z_sem:.1f}({sim:.2f})")
-                    elif sim > 0.45:
-                        sem_boost = (sim - 0.40) * 1.4
+                    elif sim > 0.50:
+                        sem_boost = (sim - 0.45) * 1.4
                         semantic_scores[bid] += sem_boost
                         scores[bid] += sem_boost
                         reasons[bid].append(f"semantic:{sim:.2f}")
+
+        # 4. Universal Niche-Domain Anchor, STEM Affinity Boost & Factual-Book Semantic Guard
+        # Stops Blender 3D / Chess / Economics / Bible / History / Critics from false-waking on unrelated prompts!
+        for bid in list(scores.keys()):
+            if not _passes_domain_guard(bid, q_full_low):
+                if scores[bid] > 0.0:
+                    reasons[bid].append("guard:domain_mismatch_suppressed")
+                scores[bid] = 0.0
+                continue
+            for prefixes, cues in DOMAIN_AFFINITY_CUES:
+                if any(bid.lower().startswith(p) for p in prefixes) and _any_word_match(cues, q_low):
+                    scores[bid] += 0.85
+                    reasons[bid].append("domain_affinity")
+                    break
+            # Unmatched factual books (0 title & 0 entity hits) need strong semantic confidence (raw_sem >= 0.68)
+            if (title_scores[bid] + entity_scores[bid]) == 0.0 and raw_sem_map[bid] < 0.68:
+                if bid.startswith(("valdris_", "kjv_", "the_chronicles", "last_light")):
+                    scores[bid] = 0.0
 
         ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
@@ -396,7 +591,7 @@ class GuardedLobeRouter:
             )
             if not casual_beats_top and top_sc >= threshold:
                 for bid, sc in ranked[:max_active]:
-                    if sc >= threshold and sc >= top_sc * 0.52:
+                    if sc >= threshold and sc >= top_sc * 0.62:
                         selected.append((bid, sc))
 
         total_score = sum(sc for _, sc in selected)

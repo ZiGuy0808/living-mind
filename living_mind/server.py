@@ -81,6 +81,17 @@ def index():
     return FileResponse(str(idx))
 
 
+@app.get("/health")
+@app.get("/api/health")
+def health():
+    return {
+        "ok": True,
+        "mode": "book_studio_server",
+        "sealed_lobes": len(router.available_trained_lobes()),
+        "brain_loaded": brain.model is not None,
+    }
+
+
 @app.get("/api/status")
 def get_status():
     books = vault.list_books()

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .brain import LivingBrain, clean_model_output, format_chat_prompt
 from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, ensure_dirs
+from .execution_trace import build_execution_trace, choose_execution_mode, read_recent_traces
 from .router import GuardedLobeRouter
 from .vault import ExactVault
 
@@ -381,6 +382,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
         return full_tokens, fresh_cache, full_tokens, False
 
     @app.get("/health")
+    @app.get("/api/health")
     def health():
         return {
             "ok": True,
@@ -390,6 +392,10 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             "sealed_lobes": len(router.available_trained_lobes()),
             "brain": brain.status(),
         }
+
+    @app.get("/api/traces/live")
+    def api_live_traces(limit: int = 25):
+        return {"traces": read_recent_traces(limit=max(1, min(limit, 100)))}
 
     @app.get("/v1/models")
     def list_models():
@@ -537,6 +543,57 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 yield "data: [DONE]\n\n"
 
             return StreamingResponse(two_hat_stream(), media_type="text/event-stream")
+
+        # V5.5 Multi-Phase 1.0 Sequential Hybrid DAG when >=2 competing factual books or mixed book+skill routed
+        # (prevents SwiGLU 50/50 factual collapse on OpenAI API clients like DeepSeek Harness, Cursor, Open WebUI!)
+        routed_list = [
+            {"book_id": bid, "title": router.available_trained_lobes().get(bid, {}).get("title", bid), "weight": w}
+            for bid, w in weights.items()
+        ]
+        exec_mode, mode_reason = choose_execution_mode(routed_list)
+        if (
+            exec_mode == "multiphase_sequential"
+            and req.model in ("living-mind-auto", "living-mind-auto-rag")
+            and not req.tools
+            and query
+        ):
+            hyb_out = brain.generate_hybrid(
+                user_query=query,
+                active_lobes=routed_list,
+                max_tokens=max_tokens,
+                temp=temp,
+                enable_thinking=enable_thinking,
+                max_think_tokens=max_think,
+            )
+            build_execution_trace(
+                query=f"[gateway:{req.model}] {query[:180]}",
+                rag_mode="pure_weights" if vault_hits_used == 0 else "weights_plus_vault",
+                route_dict={**route_meta, "active_lobes": routed_list, "execution_mode": exec_mode, "mode_reason": mode_reason},
+                execution_mode=exec_mode,
+                mode_reason=mode_reason,
+                learned_out=hyb_out,
+                citations=[],
+                vault_ms=0.0,
+            )
+            hyb_txt = hyb_out.get("text", "")
+            if not req.stream:
+                return {
+                    "id": comp_id,
+                    "object": "chat.completion",
+                    "created": created,
+                    "model": req.model,
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": hyb_txt}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 0, "completion_tokens": hyb_out.get("tokens", 0), "total_tokens": hyb_out.get("tokens", 0)},
+                    "living_mind": {"execution_mode": exec_mode, "phases": hyb_out.get("phases", []), "swap_info": hyb_out.get("swap_info", {})},
+                }
+
+            def hyb_stream() -> Iterator[str]:
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'role': 'assistant'}, 'finish_reason': None}]})}\n\n"
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {'content': hyb_txt}, 'finish_reason': None}]})}\n\n"
+                yield f"data: {json.dumps({'id': comp_id, 'object': 'chat.completion.chunk', 'created': created, 'model': req.model, 'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'stop'}]})}\n\n"
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(hyb_stream(), media_type="text/event-stream")
 
         if not req.stream:
             from mlx_lm import generate

@@ -129,6 +129,7 @@ def train_int8_cartridge(
     iters: int = 96,
     max_seq_length: int = 1400,
     learning_rate: Optional[float] = None,
+    lora_plus_lambda: float = 1.0,
     pack_sequences: bool = False,
     training_method: str = "v4_stream_clean_orpo_int8",
 ) -> dict[str, Any]:
@@ -248,9 +249,23 @@ def train_int8_cartridge(
                 flush=True,
             )
 
-            warmup = optim.schedulers.linear_schedule(cfg.learning_rate * 0.1, cfg.learning_rate, min(6, max(1, iters // 10)))
-            cosine = optim.schedulers.cosine_decay(cfg.learning_rate, max(1, iters - 6), cfg.learning_rate * 0.12)
-            optimizer = optim.AdamW(learning_rate=optim.schedulers.join_schedules([warmup, cosine], [min(6, max(1, iters // 10))]), weight_decay=0.02)
+            import mlx.core as mx
+            import mlx.optimizers as optim
+            from mlx.utils import tree_flatten, tree_unflatten
+
+            warm_n = min(6, max(1, iters // 10))
+            lr_a = cfg.learning_rate
+            lr_b = lr_a * max(1.0, float(lora_plus_lambda))
+            sched_a = optim.schedulers.join_schedules(
+                [optim.schedulers.linear_schedule(lr_a * 0.1, lr_a, warm_n), optim.schedulers.cosine_decay(lr_a, max(1, iters - warm_n), lr_a * 0.12)],
+                [warm_n],
+            )
+            sched_b = optim.schedulers.join_schedules(
+                [optim.schedulers.linear_schedule(lr_b * 0.1, lr_b, warm_n), optim.schedulers.cosine_decay(lr_b, max(1, iters - warm_n), lr_b * 0.12)],
+                [warm_n],
+            )
+            optimizer_a = optim.AdamW(learning_rate=sched_a, weight_decay=0.02)
+            optimizer_b = optim.AdamW(learning_rate=sched_b, weight_decay=0.02)
 
             model.train()
             losses: list[float] = []
@@ -260,8 +275,18 @@ def train_int8_cartridge(
                 ex = dataset[(step - 1) % len(dataset)]
                 lv, g = _split_pass_orpo_step(model, ex, lambda_or=0.09, label_smoothing=0.03, num_trainable_layers=num_layers)
                 g, _ = optim.clip_grad_norm(g, max_norm=1.0)
-                optimizer.update(model, g)
-                mx.eval(model.trainable_parameters(), optimizer.state)
+                if lora_plus_lambda > 1.01:
+                    flat_g = tree_flatten(g)
+                    ga = tree_unflatten([(k, v) for k, v in flat_g if not k.endswith(".lora_b") and k != "lora_b"])
+                    gb = tree_unflatten([(k, v) for k, v in flat_g if k.endswith(".lora_b") or k == "lora_b"])
+                    if ga:
+                        optimizer_a.update(model, ga)
+                    if gb:
+                        optimizer_b.update(model, gb)
+                    mx.eval(model.trainable_parameters(), optimizer_a.state, optimizer_b.state)
+                else:
+                    optimizer_a.update(model, g)
+                    mx.eval(model.trainable_parameters(), optimizer_a.state)
                 mx.clear_cache()
                 time.sleep(0.015)
                 losses.append(lv)

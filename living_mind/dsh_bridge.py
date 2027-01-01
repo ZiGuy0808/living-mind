@@ -20,6 +20,7 @@ from .branches import BRANCH_REGISTRY, DATA_FACTORY_DIR, get_branch_overview
 from .cartridge_codec import adapter_weight_path, has_sealed_adapter
 from .config import DATA_DIR, LOBES_DIR, ensure_dirs
 from .daemon import EpisodicForgeQueue
+from .execution_trace import choose_execution_mode, read_recent_traces
 from .gpu_lease import OneModelGPULease
 from .router import GuardedLobeRouter
 from .vault import ExactVault, extract_text_from_file
@@ -86,7 +87,22 @@ queue = EpisodicForgeQueue()
 gpu_lease = OneModelGPULease()
 _state_lock = threading.Lock()
 _bridge_state = _load_state()
+_bridge_state_mtime: float = BRIDGE_STATE_PATH.stat().st_mtime if BRIDGE_STATE_PATH.exists() else 0.0
 _tool_events: deque[dict[str, Any]] = deque(maxlen=80)
+
+
+def _refresh_state_if_changed() -> dict[str, Any]:
+    """Reload dsh_bridge_state.json automatically if edited by another running process (Studio/Gateway/CLI)."""
+    global _bridge_state, _bridge_state_mtime
+    if BRIDGE_STATE_PATH.exists():
+        try:
+            mt = BRIDGE_STATE_PATH.stat().st_mtime
+            if mt > _bridge_state_mtime:
+                _bridge_state = _load_state()
+                _bridge_state_mtime = mt
+        except Exception:
+            pass
+    return _bridge_state
 _worker_proc: Optional[subprocess.Popen] = None
 _worker_lock = threading.Lock()
 
@@ -280,13 +296,20 @@ class AutoDetectReq(BaseModel):
 # ─── Endpoints ────────────────────────────────────────────────────────────────
 
 @app.get("/health")
+@app.get("/api/health")
 def health():
     return {
         "ok": True,
         "mode": "cpu_bridge_zero_gpu",
         "data_dir": str(DATA_DIR),
+        "sealed_lobes": len(router.available_trained_lobes()),
         "worker_running": _is_worker_running(),
     }
+
+
+@app.get("/api/traces/live")
+def api_live_traces(limit: int = 25):
+    return {"traces": read_recent_traces(limit=max(1, min(limit, 100)))}
 
 
 @app.get("/api/hub")
@@ -367,8 +390,9 @@ def update_settings(req: SettingsReq):
 def route_lobes(req: RouteReq):
     t0 = time.perf_counter()
     with _state_lock:
-        pinned = list(_bridge_state.get("pinned_lobes", []))
-        disabled = set(_bridge_state.get("disabled_lobes", []))
+        st = _refresh_state_if_changed()
+        pinned = list(st.get("pinned_lobes", []))
+        disabled = set(st.get("disabled_lobes", []))
 
     route = router.route(req.query)
     active = [a for a in route.active_lobes if a["book_id"] not in disabled]
@@ -379,6 +403,7 @@ def route_lobes(req: RouteReq):
             active.insert(0, {"book_id": pid, "title": pid, "weight": 1.0, "pinned": True})
             seen.add(pid)
 
+    exec_mode, mode_reason = choose_execution_mode(active)
     hits_out = []
     vault_ms = 0.0
     if req.include_vault:
@@ -391,7 +416,7 @@ def route_lobes(req: RouteReq):
     _log_tool_event(
         "lm_route_lobes",
         "route",
-        f"Woke {len(woken_ids)} lobe(s): {', '.join(woken_ids[:3]) or 'base'} ({elapsed_ms} ms)",
+        f"Woke {len(woken_ids)} lobe(s) [{exec_mode}]: {', '.join(woken_ids[:3]) or 'base'} ({elapsed_ms} ms)",
         ms=elapsed_ms,
         lobes=woken_ids,
         detail=req.query[:180],
@@ -400,6 +425,8 @@ def route_lobes(req: RouteReq):
         "route_ms": route.route_ms,
         "vault_ms": vault_ms,
         "total_ms": elapsed_ms,
+        "execution_mode": exec_mode,
+        "mode_reason": mode_reason,
         "active_lobes": active,
         "vault_hits": hits_out,
     }
