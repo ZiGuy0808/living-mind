@@ -119,6 +119,9 @@ NICHE_DOMAIN_GUARDS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
             "naaman", "gideon", "shamgar", "paul", "apostle", "prophet", "israel",
             "jerusalem", "serpent", "nehushtan", "solomon", "abraham", "noah", "pharaoh",
             "philistines", "jordan", "lord", "god", "epistle", "parable", "covenant",
+            "lucifer", "satan", "devil", "angel", "angels", "heaven", "hell", "eden",
+            "adam", "eve", "cain", "abel", "jacob", "esau", "samson", "jonah", "esther",
+            "baptist", "messiah", "crucifixion", "resurrection", "commandment", "commandments",
         }),
     ),
     # History & Civilizations (stops history Qs mentioning Einstein/Newton from stealing physics calculations!)
@@ -206,9 +209,19 @@ def _strip_code_noise_for_routing(query: str) -> str:
     return re.sub(r"```([a-zA-Z0-9_+-]*)\n?(.*?)```", _repl, query, flags=re.DOTALL)
 
 
+STRONG_SCRIPTURE_CUES: frozenset[str] = frozenset(
+    {"bible", "kjv", "scripture", "scriptures", "biblical", "lucifer", "satan",
+     "gospel", "testament", "genesis", "exodus", "nehushtan", "jesus", "moses"}
+)
+# Other literature that mentions biblical figures but is NOT scripture
+NON_SCRIPTURE_LIT = re.compile(r"paradise lost|milton|dante|inferno|faust|divine comedy|screwtape|good omens", re.I)
+
+
 def _passes_domain_guard(bid: str, q_low: str) -> bool:
     """Return False if `bid` is a niche domain adapter whose domain cues are absent from `q_low`."""
     bl = bid.lower()
+    if bl.startswith("kjv_") and NON_SCRIPTURE_LIT.search(q_low) and not re.search(r"\b(bible|kjv|scripture|biblical)\b", q_low):
+        return False
     for prefixes, cues in NICHE_DOMAIN_GUARDS:
         if any(bl.startswith(p) or p in bl for p in prefixes):
             return _any_word_match(cues, q_low)
@@ -573,7 +586,12 @@ class GuardedLobeRouter:
                     break
             # Unmatched factual books (0 title & 0 entity hits) need strong semantic confidence (raw_sem >= 0.68)
             if (title_scores[bid] + entity_scores[bid]) == 0.0 and raw_sem_map[bid] < 0.68:
-                if bid.startswith(("valdris_", "kjv_", "the_chronicles", "last_light")):
+                if bid.startswith("kjv_") and _any_word_match(STRONG_SCRIPTURE_CUES, q_low):
+                    # Explicit scripture cue (e.g. 'who was lucifer') with no entity-index hit:
+                    # trust the user's words over the semantic floor.
+                    scores[bid] = max(scores[bid], 0.80)
+                    reasons[bid].append("scripture_cue")
+                elif bid.startswith(("valdris_", "kjv_", "the_chronicles", "last_light")):
                     scores[bid] = 0.0
 
         ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
@@ -589,6 +607,9 @@ class GuardedLobeRouter:
                 (null_sem_max > 0.78 and title_scores[top_bid] == 0.0 and semantic_scores[top_bid] < 0.25)
                 or (null_sem_max > 0.68 and (null_sem_max - top_sem) > 0.04 and top_lex < 0.45)
             )
+            # Explicit unambiguous scripture cue (e.g. 'who was lucifer') must beat the casual gate
+            if casual_beats_top and top_bid.startswith("kjv_") and _any_word_match(STRONG_SCRIPTURE_CUES, q_low):
+                casual_beats_top = False
             if not casual_beats_top and top_sc >= threshold:
                 for bid, sc in ranked[:max_active]:
                     if sc >= threshold and sc >= top_sc * 0.62:

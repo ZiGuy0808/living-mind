@@ -406,7 +406,8 @@ def route_lobes(req: RouteReq):
     exec_mode, mode_reason = choose_execution_mode(active)
     hits_out = []
     vault_ms = 0.0
-    if req.include_vault:
+    # Only search the vault when routing woke something; otherwise casual chat ("hi") gets junk hits
+    if req.include_vault and (active or pinned):
         bids = [a["book_id"] for a in active if vault.get_book(a["book_id"])] or None
         hits, vault_ms = vault.search(req.query, book_ids=bids, top_k=req.top_k)
         hits_out = [h.to_dict() for h in hits]
