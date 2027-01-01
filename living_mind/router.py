@@ -134,6 +134,14 @@ NICHE_DOMAIN_GUARDS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
             "reformation", "cold war", "world war", "independence", "constitution", "battle",
         }),
     ),
+    # Fictional Valdris Volumes (never leak into Bible, coding, or general queries!)
+    (
+        ("valdris_",),
+        frozenset({
+            "valdris", "chronicle", "chronicles", "aethel", "obsidian", "citadel",
+            "archmage", "veridian", "solaris", "kestrel", "thorne", "drake",
+        }),
+    ),
     # Standalone Reasoning Critics (only wake on explicit critique/audit/verify/Two-Hat intent, never hijack raw coding!)
     (
         ("critic_", "deepseek_critic"),

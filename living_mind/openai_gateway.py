@@ -352,7 +352,7 @@ class ChatCompletionsReq(BaseModel):
     messages: list[dict[str, Any]]
     tools: Optional[list[dict[str, Any]]] = None
     temperature: Optional[float] = 0.25
-    max_tokens: Optional[int] = 1024
+    max_tokens: Optional[int] = 4096
     stream: bool = False
     reasoning_effort: Optional[str] = None
 
@@ -380,19 +380,31 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
     kv_state: dict[str, Any] = {"sig": None, "tokens": [], "cache": None}
 
     def _prepare_prompt_and_cache(model: Any, tokenizer: Any, prompt: str, sig: tuple):
-        from mlx_lm.models.cache import make_prompt_cache
+        from mlx_lm.models.cache import can_trim_prompt_cache, make_prompt_cache, trim_prompt_cache
 
         full_tokens = tokenizer.encode(prompt)
+        cached_tokens = kv_state["tokens"]
         if (
             kv_state["cache"] is not None
             and kv_state["sig"] == sig
-            and len(kv_state["tokens"]) > 0
-            and len(full_tokens) > len(kv_state["tokens"])
-            and full_tokens[: len(kv_state["tokens"])] == kv_state["tokens"]
+            and len(cached_tokens) > 0
+            and len(full_tokens) > 1
         ):
-            # Exact prefix hit! Only prefill the brand-new suffix tokens (typically 20-300 tokens -> <0.5s!)
-            delta_tokens = full_tokens[len(kv_state["tokens"]) :]
-            return delta_tokens, kv_state["cache"], full_tokens, True
+            # Longest common prefix (keep >=1 suffix token so stream_generate always has a non-empty prompt)
+            max_lcp = min(len(cached_tokens), len(full_tokens) - 1)
+            lcp = 0
+            while lcp < max_lcp and cached_tokens[lcp] == full_tokens[lcp]:
+                lcp += 1
+
+            if lcp == len(cached_tokens):
+                # Exact prefix hit! Only prefill the brand-new suffix tokens (typically 20-600 tokens -> <1s!)
+                return full_tokens[lcp:], kv_state["cache"], full_tokens, True
+
+            if lcp >= 128 and can_trim_prompt_cache(kv_state["cache"]):
+                # Shared prefix hit (e.g. retry or updated <time-context> near the end): trim KV cache back to lcp!
+                trim_n = len(cached_tokens) - lcp
+                trim_prompt_cache(kv_state["cache"], trim_n)
+                return full_tokens[lcp:], kv_state["cache"], full_tokens, True
 
         # Fresh cache for new conversation or newly swapped cartridge weights
         fresh_cache = make_prompt_cache(model)
@@ -453,7 +465,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
 
         effort = (req.reasoning_effort or "low").lower()
         enable_thinking = effort not in ("off", "none", "false", "0")
-        max_tokens = max(64, min(int(req.max_tokens or 1024), 4096))
+        max_tokens = max(64, min(int(req.max_tokens or 4096), 8192))
         temp = float(req.temperature if req.temperature is not None else 0.25)
         max_think = 240 if effort == "low" else (600 if effort == "medium" else None)
 
@@ -823,12 +835,13 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                     f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s) | tool_calls={emitted_tools} ({tool_call_index})",
                     flush=True,
                 )
+                finish_reason = "tool_calls" if emitted_tools else ("length" if tok_count >= max_tokens else "stop")
                 done_chunk = {
                     "id": comp_id,
                     "object": "chat.completion.chunk",
                     "created": created,
                     "model": req.model,
-                    "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if emitted_tools else "stop"}],
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}],
                 }
                 yield f"data: {json.dumps(done_chunk)}\n\n"
                 yield "data: [DONE]\n\n"
