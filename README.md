@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/APPLE_SILICON-MLX-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="Apple Silicon MLX" />
   <img src="https://img.shields.io/badge/ADAPTERS-3.44_MB_INT8-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="3.44 MB INT8" />
   <img src="https://img.shields.io/badge/ROUTER-0.054_MS_CPU-0f172a?style=for-the-badge&labelColor=0f172a&color=e2e8f0" alt="0.054 ms CPU Router" />
-  <img src="https://img.shields.io/badge/FORGETTING-0.0%25-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="0% Forgetting" />
+  <img src="https://img.shields.io/badge/OVERWRITE-0.0%25_ISOLATED-0f172a?style=for-the-badge&labelColor=0f172a&color=10b981" alt="0% Overwrite by Isolation" />
 </p>
 
 <p align="center">
@@ -87,7 +87,7 @@ cd living-mind
 
 `./start.sh` creates `.venv`, installs dependencies, and opens **Living Mind Book Studio** in your browser (`http://127.0.0.1:8787`):
 1. **Drop any `.pdf`, `.txt`, or `.md`** (or click **Try Sample: Aethelgard** to test an unseen book immediately).
-2. Watch the base model take a **`0%` RAG Pre-Test** (`0%`), train an isolated **`3.44 MB` INT8 LoRA** locally, and re-take the same closed-book exam (`100%`).
+2. Watch the base model take a **`0%` RAG Pre-Test** (`0%`), train an isolated **`3.44–7.55 MB` INT8 LoRA** locally, and re-take the internal practice exam (`100%`) — plus test separate **unseen questions** in **Test Arena**.
 3. Switch to **Test Arena** to compare **Frozen Base Model vs Isolated LoRA** side-by-side with `0%` RAG.
 
 > **Default model:** `mlx-community/Qwen3.5-4B-MLX-4bit` (runs smoothly on 16 GB Macs). Have 32–64 GB RAM? Set `LIVING_MIND_MODEL` in `.env` to run `Qwen 4 35B-A3B 4-bit` MLX.
@@ -130,6 +130,8 @@ Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequen
 | **`history_civilizations`** (`MMLU-Pro` History) | `48.6%` (`17/35`) | **`51.4%` (`18/35`)** | **`+2.8 pts` · `1.21×` faster** |
 | **5-Subject STaR Average (`175` Qs · `17.2 MB` total)** | **`45.7%` (`80/175`)** | **`70.9%` (`124/175`)** | **`+25.1 pts` avg · `1.53×` faster** |
 
+> **Latency & sample-size note:** Across all benchmark tables below, *"faster"* / *"lower latency"* means **lower total wall-clock latency from fewer `<think>` / output tokens**, not higher raw tokens/sec. The `1.53×` Wave 4 average is the harmonic mean across total wall-clock time (simple mean of the 5 multipliers is `1.56×`). At `n = 35–40` questions per subject, each question is `~2.5–2.9%` (rough `±13–16%` 95% margin of error), so treat these as promising early results rather than exact final numbers.
+
 ### 2. Coding, `1.04 MB` Rank-4 Critics, Law, Medicine & College STEM (`0%` RAG)
 
 | Isolated LoRA Adapter | Format / Size | Untouched Held-Out Exam (`0%` RAG) | Base → LoRA | Gain & Speedup |
@@ -167,7 +169,10 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
 | :--- | :--- |
 | **Per-Channel INT8 LoRA Codec** | STaR/subject LoRAs (`r=16`): **`12.76 MB → 3.44 MB` (`3.7×`)**; verification/grading critics (`r=4`): **`1.04 MB`**; factual-book LoRAs (`r=24`): **`3.44–7.55 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
 | **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)** pure lookup (`~10 ms` end-to-end call overhead), **`2.93 MB` RAM** at 500 adapters |
-| **V5.5 Hybrid Multi-LoRA Engine (Simultaneous + Sequential, `0%` RAG)** | **3-LoRA Simultaneous L2-VP Stack (`6.8 ms` avg swap, 1 pass):** `Physics + Python + Concise Critic` hit **`6/6 (100.0%)`** live `pytest` (vs `0/6` unscaled norm blowup). **2 Competing Factual Books (`Aethelgard + KJV`, 6 unseen forward+reverse Qs, `0%` base on this hard cross-book set):** Simultaneous `0.5/0.5` got `1/6 (16.7%)`, unscaled `1.0/1.0` got `0/6 (0.0%)`, while **V5.5 Hybrid Sequential `1.0` hit `6/6 (100.0%)`** (`Aethelgard = 6/6`, `KJV = 6/6`) + **`4/4 (100.0%)`** extra unseen facts (`10/10 = 100%`, `7.55 MB` INT8)! **Zero-Exposure Second Book (*Clockwork Observatory of Halcyon*, 0 prompt tuning):** **`0/12 → 12/12 (100%)`** exam + **`6/6 (100.0%)`** unseen Qs + **3-Book Free-Form Synthesis (`Halcyon + Aethelgard + KJV`, zero regex)** **`PASS`** (`103.8 ms` total swap)! **Free-Form 3–4 LoRA Hybrid DAG** (`Aethelgard + KJV + Econ + Math / Physics + Python`): **`3/4`** end-to-end (`4/4` live `pytest`)! |
+| **V5.5 · 3-LoRA Simultaneous Stack** | `Physics + Python + Concise Critic` (`L2-VP` scaling, `6.8 ms` avg swap, 1 pass): **`6/6 (100.0%)`** live `pytest` (vs `0/6` unscaled norm blowup) |
+| **V5.5 · 2 Competing Factual Books** | `Aethelgard + KJV` (6 unseen forward+reverse Qs, `0%` base on this hard cross-book set): **`0.5/0.5` blend `1/6 (16.7%)`**, unscaled `1.0/1.0` `0/6 (0.0%)`, **Sequential `1.0` `6/6 (100.0%)`** + `4/4` extra unseen facts (`10/10 = 100%`, `7.55 MB` INT8) |
+| **V5.5 · Zero-Exposure Second Book** | *Clockwork Observatory of Halcyon* (0 prompt tuning): **`0/12 → 12/12 (100%)`** internal practice exam + **`6/6 (100.0%)`** separate unseen Qs; 3-book synthesis (`Halcyon + Aethelgard + KJV`) **`PASS`** (`103.8 ms` total swap) |
+| **V5.5 · Free-Form 3–4 LoRA DAG** | `Aethelgard + KJV + Econ + Math / Physics + Python`: **`3/4`** end-to-end (`4/4` live `pytest`) |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
 | **Lossless Exact-Lookup Vault (Optional)** | **`1,093` specialized books (`5.40M` words, `267,151` passages)** compressed losslessly in **`364.4 MB`** Zstd SQLite (`OpenStax`, `MedRAG` USMLE canon, `MIT OCW`, `LibreTexts`, `Pressbooks OER`, `DOAB` monographs, Python PEPs, Linux Man Pages, Rust Book, 66-book KJV Bible) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
@@ -193,8 +198,9 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
                                                                       │ ~9 ms swap
                                                  ┌────────────────────┴───────────────────┐
                                                  │  SLEEPING ISOLATED LORAS (0 MB RAM)    │
-                                                 │  • Books / STaR / Code: 3.44 MB INT8   │
-                                                 │  • Rank-4 Critics:      1.04 MB INT8   │
+                                                 │  • Subjects / Code: 3.44 MB INT8 (r=16)  │
+                                                 │  • Factual Books:   3.44–7.55 MB (r=24)  │
+                                                 │  • Rank-4 Critics:  1.04 MB INT8 (r=4)   │
                                                  │  • Multi-Book KnOTS SVD Master LoRAs   │
                                                  └────────────────────────────────────────┘
 ```
@@ -211,11 +217,15 @@ living-mind/
 ├── benchmark_living_mind.py    # Zero-contamination unseen book benchmark (0% RAG)
 ├── living_mind/                # Core library (MLX brain, INT8 codec, router, SEAL/RLVR, vault, Studio UI)
 ├── tools/                      # Runtime servers (OpenAI :8791 gateway, World Vault builder, sleep worker)
-├── benchmarks/                 # 500-LoRA router stress test (bench_router_500.py)
+├── benchmarks/                 # Router stress/precision tests, macro-vs-separate, V5.5 multi-LoRA benchmarks
 ├── experiments/                # Reproducible research & overnight STaR/STEM/Bible/3D/Chess scripts
+├── data_factory/               # Curated corpus manifests & build scripts (large outputs gitignored)
 ├── sample_books/               # Built-in unseen demo books for 1-click testing
 ├── dsh-living-mind/            # Optional DeepSeek Harness plugin & sidebar Hub UI
-└── docs/                       # GitHub Pages showcase & live screenshots
+├── docs/                       # GitHub Pages showcase, process slides, charts & screenshots
+├── RESEARCH.md                 # Research notes & ablation log
+├── AGENTS.md                   # Repository conventions & contributor guide
+└── SECURITY.md                 # Local-only security model & reporting
 ```
 
 ### Reproduce Key Benchmarks
@@ -232,7 +242,7 @@ PYTHONPATH=. .venv/bin/python experiments/run_wave4_star_expansion.py
 # 4. 4-Subject College STEM Mastery (Physics, Math, Chemistry, Biology)
 PYTHONPATH=. .venv/bin/python experiments/run_academic_college_mastery.py
 
-# 5. Build the 509-Book Lossless World Knowledge Vault (74 MB Zstd)
+# 5. Build the base 509-Book Vault (74 MB Zstd; expands to 1,093 books / 364.4 MB w/ specialized corpora)
 PYTHONPATH=. .venv/bin/python tools/build_world_knowledge_vault.py
 
 # 6. V5.5 Unified Simultaneous (3-LoRA) + Free-Form 3-to-4 LoRA Hybrid DAG Benchmark (NO RAG)
@@ -248,8 +258,8 @@ PYTHONPATH=. .venv/bin/python benchmarks/bench_multi_lora_stack.py
 
 This project is early. Every caveat below applies to the numbers in this README:
 
-- **Small evaluation sets:** College subject evals use `40` held-out questions per subject; book-recall evals use `6–12` questions per book (two fictional books so the base model cannot already know them, plus KJV Bible shards). Treat these as promising early results, not proof at scale.
-- **No published train/test overlap audit yet:** We deduplicate with 13-gram matching during training, but have not yet published an independent overlap audit across all held-out exams.
+- **Small evaluation sets:** College subject evals use `35–40` held-out questions per subject (`24` for coding, `36–40` for critics); book-recall evals use `6–12` questions per book (two fictional books so the base model cannot already know them, plus KJV Bible shards). Treat these as promising early results, not proof at scale.
+- **No published train/test overlap audit report yet:** We deduplicate with 13-gram matching locally during training, but have not yet published an independent overlap audit report across all held-out exams.
 - **Codebase adapters are not benchmarked yet:** People have asked whether you can train a LoRA on a code repo so an agent knows its architecture and file layout. Our only early repo-debugging adapter regressed against the base model and was rejected by the gate. A dedicated repo-architecture benchmark is next.
 - **No per-adapter capacity curve yet:** We haven't yet measured where recall drops off as a single adapter absorbs more text (planned test: 10K, 50K, 200K, and 800K words of the same book).
 - **Multi-book blending degrades recall:** Averaging two factual-book LoRAs at `0.5 + 0.5` dropped recall to `16.7%` (`1/6`), vs `100%` (`6/6`) when loaded one at a time at full `1.0` weight.
@@ -262,7 +272,7 @@ This project is early. Every caveat below applies to the numbers in this README:
 - **Capacity Curve:** Measure closed-book recall at 10K, 50K, 200K, and 800K words per adapter to find the real limit.
 - **Larger Non-Fiction Book Benchmarks:** Move beyond 6–12 question book tests to 30–50+ question exams on real books, plus a published overlap audit.
 - **CUDA / Linux / Windows Backends:** Multi-LoRA runtime adapters for **vLLM**, **llama.cpp**, and **PyTorch/PEFT** so NVIDIA RTX / AMD GPUs get the same `3.44 MB` INT8 hot-swap flow currently on Apple Silicon MLX.
-- **1,000+ Specialized Textbook & Technical Corpus Vault:** Expanding the open lossless vault (`LibreTexts`, `OpenStax`, `Pressbooks`, `NCBI Bookshelf`, RFC/systems manuals) + matching STaR INT8 LoRA modules for Systems/OS, Cybersecurity, Biochemistry, and Quantitative Finance.
+- **Expand Beyond 1,093 Specialized Books:** Grow the open lossless vault (`LibreTexts`, `OpenStax`, `Pressbooks`, `NCBI Bookshelf`, RFC/systems manuals) + matching STaR INT8 LoRA modules for Systems/OS, Cybersecurity, Biochemistry, and Quantitative Finance.
 - **One-Click Shareable `.int8.safetensors` LoRA Bundles:** Export & import verified `3.44 MB` domain modules with their held-out exam scorecards attached.
 
 ---
