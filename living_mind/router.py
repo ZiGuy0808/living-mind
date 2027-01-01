@@ -134,6 +134,20 @@ NICHE_DOMAIN_GUARDS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
             "reformation", "cold war", "world war", "independence", "constitution", "battle",
         }),
     ),
+    # Coding / Python Algorithms (stops non-code words like "longest"/"shortest"/"characters" from waking Python!)
+    (
+        ("coding_",),
+        frozenset({
+            "python", "code", "coding", "function", "functions", "bug", "debug", "pytest",
+            "algorithm", "algorithms", "script", "api", "regex", "sql", "git", "bash",
+            "shell", "node", "javascript", "typescript", "rust", "golang", "cpp", "java",
+            "def", "class", "import", "loop", "recursion", "sort", "sorting", "tree",
+            "graph", "heap", "stack", "queue", "array", "list", "dict", "hashmap", "json",
+            "http", "async", "await", "refactor", "compile", "compiler", "memory", "pointer",
+            "thread", "patch", "repo", "codebase", "exception", "traceback", "assertion",
+            "fizzbuzz", "leetcode", "binary", "linked", "substring", "dp", "dynamic programming",
+        }),
+    ),
     # Fictional Valdris Volumes (never leak into Bible, coding, or general queries!)
     (
         ("valdris_",),
