@@ -242,10 +242,27 @@ def _build_prompt_with_tools(
     return format_chat_prompt(tokenizer, simple_msgs, enable_thinking=enable_thinking)
 
 
+_INJECTED_BLOCK_RE = re.compile(r"<([A-Za-z][\w:-]*)(?:\s[^>]*)?>.*?</\1>", re.DOTALL)
+_INJECTED_LINE_RE = re.compile(
+    r"^\s*(?:\[?(?:system[- ]reminder|runtime[- ]context|time[- ]context|context injection)\]?[:\s].*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _strip_harness_injection(text: str) -> str:
+    """Remove harness-injected wrappers (<runtime-context>, <system-reminder>, time context...)
+    so routing sees only what the human actually typed."""
+    t = _INJECTED_BLOCK_RE.sub(" ", text)
+    t = _INJECTED_LINE_RE.sub(" ", t)
+    return t.strip()
+
+
 def _latest_user_query(msgs: list[dict[str, str]]) -> str:
     for m in reversed(msgs):
-        if m["role"] == "user" and m["content"].strip():
-            return m["content"].strip()
+        if m["role"] == "user":
+            cleaned = _strip_harness_injection(m["content"])
+            if cleaned:
+                return cleaned
     return ""
 
 
