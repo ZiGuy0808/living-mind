@@ -23,22 +23,29 @@
 
 # Goal: let a local LLM learn any textbook or knowledge dump in its weights — no RAG
 
-**Early results on Apple Silicon (MLX) with Qwen 4 35B (4-bit) + isolated per-subject / per-book LoRA adapters (`3.44–12.76 MB`).**
+**Early results on Apple Silicon (MLX) with Qwen4-35B-A3B MoE (4-bit) + isolated per-subject / per-book LoRA adapters (`3.44–7.55 MB` INT8, `12.76 MB` FP16).**
 
-The goal is simple: take a local model, give it an academic book or knowledge dump, and have it recall and learn from it directly in its weights — without stuffing the prompt with RAG. Instead of fine-tuning the whole model (and watching it forget earlier subjects), **Living Mind** keeps the base model **100% frozen**, trains one small LoRA adapter per book or subject, and swaps only the matching adapter(s) in at inference time (~`10 ms` CPU routing, ~`10–40 ms` swap). On normal chat like `"hi"`, **zero** adapters wake.
+The goal is simple: take a local model, give it an academic book or knowledge dump, and have it recall and learn from it directly in its weights — without stuffing the prompt with RAG. Instead of fine-tuning the whole model (and watching it forget earlier subjects), **Living Mind** keeps the base model **100% frozen**, trains one small LoRA adapter per book or subject, and swaps only the matching adapter(s) in at inference time (~`10 ms` end-to-end CPU routing / `0.054 ms` p50 pure lookup, ~`10–40 ms` swap). On normal chat like `"hi"`, **zero** adapters wake.
 
-> **Status: Early research, promising results.** Sample sizes are small (`40` held-out questions per college subject, `6–12` per book). See [Limitations & What's Next](#limitations--whats-next) for what is not solved yet.
+> **Status: Early research, promising results.** Sample sizes are small (`35–40` held-out questions per college subject, `6–12` per book). See [Limitations & What's Next](#limitations--whats-next) for what is not solved yet.
 
 ## Goal & Early Results
 
 <p align="center">
-  <img src="docs/img/results_college.png" alt="College subject before/after results: Physics 35% to 77.5%, Biology 42.5% to 75%, Chemistry 27.5% to 52.5%, Math 45% to 70%" width="100%" />
+  <img src="docs/img/step1_sources.jpg" alt="Step 1: Source Open Books & Pre-Test" width="100%" />
 </p>
-
 <p align="center">
-  <img src="docs/img/how_it_works.png" alt="How Living Mind works: prompt -> CPU router -> matching LoRA adapter -> frozen Qwen 4 35B" width="100%" />
+  <img src="docs/img/step2_active_recall.jpg" alt="Step 2: Turn Books Into Active-Recall Data" width="100%" />
 </p>
-
+<p align="center">
+  <img src="docs/img/step3_train_lora.jpg" alt="Step 3: Train Isolated LoRA Adapters" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/img/step4_router_swap.jpg" alt="Step 4: Route & Hot-Swap on Demand" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/img/step5_results_next.jpg" alt="Step 5: Early Results & Next Goal" width="100%" />
+</p>
 <p align="center">
   <img src="docs/img/results_books.png" alt="Book recall from weights alone (100% on small held-out sets) vs 0.5/0.5 blending failure (16.7%)" width="100%" />
 </p>
@@ -158,9 +165,9 @@ A common question is: *"Why hot-swap separate LoRAs instead of merging them into
 
 | Subsystem | Verified Live Metric |
 | :--- | :--- |
-| **Per-Channel INT8 LoRA Codec** | Shrinks Rank-16 LoRAs **`12.76 MB → 3.44 MB` (`3.7×`)** and Rank-4 Critics to **`1.04 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
-| **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)**, **`2.93 MB` RAM** at 500 adapters |
-| **V5.5 Hybrid Multi-LoRA Engine (Simultaneous + Sequential, `0%` RAG)** | **3-LoRA Simultaneous L2-VP Stack (`6.8 ms` avg swap, 1 pass):** `Physics + Python + Concise Critic` hit **`6/6 (100.0%)`** live `pytest` (vs `0/6` unscaled norm blowup). **2 Competing Factual Books (`Aethelgard + KJV`, 6 unseen forward+reverse Qs):** Simultaneous `0.5/0.5` got `1/6 (16.7%)`, unscaled `1.0/1.0` got `0/6 (0.0%)`, while **V5.5 Hybrid Sequential `1.0` hit `6/6 (100.0%)`** (`Aethelgard = 6/6`, `KJV = 6/6`) + **`4/4 (100.0%)`** extra unseen facts (`10/10 = 100%`, `7.55 MB` INT8)! **Zero-Exposure Second Book (*Clockwork Observatory of Halcyon*, 0 prompt tuning):** **`0/12 → 12/12 (100%)`** exam + **`6/6 (100.0%)`** unseen Qs + **3-Book Free-Form Synthesis (`Halcyon + Aethelgard + KJV`, zero regex)** **`PASS`** (`103.8 ms` total swap)! **Free-Form 3–4 LoRA Hybrid DAG** (`Aethelgard + KJV + Econ + Math / Physics + Python`): **`3/4`** end-to-end (`4/4` live `pytest`)! |
+| **Per-Channel INT8 LoRA Codec** | STaR/subject LoRAs (`r=16`): **`12.76 MB → 3.44 MB` (`3.7×`)**; verification/grading critics (`r=4`): **`1.04 MB`**; factual-book LoRAs (`r=24`): **`3.44–7.55 MB`**; **`0.71 ms`** unpack; **`0.55%`** rel RMSE; zero accuracy tax (`academic_math_v2` matched FP16 at exact `70.0%`) |
+| **3-Layer 500-LoRA CPU Router** | Stage-0 Casual/Null Gate + Okapi BM25 + `M=8` Multi-Prototypes → **`100.0%` Recall@1**, **`0.0%` casual OOD false positives** (`"hi"`, `"good morning"`), **`0.054 ms` p50 (`0.155 ms` p99)** pure lookup (`~10 ms` end-to-end call overhead), **`2.93 MB` RAM** at 500 adapters |
+| **V5.5 Hybrid Multi-LoRA Engine (Simultaneous + Sequential, `0%` RAG)** | **3-LoRA Simultaneous L2-VP Stack (`6.8 ms` avg swap, 1 pass):** `Physics + Python + Concise Critic` hit **`6/6 (100.0%)`** live `pytest` (vs `0/6` unscaled norm blowup). **2 Competing Factual Books (`Aethelgard + KJV`, 6 unseen forward+reverse Qs, `0%` base on this hard cross-book set):** Simultaneous `0.5/0.5` got `1/6 (16.7%)`, unscaled `1.0/1.0` got `0/6 (0.0%)`, while **V5.5 Hybrid Sequential `1.0` hit `6/6 (100.0%)`** (`Aethelgard = 6/6`, `KJV = 6/6`) + **`4/4 (100.0%)`** extra unseen facts (`10/10 = 100%`, `7.55 MB` INT8)! **Zero-Exposure Second Book (*Clockwork Observatory of Halcyon*, 0 prompt tuning):** **`0/12 → 12/12 (100%)`** exam + **`6/6 (100.0%)`** unseen Qs + **3-Book Free-Form Synthesis (`Halcyon + Aethelgard + KJV`, zero regex)** **`PASS`** (`103.8 ms` total swap)! **Free-Form 3–4 LoRA Hybrid DAG** (`Aethelgard + KJV + Econ + Math / Physics + Python`): **`3/4`** end-to-end (`4/4` live `pytest`)! |
 | **`0.0%` Catastrophic Forgetting Audit** | **`6/6 (100%)`** live GPU hot-swap across legacy FP16 (*Aethelgard* `528 Hz`, KJV 2 Kings `Hezekiah/Nehushtan`, College Physics `γ=1.25`) and new INT8 adapters (`economics_star`, `critic_stem_steps`, `computer_science_star`) |
 | **Lossless Exact-Lookup Vault (Optional)** | **`1,093` specialized books (`5.40M` words, `267,151` passages)** compressed losslessly in **`364.4 MB`** Zstd SQLite (`OpenStax`, `MedRAG` USMLE canon, `MIT OCW`, `LibreTexts`, `Pressbooks OER`, `DOAB` monographs, Python PEPs, Linux Man Pages, Rust Book, 66-book KJV Bible) with FTS5 + int8 vectors + HippoRAG 2 PPR |
 | **Qwen 4 MoE MLX Gradient Fix** | `mx.stop_gradient(r * inject_attn)` fixed exploding Hyper-Connection gradients (`1,427,684 → 0.056`) at **`160–273 tok/s`** |
