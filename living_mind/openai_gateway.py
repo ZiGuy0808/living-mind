@@ -568,6 +568,18 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             for bid, w in weights.items()
         ]
         exec_mode, mode_reason = choose_execution_mode(routed_list)
+        if req.tools and len(weights) >= 2:
+            # Tool/agent clients can't use the multi-phase DAG. Blending several factual books at 0.5/0.5
+            # collapses recall (16.7% vs 100% at 1.0), so keep ONLY the single best factual book at full weight
+            # (plus any non-book skill adapters).
+            _fact_prefixes = ("kjv_", "the_chronicles", "valdris_", "last_light")
+            facts = [(b, w) for b, w in weights.items() if b.startswith(_fact_prefixes)]
+            if len(facts) >= 2:
+                best = max(facts, key=lambda kv: kv[1])[0]
+                weights = {b: (1.0 if b == best else w) for b, w in weights.items() if not b.startswith(_fact_prefixes) or b == best}
+                if len(weights) == 1:
+                    weights = {best: 1.0}
+                print(f"[LM-GATEWAY] tool-path collapsed factual books -> {best} @1.0", flush=True)
         if (
             exec_mode == "multiphase_sequential"
             and req.model in ("living-mind-auto", "living-mind-auto-rag")

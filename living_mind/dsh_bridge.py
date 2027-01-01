@@ -452,19 +452,52 @@ def vault_search(req: VaultSearchReq):
     return {"query": req.query, "elapsed_ms": ms, "hits": [h.to_dict() for h in hits]}
 
 
+_ABSOLUTE_CLAIM_RE = re.compile(
+    r"\b(exactly|only|never|always|every|all|none|no one|the first|the last|the only|\w+\s+(?:lines|times|verses|mentions))\b",
+    re.IGNORECASE,
+)
+_CLAIM_STOP = frozenset(
+    "about after again against because before being between could doing during every from have having "
+    "here itself might other should since still their there these they this those through under until "
+    "were what when where which while with would your into also than then them some such".split()
+)
+
+
+def _check_claims(text: str, book_ids: Optional[list[str]]) -> list[str]:
+    """Flag sentences whose content is not supported by any retrieved passage (commentary/hallucination risk)
+    and absolute claims ('exactly five', 'only', 'never') that need a source. Quoted verse text is skipped
+    because verify_quotes already handles it."""
+    no_quotes = re.sub(r"[\"“][^\"”]{12,}[\"”]", " ", text)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", no_quotes) if len(s.strip()) > 40]
+    notes: list[str] = []
+    for s in sentences[:25]:
+        words = {w for w in re.findall(r"[a-z]{5,}", s.lower()) if w not in _CLAIM_STOP}
+        if len(words) < 4:
+            continue
+        hits, _ = vault.search(s, book_ids=book_ids, top_k=3)
+        corpus = " ".join(h.text.lower() for h in hits)
+        support = sum(1 for w in words if w in corpus) / len(words)
+        absolute = _ABSOLUTE_CLAIM_RE.search(s)
+        if support < 0.35:
+            tag = "UNSUPPORTED" + (" + ABSOLUTE CLAIM" if absolute else "")
+            notes.append(f"{tag} ({int(support * 100)}% grounded): {s[:160]}")
+    return notes
+
+
 @app.post("/api/vault/verify_quotes")
 def verify_quotes(req: VerifyQuotesReq):
     t0 = time.perf_counter()
     checks = vault.verify_quotes(req.text, book_ids=req.book_ids or None)
+    claim_notes = _check_claims(req.text, req.book_ids or None)
     ms = round((time.perf_counter() - t0) * 1000, 1)
     verified = sum(1 for c in checks if c.get("verified"))
     _log_tool_event(
         "lm_verify_quotes",
         "verify",
-        f"Verified {verified}/{len(checks)} verbatim quote(s) ({ms} ms)",
+        f"Verified {verified}/{len(checks)} quote(s), {len(claim_notes)} unsupported claim(s) ({ms} ms)",
         ms=ms,
     )
-    return {"elapsed_ms": ms, "verified": verified, "total": len(checks), "checks": checks}
+    return {"elapsed_ms": ms, "verified": verified, "total": len(checks), "checks": checks, "claim_notes": claim_notes}
 
 
 _SAFE_LOBE_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
