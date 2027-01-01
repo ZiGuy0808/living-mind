@@ -11,23 +11,41 @@
 </p>
 
 <p align="center">
+  <a href="#goal--early-results">Goal &amp; Results</a> ·
+  <a href="#limitations--whats-next">Limitations</a> ·
   <a href="#plug-and-play-quick-start-apple-silicon-mac">Quick Start</a> ·
   <a href="#use-with-any-app-openai-api--optional-deepseek-harness-plugin">OpenAI API</a> ·
   <a href="#technical-deep-dive--verified-benchmarks">Benchmarks</a> ·
-  <a href="#architecture">Architecture</a> ·
   <a href="dsh-living-mind/">DeepSeek Harness Plugin</a>
 </p>
 
 ---
 
-# Drop any book. Teach your local LLM — no RAG.
+# Goal: let a local LLM learn any textbook or knowledge dump in its weights — no RAG
 
-**Drop any PDF or book into your Mac. It trains a `3.44 MB` LoRA directly into modular weights, passes a closed-book quiz with NO RAG, and never forgets older books.**
+**Early results on Apple Silicon (MLX) with Qwen 4 35B (4-bit) + isolated per-subject / per-book LoRA adapters (`3.44–12.76 MB`).**
 
-Most local AI setups force a bad tradeoff: paste chunks into the prompt every turn (RAG), or fine-tune the whole model and watch it forget everything else. **Living Mind** brings **Modular Intelligence** to local models: your base model stays **100% frozen**, and every book, subject, or skill lives in its own isolated **`3.44 MB` INT8 LoRA** sitting asleep on SSD (`0 MB` RAM). When you ask a question, a fast CPU router wakes only the matching LoRA(s) and hot-swaps them in milliseconds — waking **zero LoRAs** on normal chat like `"hi"`.
+The goal is simple: take a local model, give it an academic book or knowledge dump, and have it recall and learn from it directly in its weights — without stuffing the prompt with RAG. Instead of fine-tuning the whole model (and watching it forget earlier subjects), **Living Mind** keeps the base model **100% frozen**, trains one small LoRA adapter per book or subject, and swaps only the matching adapter(s) in at inference time (~`10 ms` CPU routing, ~`10–40 ms` swap). On normal chat like `"hi"`, **zero** adapters wake.
+
+> **Status: Early research, promising results.** Sample sizes are small (`40` held-out questions per college subject, `6–12` per book). See [Limitations & What's Next](#limitations--whats-next) for what is not solved yet.
+
+## Goal & Early Results
 
 <p align="center">
-  <img src="docs/screenshots/01_book_studio.png" alt="Living Mind — Dead-simple drag-and-drop white dropzone for training isolated 3.44 MB INT8 LoRAs on Mac" width="100%" />
+  <img src="docs/img/results_college.png" alt="College subject before/after results: Physics 35% to 77.5%, Biology 42.5% to 75%, Chemistry 27.5% to 52.5%, Math 45% to 70%" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/img/how_it_works.png" alt="How Living Mind works: prompt -> CPU router -> matching LoRA adapter -> frozen Qwen 4 35B" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/img/results_books.png" alt="Book recall from weights alone (100% on small held-out sets) vs 0.5/0.5 blending failure (16.7%)" width="100%" />
+</p>
+
+### Book Studio UI (Drag & Drop)
+<p align="center">
+  <img src="docs/screenshots/01_book_studio.png" alt="Living Mind — Drag-and-drop white dropzone for training isolated LoRA adapters on Mac" width="100%" />
 </p>
 
 <p align="center">
@@ -219,11 +237,25 @@ PYTHONPATH=. .venv/bin/python benchmarks/bench_multi_lora_stack.py
 
 ---
 
+## Limitations & What's Next
+
+This project is early. Every caveat below applies to the numbers in this README:
+
+- **Small evaluation sets:** College subject evals use `40` held-out questions per subject; book-recall evals use `6–12` questions per book (two fictional books so the base model cannot already know them, plus KJV Bible shards). Treat these as promising early results, not proof at scale.
+- **No published train/test overlap audit yet:** We deduplicate with 13-gram matching during training, but have not yet published an independent overlap audit across all held-out exams.
+- **Codebase adapters are not benchmarked yet:** People have asked whether you can train a LoRA on a code repo so an agent knows its architecture and file layout. Our only early repo-debugging adapter regressed against the base model and was rejected by the gate. A dedicated repo-architecture benchmark is next.
+- **No per-adapter capacity curve yet:** We haven't yet measured where recall drops off as a single adapter absorbs more text (planned test: 10K, 50K, 200K, and 800K words of the same book).
+- **Multi-book blending degrades recall:** Averaging two factual-book LoRAs at `0.5 + 0.5` dropped recall to `16.7%` (`1/6`), vs `100%` (`6/6`) when loaded one at a time at full `1.0` weight.
+- **Exact verbatim text still needs a vault:** Weights are not meant to reproduce quotes word-for-word. An optional lossless SQLite/Zstd vault handles verbatim quotes and exact dates when enabled. The optional DeepSeek Harness plugin uses retrieval tools (`lm_vault_search`, `lm_verify_quotes`) — the "0% RAG" numbers in this README come strictly from the closed-book benchmarks, not the harness chat.
+- **Apple Silicon / MLX only (for now):** Requires a Mac with M1–M4 and MLX; CUDA/vLLM/PEFT backends are on the roadmap.
+
 ## Roadmap
 
+- **Codebase Architecture Benchmark:** Train and evaluate a LoRA adapter on a real code repo (`where is X defined?`, `what handles Y?`) closed-book vs base.
+- **Capacity Curve:** Measure closed-book recall at 10K, 50K, 200K, and 800K words per adapter to find the real limit.
+- **Larger Non-Fiction Book Benchmarks:** Move beyond 6–12 question book tests to 30–50+ question exams on real books, plus a published overlap audit.
 - **CUDA / Linux / Windows Backends:** Multi-LoRA runtime adapters for **vLLM**, **llama.cpp**, and **PyTorch/PEFT** so NVIDIA RTX / AMD GPUs get the same `3.44 MB` INT8 hot-swap flow currently on Apple Silicon MLX.
 - **1,000+ Specialized Textbook & Technical Corpus Vault:** Expanding the open lossless vault (`LibreTexts`, `OpenStax`, `Pressbooks`, `NCBI Bookshelf`, RFC/systems manuals) + matching STaR INT8 LoRA modules for Systems/OS, Cybersecurity, Biochemistry, and Quantitative Finance.
-- **Adaptive Per-Query Multi-LoRA Weighting:** Keeping factual book LoRAs at full weight (`1.0`) while composing reasoning/coding LoRAs simultaneously without dilution.
 - **One-Click Shareable `.int8.safetensors` LoRA Bundles:** Export & import verified `3.44 MB` domain modules with their held-out exam scorecards attached.
 
 ---
