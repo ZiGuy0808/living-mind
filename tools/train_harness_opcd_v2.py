@@ -283,7 +283,7 @@ def _require_mlx():
         import mlx.nn as nn  # noqa
         import mlx.optimizers as optim  # noqa
         import living_mind.brain  # noqa: F401 - registers custom qwen4_moe MLX model class
-    from mlx_lm import load as mlx_load  # noqa
+        from mlx_lm import load as mlx_load  # noqa
         from mlx_lm import generate as mlx_generate  # noqa
     except Exception as e:
         raise RuntimeError(
