@@ -76,6 +76,7 @@ def eval_questions(
     weights: dict[str, float],
     max_tokens: int = 512,
     label: str = "base",
+    enable_thinking_multihop: bool = False,
 ) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     by_cat: dict[str, dict[str, int]] = {}
@@ -90,15 +91,16 @@ def eval_questions(
     )
 
     for idx, item in enumerate(questions, 1):
+        use_think = bool(enable_thinking_multihop and item.get("category") == "multi_hop")
         res = brain.generate_text(
             messages=[
                 {"role": "system", "content": sys_prompt},
                 {"role": "user", "content": item["question"]},
             ],
             lobe_weights=weights,
-            max_tokens=max_tokens,
+            max_tokens=(max_tokens * 2 if use_think else max_tokens),
             temp=0.0,
-            enable_thinking=False,
+            enable_thinking=use_think,
             strip_thinking=True,
             max_think_tokens=None,
         )
@@ -175,6 +177,7 @@ def main() -> int:
     ap.add_argument("--rank", type=int, default=24)
     ap.add_argument("--lr", type=float, default=1.5e-4)
     ap.add_argument("--max-tokens", type=int, default=256)
+    ap.add_argument("--enable-thinking-multihop", action="store_true")
     ap.add_argument("--skip-train", action="store_true")
     ap.add_argument("--out", default="results/veridian_50k_proof_qwen4.json")
     args = ap.parse_args()
@@ -243,6 +246,7 @@ def main() -> int:
         weights={args.lobe_id: 1.0},
         max_tokens=args.max_tokens,
         label=args.lobe_id,
+        enable_thinking_multihop=args.enable_thinking_multihop,
     )
     brain.reset_to_base()
 

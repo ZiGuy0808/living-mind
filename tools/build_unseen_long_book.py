@@ -625,6 +625,44 @@ def build_study_deck(chapters: list[dict[str, Any]]) -> list[dict[str, str]]:
             f"Which chapter records code {c['code']} and who was its director?",
             f"Code {c['code']} appears in Chapter {n} ({c['title']}), directed by {c['director']}.", n, "code_owner_reverse"))
 
+        # Angle 9: full chapter dossier anchor + reverse title/director lookup
+        cards.append(_card(
+            f"Summarize the complete Veridian Shipyard dossier for Chapter {n} ({c['title']}).",
+            (
+                f"Chapter {n} ({c['title']}) takes place at {c['location']} in the {c['sector']}, "
+                f"led by Director {c['director']}. Its primary artifact is the {c['artifact']} "
+                f"(code {c['code']}), built from {c['material']}, serviced with the {c['tool']}, "
+                f"governed by the {c['protocol']}, recording {c['metric']} {c['metric_unit']}, "
+                f"and defined by the {c['event']}."
+            ),
+            n,
+            "chapter_dossier",
+        ))
+        cards.append(_card(
+            f"What chapter title and primary artifact are linked to Director {c['director']}?",
+            f"Director {c['director']} led Chapter {n}: {c['title']} at {c['location']}, overseeing the {c['artifact']} (code {c['code']}).",
+            n,
+            "director_dossier_reverse",
+        ))
+
+    # Angle 10: cross-chapter multi-hop bridge cards (using offset +3, disjoint from held-out benchmark pairs)
+    for idx, a in enumerate(chapters):
+        b = chapters[(idx + 3) % len(chapters)]
+        cards.append(_card(
+            f"Bridge Veridian Chapter {a['n']} and Chapter {b['n']}: list each station's director and artifact code.",
+            f"Chapter {a['n']} ({a['location']}): Director {a['director']}, code {a['code']} ({a['artifact']}). "
+            f"Chapter {b['n']} ({b['location']}): Director {b['director']}, code {b['code']} ({b['artifact']}).",
+            a["n"],
+            "cross_chapter_bridge_dir_code",
+        ))
+        cards.append(_card(
+            f"Compare the protocols and milestone events of {a['location']} and {b['location']}.",
+            f"{a['location']} (Chapter {a['n']}) used {a['protocol']} during the {a['event']}; "
+            f"{b['location']} (Chapter {b['n']}) used {b['protocol']} during the {b['event']}.",
+            a["n"],
+            "cross_chapter_bridge_proto_event",
+        ))
+
     # Deduplicate by normalized prompt
     seen: set[str] = set()
     uniq: list[dict[str, str]] = []
