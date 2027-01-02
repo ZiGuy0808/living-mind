@@ -228,3 +228,198 @@ def test_trainer_cli_dry_run():
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0, out[-2000:]
     assert "PASS: pure math OK" in out
+
+# ─── W402 blocker-fix tests ──────────────────────────────────────────────────
+
+def test_blocker5_sft_mask_includes_final_token():
+    """Blocker 5: SFT mask must include the final completion token."""
+    from tools.train_harness_opcd_v2 import _build_prefix_completion_sample
+
+    class FakeTok:
+        def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+            # Deterministic: system + user + marker + assistant-start
+            sys = messages[0]["content"]
+            usr = messages[1]["content"]
+            return f"<SYS>{sys}</SYS><USR>{usr}</USR><ASST>"
+        def encode(self, text):
+            # 1 token per char for easy counting
+            return list(text.encode("utf-8"))
+
+    tok = FakeTok()
+    prompt = "hi"
+    completion = "OK"
+    built = _build_prefix_completion_sample(tok, "SYS", prompt, completion, max_train_tokens=9999)
+    assert built is not None
+    inp, tgt, mask = built
+    # mask length must equal tgt length
+    assert len(mask) == len(tgt) == len(inp)
+    # last completion token position should be masked
+    prefix = tok.apply_chat_template([{"role":"system","content":"SYS"},{"role":"user","content":prompt}], tokenize=False, add_generation_prompt=True)
+    full = prefix + completion
+    prefix_ids = tok.encode(prefix)
+    full_ids = tok.encode(full)
+    comp_len = len(full_ids) - len(prefix_ids)
+    start = max(0, len(prefix_ids) - 1)
+    # All completion target positions must be masked (including final one)
+    for k in range(comp_len):
+        idx = start + k
+        if idx < len(mask):
+            assert mask[idx] == 1.0, f"completion token {k} (idx {idx}) not masked"
+    assert sum(mask) == comp_len
+
+
+def test_blocker5_zero_mask_no_nan_and_mx_division_safe():
+    """Blocker 5: zero mask must not produce NaN; MX loss uses mx.maximum(denom,1.0)."""
+    import inspect
+    from tools.train_harness_opcd_v2 import sparse_topk_reverse_kl_mx, sft_cross_entropy_mx, sparse_topk_reverse_kl_np
+
+    # numpy side: zero mask is finite
+    rng = np.random.default_rng(0)
+    logits = rng.normal(size=(8, 32)).astype(np.float32)
+    idx = np.tile(np.arange(8, dtype=np.int64), (8, 1))
+    lp = np.zeros((8, 8), dtype=np.float32)
+    mask0 = np.zeros((8,), dtype=np.float32)
+    out = sparse_topk_reverse_kl_np(logits, idx, lp, token_mask=mask0)
+    assert np.isfinite(out["loss"])
+
+    # source-level guard: no unsafe mx.where denom>0 division pattern
+    src_kl = inspect.getsource(sparse_topk_reverse_kl_mx)
+    src_sft = inspect.getsource(sft_cross_entropy_mx)
+    assert "mx.maximum(denom, 1.0)" in src_kl
+    assert "mx.maximum(denom, 1.0)" in src_sft
+    assert "mx.where(denom > 0" not in src_kl
+    assert "mx.where(denom > 0" not in src_sft
+
+
+def test_blocker2_teacher_off_by_one_alignment():
+    """Blocker 2: score_logits = logits[start : start + len(comp_ids)] paired with target = comp_ids."""
+    # Simulate the alignment rule used by stage_teacher.
+    prefix_ids = [101, 102, 103, 104]  # length 4
+    comp_ids = [201, 202, 203]          # length 3
+    full_ids = prefix_ids + comp_ids
+    T = len(full_ids)
+    V = 300
+    # Build logits such that logits[pos] predicts full_ids[pos+1] perfectly.
+    logits = np.full((T, V), -10.0, dtype=np.float32)
+    for pos in range(T - 1):
+        logits[pos, full_ids[pos + 1]] = 10.0
+    # The fixed alignment:
+    start = len(prefix_ids) - 1
+    score_logits = logits[start : start + len(comp_ids)]
+    target = np.array(comp_ids, dtype=np.int64)
+    assert score_logits.shape[0] == len(comp_ids)
+    assert target.shape[0] == len(comp_ids)
+    # Each score_logits row should predict the corresponding comp_id.
+    pred = np.argmax(score_logits, axis=-1)
+    assert pred.tolist() == comp_ids
+    assert target.tolist() == comp_ids
+
+    # The old buggy alignment would have been:
+    # score_logits_bug = logits[start:end - 1]; target_bug = comp_ids[1:]
+    # which pairs logits predicting comp_ids[0] with target comp_ids[1] (off by one).
+    end = start + len(comp_ids)
+    score_bug = logits[start:end - 1]
+    target_bug = np.array(comp_ids[1:], dtype=np.int64)
+    pred_bug = np.argmax(score_bug, axis=-1)
+    # Buggy pairing is misaligned (predicts comp_ids[0],comp_ids[1] but targets comp_ids[1],comp_ids[2])
+    assert pred_bug.tolist() != target_bug.tolist()
+
+
+def test_blocker1_cursor_desync_and_sft_anchor_source():
+    """Blocker 1: cursor always advances by n (even when n<=1) and SFT anchor uses gold completion."""
+    import inspect
+    from tools.train_harness_opcd_v2 import stage_train
+
+    src = inspect.getsource(stage_train)
+    # cursor must advance before continue-on-small-n
+    assert "cursor += n" in src
+    # ensure the guard is after cursor increment
+    assert "cursor += n\n                if n <= 1:\n                    continue" in src
+    # SFT anchor must be built from gold completion, not rollout
+    assert "gold_completion = rec.get(\"completion_gold\", \"\")" in src
+    assert "_build_prefix_completion_sample(" in src
+    # KL conditioned on rollout tokens
+    assert "rollout_text = rec.get(\"student_rollout\", \"\")" in src
+    # KL and SFT are separate forwards
+    assert "kl_logits = _forward_logits(mdl, kl_inp, cache=None)" in src
+    assert "sft_logits = _forward_logits(mdl, sft_inp, cache=None)" in src
+
+
+def test_blocker1_sft_mode_can_load_directly_from_deck(tmp_path):
+    """Blocker 1: --mode sft --stage train loads directly from --deck without rollouts.jsonl."""
+    import inspect
+    from tools.train_harness_opcd_v2 import stage_train
+
+    src = inspect.getsource(stage_train)
+    assert "load_deck_rows" in src
+    assert "SFT train requires --deck or existing rollouts.jsonl" in src
+    # also make sure main passes deck_path
+    from tools.train_harness_opcd_v2 import main
+    src_main = inspect.getsource(main)
+    assert "deck_path=deck_path" in src_main
+
+
+def test_blocker3_rollouts_use_sampler_not_temp():
+    """Blocker 3: rollout generation uses sampler=make_sampler(temp=temp), not temp= kwarg."""
+    import inspect
+    from tools.train_harness_opcd_v2 import _generate_one
+
+    src = inspect.getsource(_generate_one)
+    assert "make_sampler" in src
+    assert "sampler=make_sampler(temp=temp)" in src
+    # ensure no direct temp= passed to mlx_generate
+    assert "temp=temp" not in src.replace("sampler=make_sampler(temp=temp)", "")
+
+
+def test_blocker2_teacher_uses_prefix_cache_and_off_by_one():
+    """Blocker 2: teacher prefill+clone cache and uses fixed off-by-one alignment."""
+    import inspect
+    from tools.train_harness_opcd_v2 import stage_teacher_score
+
+    src = inspect.getsource(stage_teacher_score)
+    # off-by-one fix
+    assert "score_logits = logits[start : start + len(comp_ids)]" in src
+    assert "target = np.array(comp_ids, dtype=np.int64)" in src
+    # no old buggy alignment
+    assert "score_logits = logits[start:end - 1]" not in src
+    assert "target = np.array(comp_ids[1:], dtype=np.int64)" not in src
+    # prefix cache reuse
+    assert "_make_prompt_cache(model)" in src
+    assert "_clone_cache(base_cache)" in src
+    assert "system_prefix_ids" in src
+    # actually prefilled once
+    assert "_forward_logits(model, mx.array(system_prefix_ids, dtype=mx.int32), cache=base_cache)" in src
+
+
+def test_blocker4_lobe_meta_schema_matches_router(tmp_path):
+    """Blocker 4: emitted lobe_meta.json matches router schema and passes domain guard."""
+    from tools.train_harness_opcd_v2 import _write_lobe_meta
+    from living_mind.router import _passes_domain_guard, load_lobe_metadata
+
+    meta_path = tmp_path / "lobe_meta.json"
+    _write_lobe_meta(meta_path)
+    meta = json.loads(meta_path.read_text())
+
+    # top-level required fields
+    assert meta["lobe_class"] == "harness_skill"
+    assert isinstance(meta["domain_cues"], list) and len(meta["domain_cues"]) > 0
+    assert isinstance(meta["exclude_cues"], list) and len(meta["exclude_cues"]) > 0
+    assert "tool_call" in meta["domain_cues"]
+    assert "bible" in meta["exclude_cues"]
+
+    # load_lobe_metadata reads it
+    loaded = load_lobe_metadata("dsh_harness_core", lobes_dir=tmp_path.parent / "lobes_fake")
+    # also load directly by placing in expected structure
+    ldir = tmp_path.parent / "lobes" / "dsh_harness_core"
+    ldir.mkdir(parents=True, exist_ok=True)
+    (ldir / "lobe_meta.json").write_text(json.dumps(meta))
+    loaded2 = load_lobe_metadata("dsh_harness_core", lobes_dir=tmp_path.parent / "lobes")
+    assert loaded2["lobe_class"] == "harness_skill"
+    assert "tool_call" in loaded2["domain_cues"]
+    assert "bible" in loaded2["exclude_cues"]
+
+    # domain guard behavior
+    assert _passes_domain_guard("dsh_harness_core", "please use tool_call to read_file", loaded2) is True
+    assert _passes_domain_guard("dsh_harness_core", "use lm_vault_search for this", loaded2) is True
+    assert _passes_domain_guard("dsh_harness_core", "tell me about the bible verse", loaded2) is False
+    assert _passes_domain_guard("dsh_harness_core", "write a poem about cats", loaded2) is False

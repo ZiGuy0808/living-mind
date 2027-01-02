@@ -314,7 +314,14 @@ def _generate_one(model, tokenizer, prompt_text: str, max_tokens: int = 256, tem
     """Generate one rollout. Returns text + token ids + truncation telemetry."""
     _require_mlx()
     from mlx_lm import generate as mlx_generate
-    out = mlx_generate(model, tokenizer, prompt=prompt_text, max_tokens=max_tokens, temp=temp)
+    from mlx_lm.sample_utils import make_sampler
+    out = mlx_generate(
+        model,
+        tokenizer,
+        prompt=prompt_text,
+        max_tokens=max_tokens,
+        sampler=make_sampler(temp=temp),
+    )
     # mlx_lm.generate returns string in recent versions
     text = out if isinstance(out, str) else str(out)
     token_ids = tokenizer.encode(text)
@@ -552,9 +559,30 @@ def stage_teacher_score(
         model, tokenizer = _load_model_and_tokenizer(model_path)
 
         # Build prefix KV cache ONCE for the bloated teacher system prompt.
-        # We cache the system prefix as tokenized prompt; per-sample user+assistant differs,
-        # so we cache at system+user prefix granularity per unique prompt for safety.
-        prefix_cache_by_prompt: dict[str, Any] = {}
+        # Prefill the shared system prefix once, then clone cache per rollout and
+        # only run the suffix (user+assistant+completion delta) through the model.
+        system_prefix_text = ""
+        if hasattr(tokenizer, "apply_chat_template"):
+            try:
+                system_prefix_text = tokenizer.apply_chat_template(
+                    [{"role": "system", "content": bloated_system}],
+                    tokenize=False,
+                    add_generation_prompt=False,
+                )
+            except Exception:
+                system_prefix_text = bloated_system
+        else:
+            system_prefix_text = f"System: {bloated_system}\n"
+        system_prefix_ids = tokenizer.encode(system_prefix_text)
+        base_cache = _make_prompt_cache(model)
+        if base_cache is not None and len(system_prefix_ids) > 0:
+            import mlx.core as mx
+            # Prefill system prefix once.
+            _ = _forward_logits(model, mx.array(system_prefix_ids, dtype=mx.int32), cache=base_cache)
+            try:
+                mx.eval([c.state for c in base_cache if hasattr(c, "state")])
+            except Exception:
+                pass
 
         all_indices = []
         all_logprobs = []
@@ -580,18 +608,48 @@ def stage_teacher_score(
             max_total = len(prefix_ids) + min(max_scored_tokens, len(full_ids) - len(prefix_ids))
             full_ids = full_ids[:max_total]
             comp_ids = full_ids[len(prefix_ids):]
-            if len(comp_ids) < 2:
+            if len(comp_ids) < 1:
                 continue
 
             import mlx.core as mx
-            input_ids = mx.array(full_ids, dtype=mx.int32)[None, :]
-            # forward pass (no persistent cross-sample cache reuse for correctness/simplicity)
-            logits = _forward_logits(model, input_ids[0], cache=None)  # (T,V)
-            # We want logits predicting each completion token: positions prefix_len-1 .. end-2 predict comp_ids
-            start = len(prefix_ids) - 1
-            end = start + len(comp_ids)
-            score_logits = logits[start:end - 1]  # (C-1, V)
-            target = np.array(comp_ids[1:], dtype=np.int64)  # (C-1,)
+            # Reuse bloated system-prefix KV cache when the tokenized prefix matches.
+            can_reuse = (
+                base_cache is not None
+                and len(system_prefix_ids) > 0
+                and len(full_ids) >= len(system_prefix_ids)
+                and full_ids[: len(system_prefix_ids)] == system_prefix_ids
+            )
+            if can_reuse:
+                cache = _clone_cache(base_cache)
+                if cache is None:
+                    cache = _make_prompt_cache(model)
+                    suffix_ids = full_ids
+                    suffix_start = 0
+                else:
+                    suffix_ids = full_ids[len(system_prefix_ids):]
+                    suffix_start = len(system_prefix_ids)
+                if len(suffix_ids) == 0:
+                    continue
+                logits_suffix = _forward_logits(model, mx.array(suffix_ids, dtype=mx.int32), cache=cache)  # (S,V)
+                # Build full-length logits view by position via offset mapping.
+                # We only need completion positions: start is in full coordinates.
+                start = len(prefix_ids) - 1
+                # score_logits[k] must predict comp_ids[k]
+                local_start = start - suffix_start
+                local_end = local_start + len(comp_ids)
+                if local_start < 0 or local_end > logits_suffix.shape[0]:
+                    # Fallback to full forward if alignment is unexpected.
+                    logits = _forward_logits(model, mx.array(full_ids, dtype=mx.int32), cache=None)
+                    score_logits = logits[start : start + len(comp_ids)]
+                else:
+                    score_logits = logits_suffix[local_start:local_end]
+            else:
+                input_ids = mx.array(full_ids, dtype=mx.int32)
+                logits = _forward_logits(model, input_ids, cache=None)  # (T,V)
+                start = len(prefix_ids) - 1
+                score_logits = logits[start : start + len(comp_ids)]  # (C, V)
+
+            target = np.array(comp_ids, dtype=np.int64)  # (C,)
             if score_logits.shape[0] != target.shape[0]:
                 n = min(score_logits.shape[0], target.shape[0])
                 score_logits = score_logits[:n]
@@ -673,7 +731,7 @@ def sparse_topk_reverse_kl_mx(student_logits, teacher_topk_indices, teacher_topk
     if token_mask is not None:
         mask = token_mask.astype(mx.float32).reshape(-1)
         denom = mx.sum(mask)
-        loss = mx.where(denom > 0, mx.sum(per_token * mask) / denom, mx.mean(per_token))
+        loss = mx.sum(per_token * mask) / mx.maximum(denom, 1.0)
     else:
         loss = mx.mean(per_token)
     return loss
@@ -688,7 +746,7 @@ def sft_cross_entropy_mx(student_logits, target_ids, token_mask=None):
     if token_mask is not None:
         mask = token_mask.astype(mx.float32).reshape(-1)
         denom = mx.sum(mask)
-        loss = mx.where(denom > 0, mx.sum(nll * mask) / denom, mx.mean(nll))
+        loss = mx.sum(nll * mask) / mx.maximum(denom, 1.0)
     else:
         loss = mx.mean(nll)
     return loss
@@ -702,6 +760,31 @@ def _write_lobe_meta(meta_path: Path) -> None:
         "lobe_id": "dsh_harness_core",
         "version": "v2",
         "domain": "harness_tool_calling",
+        "lobe_class": "harness_skill",
+        "domain_cues": [
+            "tool_call",
+            "function_call",
+            "tool call",
+            "function call",
+            "lm_route_lobes",
+            "lm_vault_search",
+            "lm_verify_quotes",
+            "lm_memorize",
+            "lm_manage_lobes",
+            "lm_run_sleep_study",
+            "read_file",
+            "write_file",
+            "edit_file",
+            "run_command",
+            "harness",
+        ],
+        "exclude_cues": [
+            "bible",
+            "scripture",
+            "poetry",
+            "translation",
+            "creative writing",
+        ],
         "description": "Distilled DeepSeek Harness system prompt + tool schema/router policy. Tool-call selection/abstention only.",
         "activation": {
             "mode": "explicit_or_tool_router_only",
@@ -727,6 +810,32 @@ def _write_lobe_meta(meta_path: Path) -> None:
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
 
 
+def _build_prefix_completion_sample(tokenizer, system_prompt: str, prompt: str, completion: str, max_train_tokens: int):
+    """Build (input_ids, target_ids, token_mask) for completion-only loss."""
+    prefix = _apply_chat(tokenizer, system_prompt, prompt)
+    full = prefix + completion
+    prefix_ids = tokenizer.encode(prefix)
+    full_ids = tokenizer.encode(full)
+    if len(full_ids) <= len(prefix_ids):
+        return None
+    if len(full_ids) > max_train_tokens:
+        full_ids = full_ids[:max_train_tokens]
+    comp_len = len(full_ids) - len(prefix_ids)
+    if comp_len < 1:
+        return None
+    inp = full_ids[:-1]
+    tgt = full_ids[1:]
+    mask = [0.0] * len(tgt)
+    start = max(0, len(prefix_ids) - 1)
+    # Include the final completion token (no off-by-one drop).
+    end = min(len(tgt), start + comp_len)
+    for i in range(start, end):
+        mask[i] = 1.0
+    if sum(mask) <= 0:
+        return None
+    return inp, tgt, mask
+
+
 def stage_train(
     model_path: str,
     cache_dir: Path,
@@ -739,6 +848,7 @@ def stage_train(
     batch_size: int = 1,
     seed: int = SEED,
     max_train_tokens: int = MAX_SEQ_LENGTH,
+    deck_path: Optional[Path] = None,
 ) -> dict[str, Any]:
     """Train rank-16 LoRA on cached teacher top-K (opcd) or SFT baseline."""
     from living_mind.gpu_lease import OneModelGPULease
@@ -754,17 +864,32 @@ def stage_train(
     rollouts_path = cache_dir / "rollouts.jsonl"
     npz_path = cache_dir / "teacher_topk.npz"
     meta_rows_path = cache_dir / "teacher_topk.meta.jsonl"
-    if not rollouts_path.exists():
-        raise FileNotFoundError(f"Missing rollouts cache: {rollouts_path}")
 
-    rollouts = [json.loads(l) for l in rollouts_path.read_text().splitlines() if l.strip()]
-    # For SFT baseline we can train directly on deck gold completions (or rollouts+gold).
-    deck_gold = [(r.get("prompt", ""), r.get("completion_gold", "")) for r in rollouts]
+    rollouts: list[dict[str, Any]] = []
+    if rollouts_path.exists():
+        rollouts = [json.loads(l) for l in rollouts_path.read_text().splitlines() if l.strip()]
 
-    teacher = None
-    if mode == "opcd":
+    deck_rows: list[dict[str, Any]] = []
+    if deck_path is not None and Path(deck_path).exists():
+        deck_rows = load_deck_rows(Path(deck_path))
+
+    if mode == "sft":
+        # Allow --mode sft --stage train to load directly from --deck without rollouts.jsonl.
+        if deck_rows:
+            deck_gold = [(r.get("prompt", ""), r.get("completion", "")) for r in deck_rows]
+        elif rollouts:
+            deck_gold = [(r.get("prompt", ""), r.get("completion_gold", "")) for r in rollouts]
+        else:
+            raise FileNotFoundError("SFT train requires --deck or existing rollouts.jsonl")
+    else:
+        if not rollouts:
+            raise FileNotFoundError(f"Missing rollouts cache: {rollouts_path}")
         if not npz_path.exists() or not meta_rows_path.exists():
             raise FileNotFoundError("Missing teacher_topk.npz/meta.jsonl for opcd mode")
+
+    teacher = None
+    scored_meta: list[dict[str, Any]] = []
+    if mode == "opcd":
         teacher = np.load(npz_path)
         scored_meta = [json.loads(l) for l in meta_rows_path.read_text().splitlines() if l.strip()]
 
@@ -790,12 +915,15 @@ def stage_train(
         bench = load_bench_builder()
         stripped_system = bench.build_stripped_system_prompt()
 
-        def loss_fn_opcd(mdl, input_ids, target_ids, topk_idx, topk_lp, token_mask):
-            logits = _forward_logits(mdl, input_ids, cache=None)
-            T = target_ids.shape[0]
-            sl = logits[:T, :]
-            kl = sparse_topk_reverse_kl_mx(sl, topk_idx, topk_lp, token_mask=token_mask)
-            sft = sft_cross_entropy_mx(sl, target_ids, token_mask=token_mask)
+        def loss_fn_opcd(mdl, kl_inp, kl_tgt, kl_topk_idx, kl_topk_lp, kl_mask, sft_inp, sft_tgt, sft_mask):
+            # KL branch: condition student on stripped_prefix + rollout_tokens.
+            kl_logits = _forward_logits(mdl, kl_inp, cache=None)
+            kl_logits = kl_logits[: kl_tgt.shape[0], :]
+            kl = sparse_topk_reverse_kl_mx(kl_logits, kl_topk_idx, kl_topk_lp, token_mask=kl_mask)
+            # SFT anchor: condition on stripped_prefix + gold_completion (NOT rollout).
+            sft_logits = _forward_logits(mdl, sft_inp, cache=None)
+            sft_logits = sft_logits[: sft_tgt.shape[0], :]
+            sft = sft_cross_entropy_mx(sft_logits, sft_tgt, token_mask=sft_mask)
             loss = (1.0 - lambda_sft) * kl + lambda_sft * sft
             return loss, (kl, sft)
 
@@ -817,54 +945,86 @@ def stage_train(
             for prompt, completion in deck_gold:
                 if not prompt or not completion:
                     continue
-                prefix = _apply_chat(tokenizer, stripped_system, prompt)
-                full = prefix + completion
-                prefix_ids = tokenizer.encode(prefix)
-                full_ids = tokenizer.encode(full)
-                if len(full_ids) <= len(prefix_ids) + 1:
+                built = _build_prefix_completion_sample(
+                    tokenizer, stripped_system, prompt, completion, max_train_tokens
+                )
+                if built is None:
                     continue
-                if len(full_ids) > max_train_tokens:
-                    full_ids = full_ids[:max_train_tokens]
-                comp_len = len(full_ids) - len(prefix_ids)
-                if comp_len < 2:
-                    continue
-                inp = mx.array(full_ids[:-1], dtype=mx.int32)
-                tgt = mx.array(full_ids[1:], dtype=mx.int32)
-                # mask only completion positions
-                mask = np.zeros((tgt.shape[0],), dtype=np.float32)
-                start = max(0, len(prefix_ids) - 1)
-                mask[start:start + comp_len - 1] = 1.0
-                samples.append((inp, tgt, mx.array(mask)))
+                inp, tgt, mask = built
+                samples.append((mx.array(inp, dtype=mx.int32), mx.array(tgt, dtype=mx.int32), mx.array(mask, dtype=mx.float32)))
             if not samples:
                 raise RuntimeError("No SFT samples built")
         else:
             # OPCD: use scored slices from npz by walking meta rows
+            assert teacher is not None
             indices_arr = teacher["indices"]
             logprobs_arr = teacher["logprobs"]
             target_arr = teacher["target_ids"]
             mask_arr = teacher["token_mask"]
+            rollouts_by_id = {str(r.get("id")): r for r in rollouts}
             samples = []
             cursor = 0
             for mr in scored_meta:
                 n = int(mr["n_scored_tokens"])
-                if n <= 1:
+                if n <= 0:
                     continue
                 sl_idx = indices_arr[cursor:cursor + n]
                 sl_lp = logprobs_arr[cursor:cursor + n]
                 sl_tgt = target_arr[cursor:cursor + n]
                 sl_mask = mask_arr[cursor:cursor + n]
+                # Always advance cursor by n to avoid desync when n <= 1.
                 cursor += n
-                # Build input ids: we need the prompt+completion context; reconstruct from rollout text
-                # Use the completion target ids shifted as a simple teacher-forced input.
-                # For correctness in this harness, use target ids as the input sequence (self-contained).
-                inp = mx.array(np.array(sl_tgt[:-1], dtype=np.int32))
-                tgt = mx.array(np.array(sl_tgt[1:], dtype=np.int32))
-                ti = mx.array(np.array(sl_idx[1:], dtype=np.int32))
-                tl = mx.array(np.array(sl_lp[1:], dtype=np.float32))
-                tm = mx.array(np.array(sl_mask[1:], dtype=np.float32))
-                if inp.shape[0] < 2:
+                if n <= 1:
                     continue
-                samples.append((inp, tgt, ti, tl, tm))
+
+                rec = rollouts_by_id.get(str(mr.get("id")))
+                if rec is None:
+                    continue
+                prompt = rec.get("prompt", "")
+                rollout_text = rec.get("student_rollout", "")
+                gold_completion = rec.get("completion_gold", "")
+                if not prompt or not rollout_text or not gold_completion:
+                    continue
+
+                # KL branch: stripped_prefix + rollout_tokens (masked to rollout tokens).
+                kl_built = _build_prefix_completion_sample(
+                    tokenizer, stripped_system, prompt, rollout_text, max_train_tokens
+                )
+                if kl_built is None:
+                    continue
+                kl_inp_ids, kl_tgt_ids, kl_tok_mask = kl_built
+                # Align teacher sparse targets to the rollout completion positions.
+                # Teacher saved one row per scored rollout token in order.
+                comp_positions = [i for i, m in enumerate(kl_tok_mask) if m > 0]
+                mpos = min(len(comp_positions), int(sl_idx.shape[0]))
+                if mpos < 2:
+                    continue
+                comp_positions = comp_positions[:mpos]
+                pos_arr = np.array(comp_positions, dtype=np.int32)
+                kl_tgt_full = np.array(kl_tgt_ids, dtype=np.int32)
+                kl_mask_arr = np.zeros((len(kl_tgt_ids),), dtype=np.float32)
+                kl_mask_arr[pos_arr] = np.array(sl_mask[:mpos], dtype=np.float32)
+                # Use teacher's saved target ids when available for exact alignment.
+                kl_tgt_full[pos_arr] = np.array(sl_tgt[:mpos], dtype=np.int32)
+
+                # SFT anchor: stripped_prefix + gold_completion (masked to gold completion tokens).
+                sft_built = _build_prefix_completion_sample(
+                    tokenizer, stripped_system, prompt, gold_completion, max_train_tokens
+                )
+                if sft_built is None:
+                    continue
+                sft_inp_ids, sft_tgt_ids, sft_mask = sft_built
+
+                samples.append((
+                    mx.array(kl_inp_ids, dtype=mx.int32),
+                    mx.array(kl_tgt_full, dtype=mx.int32),
+                    mx.array(np.array(sl_idx[:mpos], dtype=np.int32)),
+                    mx.array(np.array(sl_lp[:mpos], dtype=np.float32)),
+                    mx.array(kl_mask_arr, dtype=mx.float32),
+                    mx.array(sft_inp_ids, dtype=mx.int32),
+                    mx.array(sft_tgt_ids, dtype=mx.int32),
+                    mx.array(sft_mask, dtype=mx.float32),
+                ))
             if not samples:
                 raise RuntimeError("No OPCD samples built")
 
@@ -875,8 +1035,8 @@ def stage_train(
                 inp, tgt, tm = sample
                 (loss, aux), grads = loss_and_grad_sft(model, inp, tgt, tm)
             else:
-                inp, tgt, ti, tl, tm = sample
-                (loss, aux), grads = loss_and_grad_opcd(model, inp, tgt, ti, tl, tm)
+                kl_inp, kl_tgt, ti, tl, kl_tm, sft_inp, sft_tgt, sft_tm = sample
+                (loss, aux), grads = loss_and_grad_opcd(model, kl_inp, kl_tgt, ti, tl, kl_tm, sft_inp, sft_tgt, sft_tm)
             opt.update(model, grads)
             mx.eval(model.parameters(), opt.state)
             loss_v = float(loss.item())
@@ -1068,6 +1228,7 @@ def main(argv: list[str] | None = None) -> int:
             lr=args.lr,
             steps=args.steps,
             seed=args.seed,
+            deck_path=deck_path,
         )
         print(json.dumps({k: v for k, v in result.items() if k != "pack_info"}, indent=2))
 
