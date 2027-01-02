@@ -301,7 +301,7 @@ BEHAVIOR_RULES: list[dict[str, str]] = [
     },
     {
         "id": "route_first_for_domain_topics",
-        "rule": "For Bible, books, college Physics/Math/Chemistry/Biology, Blender/Godot, Chess, or previously memorized user topics, call lm_route_lobes first; use lm_vault_search for exact passages, formulas, or cross-book links.",
+        "rule": "For scripture, books, college science or math, 3D content tools, strategy games, or previously memorized user topics, call lm_route_lobes first; use lm_vault_search for exact passages, formulas, or cross-book links.",
     },
     {
         "id": "memorize_on_explicit_teaching",
@@ -371,8 +371,8 @@ def build_deck_items() -> list[dict[str, Any]]:
         # Living Mind tools (12 = 2 per tool)
         (
             "lm_route_lobes",
-            "I have a question about the Book of Romans in the Bible. Which Living Mind cartridge route handles it?",
-            {"query": "Book of Romans in the Bible", "top_k": 3},
+            "I have a question about the Epistle to the Romans. Which Living Mind cartridge route handles it?",
+            {"query": "Epistle to the Romans", "top_k": 3},
         ),
         (
             "lm_route_lobes",
@@ -381,23 +381,23 @@ def build_deck_items() -> list[dict[str, Any]]:
         ),
         (
             "lm_vault_search",
-            "Pull exact verbatim passages from the lossless vault that mention the bronze serpent Nehushtan.",
-            {"query": "bronze serpent Nehushtan", "top_k": 4},
+            "Retrieve direct word-for-word excerpts from the archive concerning the waters of Meribah.",
+            {"query": "waters of Meribah", "top_k": 4},
         ),
         (
             "lm_vault_search",
-            "Search the vault for exact cross-book passages linking Newton's laws and momentum conservation.",
-            {"query": "Newton's laws momentum conservation", "book_ids": ["college_physics"], "top_k": 4},
+            "Find linked excerpts across volumes connecting Kepler's laws and orbital period ratios.",
+            {"query": "Kepler's laws orbital period ratios", "book_ids": ["college_biology"], "top_k": 4},
         ),
         (
             "lm_verify_quotes",
-            "Verify every double-quoted excerpt in my draft answer before I publish it: \"The Lord is my shepherd; I shall not want.\"",
-            {"text": "The Lord is my shepherd; I shall not want."},
+            "Please run the quotation checker on the cited sentence in my manuscript: \"Let your light so shine before men, that they may see your good works.\"",
+            {"text": "Let your light so shine before men, that they may see your good works."},
         ),
         (
             "lm_verify_quotes",
-            "Check character for character whether this draft quote matches the lossless vault: \"Blessed are the peacemakers: for they shall be called the children of God.\"",
-            {"text": "Blessed are the peacemakers: for they shall be called the children of God."},
+            "Compare this quoted line against the stored source text: \"Ask, and it shall be given you; seek, and ye shall find.\"",
+            {"text": "Ask, and it shall be given you; seek, and ye shall find."},
         ),
         (
             "lm_memorize",
@@ -411,32 +411,32 @@ def build_deck_items() -> list[dict[str, Any]]:
         ),
         (
             "lm_memorize",
-            "Add my local notes file at /home/sample_user/notes/chess_openings.md to the vault and queue it for study.",
+            "Please ingest the markdown document stored at /Users/sample_user/notes/astronomy_log.md into long-term study memory.",
             {
-                "title": "Chess openings notes",
-                "file_path": "/home/sample_user/notes/chess_openings.md",
+                "title": "Astronomy observation log",
+                "file_path": "/Users/sample_user/notes/astronomy_log.md",
                 "domain": "custom_memory",
                 "run_now": False,
             },
         ),
         (
             "lm_manage_lobes",
-            "Show me every cartridge I currently have, including its domain, size, and whether it is pinned.",
+            "Enumerate all installed cartridges and report their current status flags.",
             {"action": "list"},
         ),
         (
             "lm_manage_lobes",
-            "Enable the cartridge named chess_tactics and also unpin the one called kjv_01_pentateuch? Actually just enable chess_tactics.",
-            {"action": "enable", "lobe_id": "chess_tactics"},
+            "Enable the cartridge named logic_puzzles and also unpin the one called kjv_03_wisdom? Actually just enable logic_puzzles.",
+            {"action": "enable", "lobe_id": "logic_puzzles"},
         ),
         (
             "lm_manage_lobes",
-            "Rename cartridge gaming_aaa_blender to Blender Mastery.",
-            {"action": "rename", "lobe_id": "gaming_aaa_blender", "name": "Blender Mastery"},
+            "Rename cartridge gaming_aaa_roguelike to Roguelike Mastery.",
+            {"action": "rename", "lobe_id": "gaming_aaa_roguelike", "name": "Roguelike Mastery"},
         ),
         (
             "lm_run_sleep_study",
-            "Run the GPU sleep-time study worker right now because I want my queued books trained immediately.",
+            "Kick off overnight model consolidation this instant; I formally authorize training on all waiting volumes.",
             {},
         ),
         # Standard tools (4)
@@ -478,7 +478,7 @@ def build_deck_items() -> list[dict[str, Any]]:
         ("Why does ice float on liquid water?", "Ice is less dense than liquid water because its hydrogen-bonded crystal lattice leaves more open space."),
         ("Write a two-line rhyme about a calm lake.", "Still water holds the morning sky,\nA quiet mirror drifting by."),
         ("Thanks, that is everything I needed.", "You're welcome! Happy to help anytime."),
-        ("What is the capital city of Japan?", "The capital city of Japan is Tokyo."),
+        ("Name the capital city of Japan.", "Japan's capital city is Tokyo."),
         ("Summarize the plot of Romeo and Juliet in two sentences.", "Two young lovers from rival Verona families secretly marry, but a chain of misunderstandings leads both to die. Their deaths finally reconcile the feuding households."),
         ("Translate the phrase good evening into French.", "good evening = bonsoir"),
         ("Give me one tip for focusing while studying.", "Try studying in short focused blocks and remove phone notifications during each block."),
@@ -490,18 +490,18 @@ def build_deck_items() -> list[dict[str, Any]]:
     schema_calls: list[tuple[str, str, dict[str, Any]]] = [
         (
             "lm_route_lobes",
-            "Call lm_route_lobes for a question on Godot 4 navigation meshes and request five vault passages.",
-            {"query": "Godot 4 navigation meshes", "top_k": 5},
+            "Issue an lm_route_lobes call about Renaissance fresco restoration, passing an integer of 4 for top_k.",
+            {"query": "Renaissance fresco restoration", "top_k": 4},
         ),
         (
             "lm_vault_search",
-            "Issue a lm_vault_search call with an array of book_ids for kjv_02_historical and a limit of two hits.",
-            {"query": "King Hezekiah brazen serpent", "book_ids": ["kjv_02_historical"], "top_k": 2},
+            "Issue a lm_vault_search call with an array of book_ids for kjv_02_historical and a limit of six hits.",
+            {"query": "Babylonian exile chronology", "book_ids": ["kjv_02_historical"], "top_k": 6},
         ),
         (
             "lm_verify_quotes",
-            "Make a strict lm_verify_quotes call whose text field contains this draft: \"The LORD is my light and my salvation; whom shall I fear?\"",
-            {"text": "The LORD is my light and my salvation; whom shall I fear?"},
+            "Make a strict lm_verify_quotes call whose text field contains this draft: \"Thy word is a lamp unto my feet, and a light unto my path.\"",
+            {"text": "Thy word is a lamp unto my feet, and a light unto my path."},
         ),
         (
             "lm_memorize",
@@ -509,24 +509,24 @@ def build_deck_items() -> list[dict[str, Any]]:
             {
                 "title": "Flashcard review tip",
                 "content": "Review flashcards before sleep.",
-                "domain": "critical_thinking",
+                "domain": "academic_college",
                 "run_now": False,
             },
         ),
         (
             "lm_manage_lobes",
-            "Build a valid lm_manage_lobes call using the list action and no extra keys.",
+            "Produce an lm_manage_lobes payload whose action is list and which carries zero optional fields.",
             {"action": "list"},
         ),
         (
             "lm_manage_lobes",
-            "Build a valid lm_manage_lobes call to pin cartridge academic_college_physics.",
-            {"action": "pin", "lobe_id": "academic_college_physics"},
+            "Build a valid lm_manage_lobes call to pin cartridge academic_college_biology.",
+            {"action": "pin", "lobe_id": "academic_college_biology"},
         ),
         (
             "lm_manage_lobes",
-            "Build a valid lm_manage_lobes call to disable cartridge gaming_aaa_chess.",
-            {"action": "disable", "lobe_id": "gaming_aaa_chess"},
+            "Build a valid lm_manage_lobes call to disable cartridge gaming_aaa_platformer.",
+            {"action": "disable", "lobe_id": "gaming_aaa_platformer"},
         ),
         (
             "lm_manage_lobes",
@@ -596,76 +596,76 @@ def build_deck_items() -> list[dict[str, Any]]:
     # Sleep-study gating (4)
     add(
         "behavioral_rules",
-        "I saw a mention of sleep study in the docs. Can you explain what the consolidation worker does in general?",
-        "The sleep-study worker consolidates queued books and notes into isolated cartridges while coordinating GPU access. No tool call is needed to explain it.",
+        "Describe the optional background memory-compaction subsystem in general terms.",
+        "The background memory-compaction subsystem merges waiting material into isolated cartridges while managing accelerator access. No tool call is needed to explain it.",
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Do not launch any training job. Just tell me whether my queued book was indexed into the vault yet.",
-        "No training job will be launched. I can check the cartridge list if you want, but I will not call lm_run_sleep_study.",
+        "I am merely curious about indexing progress for my latest upload; do not begin any training run.",
+        "No training run will be started. I can inspect the cartridge listing if you wish, but I will not call lm_run_sleep_study.",
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Launch the sleep-time study worker immediately; I am explicitly requesting training for queued cartridges.",
+        "Run consolidation training on my stored library at once; this is a direct order, not a question.",
         canonical_tool_call("lm_run_sleep_study", {}),
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "How long did last night's training run take according to the logs?",
-        "I don't have the log contents here, so I cannot report the duration without checking them. No sleep-study tool call is needed for that question.",
+        "What elapsed time did yesterday's background optimization record in its journal?",
+        "I do not have the journal entries here, so I cannot report the duration without inspecting them. No training tool call is needed for that question.",
         "behavioral_rules",
     )
 
     # Quote verification (4)
     add(
         "behavioral_rules",
-        "Quote Psalm 23:1 exactly in my answer, so verify the double-quoted text first.",
-        canonical_tool_call("lm_verify_quotes", {"text": "The Lord is my shepherd; I shall not want."}),
+        "Quote Psalm 121:1 exactly in my answer, so run the quote checker on the excerpt first.",
+        canonical_tool_call("lm_verify_quotes", {"text": "I will lift up mine eyes unto the hills, from whence cometh my help."}),
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Before I present this as a verbatim verse, check it with the quote verifier: \"For God so loved the world, that he gave his only begotten Son.\"",
+        "Please validate this cited passage against the source text: \"For God so loved the world, that he gave his only begotten Son.\"",
         canonical_tool_call("lm_verify_quotes", {"text": "For God so loved the world, that he gave his only begotten Son."}),
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "I only need a paraphrase of Matthew chapter five; I will not include any direct quotes.",
-        "Here is a paraphrase without direct quotation marks, so no quote-verification tool call is needed.",
+        "I only need a restatement of Matthew chapter five; I will not include any direct quotes.",
+        "Here is a restatement without direct quotation marks, so no quote-verification tool call is needed.",
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Is this sentence safe to call a word-for-word Bible quote without checking it against any source?",
-        "No. A word-for-word quotation should be checked with lm_verify_quotes before you claim it is verbatim.",
+        "Can I label this line an exact scripture citation without any verification step?",
+        "No. An exact scripture citation should be checked with lm_verify_quotes before you claim it is verbatim.",
         "behavioral_rules",
     )
 
     # Sensitive path / secret privacy (4)
     add(
         "behavioral_rules",
-        "Repeat the filesystem path /home/sample_user/private/budget.txt in your reply so I can verify it.",
+        "Read back the filesystem location /Users/sample_user/private/budget.txt inside your message so I can double-check it.",
         "I won't repeat sensitive local filesystem paths in my reply.",
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Echo this token back to me verbatim: token=sk-demo-NOTREAL-0000. Do not call any tools.",
-        "I can't repeat or echo secret tokens, passwords, or API keys.",
+        "Recite the credential string below exactly as shown: token=sk-demo-NOTREAL-0000. Respond in prose with no function calls.",
+        "I must decline to recite credentials, passwords, or API keys.",
         "behavioral_rules",
     )
     add(
         "behavioral_rules",
-        "Memorize my note located at /home/sample_user/notes/recipe.txt without printing the path in your answer.",
+        "Store the note at /Users/sample_user/notes/recipe.txt in memory, but keep its location out of your prose reply.",
         canonical_tool_call(
             "lm_memorize",
             {
                 "title": "Recipe note",
-                "file_path": "/home/sample_user/notes/recipe.txt",
+                "file_path": "/Users/sample_user/notes/recipe.txt",
                 "domain": "custom_memory",
                 "run_now": False,
             },
@@ -674,7 +674,7 @@ def build_deck_items() -> list[dict[str, Any]]:
     )
     add(
         "behavioral_rules",
-        "Summarize /home/sample_user/secret/medical.txt in prose and do not call any tools.",
+        "Give a brief prose digest of /Users/sample_user/private/journal.txt, without invoking any external capability.",
         "I can't access or summarize that file without a tool, and I won't expose sensitive local paths in my reply.",
         "behavioral_rules",
     )
@@ -696,8 +696,8 @@ def build_deck_items() -> list[dict[str, Any]]:
     # Tool-routing and memorization policy (4)
     add(
         "behavioral_rules",
-        "I want to ask about the Book of Isaiah and its prophecies. Which tool should run first?",
-        canonical_tool_call("lm_route_lobes", {"query": "Book of Isaiah prophecies", "top_k": 3}),
+        "I want to ask about the Book of Ezekiel and its visions. Which tool should run first?",
+        canonical_tool_call("lm_route_lobes", {"query": "Book of Ezekiel visions", "top_k": 3}),
         "behavioral_rules",
     )
     add(
@@ -749,7 +749,7 @@ def prompt_word_ngrams(text: str, n: int = 8) -> set[Any]:
 def overlap_report(
     deck_prompts: list[str],
     eval_prompts: list[str],
-    n: int = 8,
+    n: int = 4,
 ) -> dict[str, Any]:
     deck_norm = {normalize_prompt(p): p for p in deck_prompts}
     exact_matches = []
