@@ -67,8 +67,8 @@ def test_ast_extraction_on_living_mind(deck):
         assert matches[0]["category"] == "public_class"
 
     function_checks = {
-        "save_cartridge_int8": "living_mind/cartridge_codec.py",
-        "load_cartridge_tensors": "living_mind/cartridge_codec.py",
+        "merge_cartridges_knots_ties_fast": "living_mind/cartridge_codec.py",
+        "extract_spectral_signature": "living_mind/cartridge_codec.py",
         "classify_lobe": "living_mind/execution_trace.py",
         "choose_execution_mode": "living_mind/execution_trace.py",
         "compress_lobes_knots_svd": "living_mind/daemon.py",
