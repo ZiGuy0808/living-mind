@@ -46,6 +46,7 @@ SKIP_DIR_NAMES = {
     "dist",
     "build",
     "swarm",
+    "data_factory",
     "frontier_logs",
     ".pids",
 }
@@ -104,10 +105,10 @@ def _is_skipped_dir(name: str) -> bool:
 def _is_excluded_rel(rel_parts: tuple[str, ...]) -> bool:
     if rel_parts in _EXCLUDED_REL_PATHS:
         return True
-    # Never descend into or include any data*/ directory or the held-out bench.
+    # Never descend into or include any data*/ or data_factory/ directory or the held-out bench.
     if any(part.startswith("data") for part in rel_parts[:-1]):
         return True
-    if any(part in {"swarm", "frontier_logs"} for part in rel_parts):
+    if any(part in {"swarm", "data_factory", "frontier_logs"} for part in rel_parts):
         return True
     return False
 
@@ -187,13 +188,76 @@ class Endpoint:
 
 
 @dataclass
+class Method:
+    class_name: str
+    name: str
+    rel_path: str
+    line: int
+    signature: str
+    doc_summary: str = ""
+    is_async: bool = False
+
+
+@dataclass
+class DictSchema:
+    rel_path: str
+    line: int
+    owner: str
+    keys: list[str]
+
+
+@dataclass
+class CollectionFact:
+    name: str
+    rel_path: str
+    line: int
+    kind: str
+    values: list[str]
+    display: str
+
+
+@dataclass
+class PatternFact:
+    name: str
+    rel_path: str
+    line: int
+    pattern: str
+    flags: str = ""
+
+
+@dataclass
+class FormatConstant:
+    name: str
+    rel_path: str
+    line: int
+    value: str
+    kind: str
+
+
+@dataclass
+class ParamDefault:
+    func_name: str
+    param_name: str
+    default_value: str
+    rel_path: str
+    line: int
+
+
+@dataclass
 class FileFacts:
     rel_path: str
     language: str
     summary: str = ""
+    docstring: str = ""
     classes: list[Symbol] = field(default_factory=list)
     functions: list[Symbol] = field(default_factory=list)
+    methods: list[Method] = field(default_factory=list)
     constants: list[Constant] = field(default_factory=list)
+    dict_schemas: list[DictSchema] = field(default_factory=list)
+    collections: list[CollectionFact] = field(default_factory=list)
+    patterns: list[PatternFact] = field(default_factory=list)
+    format_constants: list[FormatConstant] = field(default_factory=list)
+    param_defaults: list[ParamDefault] = field(default_factory=list)
     endpoints: list[Endpoint] = field(default_factory=list)
     imports: dict[str, list[str]] = field(default_factory=dict)
     cli_flags: list[str] = field(default_factory=list)
@@ -207,17 +271,26 @@ class FileFacts:
 # Python AST extraction
 # ---------------------------------------------------------------------------
 
-def _node_doc_summary(node: ast.AST, limit: int = 220) -> str:
-    doc = ast.get_docstring(node) if isinstance(
+def _node_doc_summary(node: ast.AST, limit: int = 220, max_lines: int = 2) -> str:
+    """Return the first 1-2 non-empty docstring lines, whitespace-normalized."""
+    doc = ast.get_docstring(node, clean=True) if isinstance(
         node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
     ) else None
     if not doc:
         return ""
-    for para in re.split(r"\n\s*\n", doc.strip()):
-        cleaned = _clean_ws(para)
-        if cleaned:
-            return _truncate(cleaned, limit)
-    return ""
+    collected: list[str] = []
+    for raw_line in doc.splitlines():
+        cleaned = _clean_ws(raw_line)
+        if not cleaned:
+            if collected:
+                break
+            continue
+        collected.append(cleaned)
+        if len(collected) >= max_lines:
+            break
+    if not collected:
+        return ""
+    return _truncate(" ".join(collected), limit)
 
 
 def _format_scalar(value: Any) -> str | None:
@@ -373,6 +446,427 @@ def _python_import_targets(
             elif base_target and not symbol_aliases and not node.names:
                 _add(base_target)
     return found
+
+
+_SUFFIX_NAME_RE = re.compile(
+    r"(?:^|_)(?:suffix|suffixes|ext|exts|extension|extensions|glob|mime|prefix)(?:_|$)|"
+    r"(?:suffix|suffixes|ext|exts|extension|extensions)$",
+    re.I,
+)
+_FORMAT_NAME_RE = re.compile(
+    r"(?:^|_)(?:format|fmt|template)(?:_|$)|(?:format|fmt|template)$",
+    re.I,
+)
+_REGEX_NAME_RE = re.compile(
+    r"(?:^|_)(?:re|regex|regexp|pattern)(?:_|$)|(?:_re|_regex|_pattern)$",
+    re.I,
+)
+
+
+def _render_literal_item(value: Any) -> str:
+    if isinstance(value, str):
+        return repr(value)
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if value is None:
+        return "None"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, (tuple, list)):
+        return "(" + ", ".join(_render_literal_item(v) for v in value) + ")"
+    return _truncate(repr(value), 80)
+
+
+def _render_collection_display(kind: str, values: list[Any]) -> str:
+    if kind in {"set", "frozenset"}:
+        items = sorted(_render_literal_item(v) for v in values)
+    else:
+        items = [_render_literal_item(v) for v in values]
+    if kind == "tuple":
+        inner = ", ".join(items)
+        if len(items) == 1:
+            inner += ","
+        return f"({inner})"
+    if kind == "list":
+        return "[" + ", ".join(items) + "]"
+    body = "{" + ", ".join(items) + "}"
+    if kind == "frozenset":
+        return f"frozenset({body})"
+    return body
+
+
+def _is_simple_literal(value: Any) -> bool:
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return True
+    if isinstance(value, (tuple, list)):
+        return all(_is_simple_literal(v) for v in value)
+    return False
+
+
+def _literal_collection(node: ast.AST) -> tuple[str, list[Any]] | None:
+    """Recognize literal tuple/list/set/frozenset/tuple()-style module collections."""
+    kind = ""
+    raw: Any = None
+    if isinstance(node, ast.Tuple):
+        kind = "tuple"
+    elif isinstance(node, ast.List):
+        kind = "list"
+    elif isinstance(node, ast.Set):
+        kind = "set"
+    elif (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in {"set", "frozenset", "tuple", "list"}
+    ):
+        kind = node.func.id
+        if not node.args:
+            return None
+        try:
+            raw = ast.literal_eval(node.args[0])
+        except Exception:
+            return None
+        if not isinstance(raw, (tuple, list, set, frozenset)):
+            return None
+    else:
+        return None
+    if raw is None:
+        try:
+            raw = ast.literal_eval(node)
+        except Exception:
+            return None
+    if not isinstance(raw, (tuple, list, set, frozenset)):
+        return None
+    values = list(raw)
+    if not values or len(values) > 64:
+        return None
+    if not all(_is_simple_literal(v) for v in values):
+        return None
+    if kind in {"set", "frozenset"}:
+        values = sorted(values, key=lambda v: _render_literal_item(v))
+    return kind, values
+
+
+def _qualified_scope(node: ast.AST, parents: dict[ast.AST, ast.AST], include_self: bool = False) -> str:
+    names: list[str] = []
+    cur: ast.AST | None = node if include_self else parents.get(node)
+    while cur is not None:
+        if isinstance(cur, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.append(cur.name)
+        cur = parents.get(cur)
+    return ".".join(reversed(names)) or "module"
+
+
+def _assignment_target_name(target: ast.AST) -> str:
+    if isinstance(target, ast.Name):
+        return target.id
+    try:
+        return _clean_ws(ast.unparse(target))
+    except Exception:
+        return ""
+
+
+def _dict_owner(expr: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
+    parent = parents.get(expr)
+    scope = _qualified_scope(expr, parents)
+    if isinstance(parent, ast.Assign):
+        names = [n for n in (_assignment_target_name(t) for t in parent.targets) if n]
+        if names:
+            return f"assignment `{names[0]}`"
+    elif isinstance(parent, ast.AnnAssign) and parent.value is expr:
+        name = _assignment_target_name(parent.target)
+        if name:
+            return f"assignment `{name}`"
+    elif isinstance(parent, ast.Return):
+        return f"return value of `{scope}`"
+    elif isinstance(parent, ast.keyword) and parent.arg:
+        return f"`{parent.arg}` argument in `{scope}`"
+    elif isinstance(parent, ast.Dict):
+        return f"nested dict in `{scope}`"
+    if scope != "module":
+        return f"inside `{scope}`"
+    return "module-level literal"
+
+
+def _dict_literal_keys(node: ast.Dict) -> list[str]:
+    keys: list[str] = []
+    for key in node.keys:
+        if key is None:
+            continue
+        if isinstance(key, ast.Constant):
+            val = key.value
+            if isinstance(val, str):
+                text = val
+            elif isinstance(val, (int, float, bool)) or val is None:
+                text = str(val)
+            else:
+                continue
+        else:
+            try:
+                text = _clean_ws(ast.unparse(key))
+            except Exception:
+                continue
+        text = _truncate(text, 80)
+        if text and text not in keys:
+            keys.append(text)
+        if len(keys) >= 64:
+            break
+    return keys
+
+
+def _extract_python_advanced(
+    rel_path: str,
+    tree: ast.Module,
+    facts: FileFacts,
+) -> None:
+    """Extract methods, dict schemas, collections, regexes, format constants, defaults."""
+    parents: dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[child] = parent
+
+    # Class methods (with signatures and first 1-2 docstring lines).
+    for cls in ast.walk(tree):
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        for item in cls.body:
+            if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            try:
+                arg_src = _clean_ws(ast.unparse(item.args))
+            except Exception:
+                arg_src = ""
+            prefix = "async def" if isinstance(item, ast.AsyncFunctionDef) else "def"
+            sig = _truncate(f"{prefix} {item.name}({arg_src})", 200)
+            facts.methods.append(
+                Method(
+                    class_name=cls.name,
+                    name=item.name,
+                    rel_path=rel_path,
+                    line=item.lineno,
+                    signature=sig,
+                    doc_summary=_node_doc_summary(item, 240),
+                    is_async=isinstance(item, ast.AsyncFunctionDef),
+                )
+            )
+
+    # Function parameter default values (module functions, methods, nested).
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        func_name = _qualified_scope(fn, parents, include_self=True)
+        positional = list(fn.args.posonlyargs) + list(fn.args.args)
+        defaults = list(fn.args.defaults)
+        offset = len(positional) - len(defaults)
+        pairs: list[tuple[ast.arg, ast.AST]] = []
+        for idx, default_node in enumerate(defaults):
+            if 0 <= offset + idx < len(positional):
+                pairs.append((positional[offset + idx], default_node))
+        for arg, default_node in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+            if default_node is not None:
+                pairs.append((arg, default_node))
+        seen_params: set[str] = set()
+        for arg, default_node in pairs:
+            if arg.arg in seen_params:
+                continue
+            seen_params.add(arg.arg)
+            try:
+                default_text = _truncate(_clean_ws(ast.unparse(default_node)), 180)
+            except Exception:
+                continue
+            if not default_text:
+                continue
+            facts.param_defaults.append(
+                ParamDefault(
+                    func_name=func_name,
+                    param_name=arg.arg,
+                    default_value=default_text,
+                    rel_path=rel_path,
+                    line=getattr(fn, "lineno", 0),
+                )
+            )
+
+    # Dict literal schemas (module/function/class level, assignments and returns).
+    seen_dicts: set[tuple[int, tuple[str, ...]]] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            keys = _dict_literal_keys(node)
+            if not keys:
+                continue
+            owner = _dict_owner(node, parents)
+            key_tuple = tuple(keys)
+            marker = (getattr(node, "lineno", 0), key_tuple)
+            if marker in seen_dicts:
+                continue
+            seen_dicts.add(marker)
+            facts.dict_schemas.append(
+                DictSchema(rel_path, getattr(node, "lineno", 0), owner, keys)
+            )
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "dict"
+            and node.keywords
+        ):
+            keys = [kw.arg for kw in node.keywords if kw.arg]
+            if not keys:
+                continue
+            owner = _dict_owner(node, parents)
+            marker = (getattr(node, "lineno", 0), tuple(keys))
+            if marker in seen_dicts:
+                continue
+            seen_dicts.add(marker)
+            facts.dict_schemas.append(
+                DictSchema(rel_path, getattr(node, "lineno", 0), owner, keys)
+            )
+
+    # Regex patterns: re.compile calls plus regex-named module string constants.
+    seen_patterns: set[tuple[int, str]] = set()
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "compile"
+            and node.args
+        ):
+            continue
+        pat_node = node.args[0]
+        if isinstance(pat_node, ast.Constant) and isinstance(pat_node.value, (str, bytes)):
+            pattern = pat_node.value if isinstance(pat_node.value, str) else pat_node.value.decode("utf-8", "replace")
+        else:
+            try:
+                raw_pat = ast.literal_eval(pat_node)
+                pattern = str(raw_pat)
+            except Exception:
+                try:
+                    pattern = _clean_ws(ast.unparse(pat_node))
+                except Exception:
+                    continue
+        if not pattern:
+            continue
+        parent = parents.get(node)
+        name = ""
+        if isinstance(parent, (ast.Assign, ast.AnnAssign)):
+            if isinstance(parent, ast.Assign):
+                targets = parent.targets
+            else:
+                targets = [parent.target]
+            if isinstance(parent, ast.Assign) and parent.value is not node:
+                targets = []
+            if isinstance(parent, ast.AnnAssign) and parent.value is not node:
+                targets = []
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    name = target.id
+                    break
+        if not name:
+            name = _qualified_scope(node, parents)
+        flag_parts: list[str] = []
+        for extra in list(node.args[1:]):
+            try:
+                flag_parts.append(_clean_ws(ast.unparse(extra)))
+            except Exception:
+                pass
+        for kw in node.keywords:
+            try:
+                rendered = _clean_ws(ast.unparse(kw.value))
+            except Exception:
+                rendered = ""
+            if rendered:
+                flag_parts.append(f"{kw.arg}={rendered}" if kw.arg else rendered)
+        line = getattr(node, "lineno", 0)
+        marker = (line, pattern)
+        if marker in seen_patterns:
+            continue
+        seen_patterns.add(marker)
+        facts.patterns.append(
+            PatternFact(
+                name=name,
+                rel_path=rel_path,
+                line=line,
+                pattern=_truncate(pattern, 220),
+                flags=_truncate(", ".join(flag_parts), 120),
+            )
+        )
+
+    # Module-level collections + file-suffix / format / regex string constants.
+    collection_by_name: dict[str, CollectionFact] = {}
+    for node in tree.body:
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        value_node = node.value
+        if value_node is None:
+            continue
+        for target in targets:
+            if not isinstance(target, ast.Name):
+                continue
+            name = target.id
+            if name.startswith("__"):
+                continue
+
+            coll = _literal_collection(value_node)
+            if coll is not None:
+                kind, values = coll
+                display = _render_collection_display(kind, values)
+                if len(display) <= 1200:
+                    fact = CollectionFact(
+                        name=name,
+                        rel_path=rel_path,
+                        line=getattr(node, "lineno", 0),
+                        kind=kind,
+                        values=[_render_literal_item(v) for v in values],
+                        display=display,
+                    )
+                    facts.collections.append(fact)
+                    collection_by_name[name] = fact
+
+            # Regex-named plain string constants (not compiled calls).
+            if (
+                isinstance(value_node, ast.Constant)
+                and isinstance(value_node.value, str)
+                and _REGEX_NAME_RE.search(name)
+            ):
+                pat = value_node.value
+                if pat and (getattr(node, "lineno", 0), pat) not in seen_patterns:
+                    seen_patterns.add((getattr(node, "lineno", 0), pat))
+                    facts.patterns.append(
+                        PatternFact(
+                            name=name,
+                            rel_path=rel_path,
+                            line=getattr(node, "lineno", 0),
+                            pattern=_truncate(pat, 220),
+                        )
+                    )
+
+            # Format / file-extension / suffix constants.
+            fmt_kind = ""
+            fmt_value = ""
+            coll_fact = collection_by_name.get(name)
+            if coll_fact is not None and _SUFFIX_NAME_RE.search(name):
+                fmt_kind = "file-suffix collection"
+                fmt_value = coll_fact.display
+            elif isinstance(value_node, ast.Constant) and isinstance(value_node.value, str):
+                raw_str = value_node.value
+                if _SUFFIX_NAME_RE.search(name) or (
+                    raw_str.startswith(".") and 1 < len(raw_str) <= 12 and " " not in raw_str
+                ):
+                    fmt_kind = "file-suffix"
+                    fmt_value = raw_str
+                elif _FORMAT_NAME_RE.search(name) or (
+                    ("{" in raw_str and "}" in raw_str) or "%s" in raw_str
+                ):
+                    fmt_kind = "format"
+                    fmt_value = raw_str
+            if fmt_kind and fmt_value:
+                facts.format_constants.append(
+                    FormatConstant(
+                        name=name,
+                        rel_path=rel_path,
+                        line=getattr(node, "lineno", 0),
+                        value=_truncate(fmt_value, 240),
+                        kind=fmt_kind,
+                    )
+                )
 
 
 def _extract_python(
@@ -569,11 +1063,15 @@ def _extract_python(
     facts.env_vars = list(env_order.items())
     facts.ports = sorted(port_facts.items())
 
+    # Methods, dict schemas, collections, regex patterns, format constants, defaults.
+    _extract_python_advanced(rel_path, tree, facts)
+
     # Imports (local repository modules only).
     raw_imports = _python_import_targets(rel_path, tree, module_map)
     facts.imports = {target: sorted(names) for target, names in sorted(raw_imports.items())}
 
-    doc_summary = _node_doc_summary(tree, 220)
+    doc_summary = _node_doc_summary(tree, 240)
+    facts.docstring = doc_summary
     if not doc_summary:
         parts: list[str] = []
         if facts.endpoints:
@@ -1104,6 +1602,30 @@ def _generate_cards(facts_list: list[FileFacts]) -> list[dict[str, str]]:
         for port, clue in facts.ports:
             port_clue_counts[(port, clue)] += 1
 
+    module_doc_counts: Counter[str] = Counter(
+        f.docstring for f in facts_list if f.docstring
+    )
+    collection_item_path_counts: Counter[tuple[str, str]] = Counter()
+    global_collection_names: dict[str, set[str]] = defaultdict(set)
+    format_value_path_counts: Counter[tuple[str, str]] = Counter()
+    regex_pattern_path_counts: Counter[tuple[str, str]] = Counter()
+    regex_pattern_files: dict[str, set[str]] = defaultdict(set)
+    for facts in facts_list:
+        for coll in facts.collections:
+            global_collection_names[coll.name].add(facts.rel_path)
+            for item in set(coll.values):
+                collection_item_path_counts[(facts.rel_path, item)] += 1
+        for fmt in facts.format_constants:
+            format_value_path_counts[(facts.rel_path, fmt.value)] += 1
+        for pat in facts.patterns:
+            regex_pattern_path_counts[(facts.rel_path, pat.pattern)] += 1
+            regex_pattern_files[pat.pattern].add(facts.rel_path)
+    # Per-file duplicate file-suffix names (e.g. constants reassigned) are disambiguated by line.
+    default_path_counts: Counter[tuple[str, str]] = Counter()
+    for facts in facts_list:
+        for pd in facts.param_defaults:
+            default_path_counts[(facts.rel_path, pd.default_value)] += 1
+
     for facts in facts_list:
         rel_path = facts.rel_path
         summary = facts.summary or f"Source file {rel_path}."
@@ -1121,6 +1643,20 @@ def _generate_cards(facts_list: list[FileFacts]) -> list[dict[str, str]]:
             "module_responsibility",
             rel_path,
         )
+        if facts.docstring:
+            deck.add(
+                f"What is the module docstring of `{rel_path}` (first 1-2 lines)?",
+                facts.docstring,
+                "module_docstring",
+                rel_path,
+            )
+            if module_doc_counts[facts.docstring] == 1:
+                deck.add(
+                    f'Which repository file has this module docstring: "{_safe_quote(facts.docstring)}"?',
+                    rel_path,
+                    "module_docstring",
+                    rel_path,
+                )
 
         # Public classes / functions / types (bidirectional).
         for sym in facts.classes + facts.functions:
@@ -1180,6 +1716,195 @@ def _generate_cards(facts_list: list[FileFacts]) -> list[dict[str, str]]:
                 "constant",
                 rel_path,
             )
+
+        # Class methods (signatures, ownership, docstrings; bidirectional).
+        for method in facts.methods:
+            qual = f"{method.class_name}.{method.name}"
+            deck.add(
+                f"Which repository file defines the method `{qual}`?",
+                rel_path,
+                "class_method",
+                rel_path,
+            )
+            deck.add(
+                f"What is the declared signature of the method `{method.name}` of class `{method.class_name}` in `{rel_path}`?",
+                method.signature,
+                "class_method",
+                rel_path,
+            )
+            deck.add(
+                f"Which method of class `{method.class_name}` in `{rel_path}` has the signature `{_safe_quote(method.signature)}`?",
+                method.name,
+                "class_method",
+                rel_path,
+            )
+            if method.doc_summary:
+                deck.add(
+                    f"What does the method `{method.name}` of class `{method.class_name}` in `{rel_path}` do?",
+                    method.doc_summary,
+                    "class_method",
+                    rel_path,
+                )
+                deck.add(
+                    f'Which method of class `{method.class_name}` in `{rel_path}` has this documented role: "{_safe_quote(method.doc_summary)}"?',
+                    method.name,
+                    "class_method",
+                    rel_path,
+                )
+
+        # Dict literal schemas / config dict keys (bidirectional).
+        for schema in facts.dict_schemas:
+            keys_txt = ", ".join(schema.keys)
+            deck.add(
+                f"Which dictionary keys are defined in the dict literal at line {schema.line} in `{rel_path}` ({schema.owner})?",
+                keys_txt,
+                "dict_schema",
+                rel_path,
+            )
+            deck.add(
+                f"Which dict schema or owner in `{rel_path}` defines the keys `{keys_txt}` at line {schema.line}?",
+                schema.owner,
+                "dict_schema",
+                rel_path,
+            )
+
+        # Module-level tuples/sets/lists of constants/strings.
+        for coll in facts.collections:
+            if len(global_collection_names[coll.name]) == 1:
+                deck.add(
+                    f"Which repository file defines the module-level {coll.kind} `{coll.name}`?",
+                    rel_path,
+                    "module_collection",
+                    rel_path,
+                )
+            deck.add(
+                f"What values are defined in the module-level {coll.kind} `{coll.name}` in `{rel_path}`?",
+                coll.display,
+                "module_collection",
+                rel_path,
+            )
+            if len(coll.display) <= 300:
+                deck.add(
+                    f"Which module-level {coll.kind} in `{rel_path}` has these values: `{_safe_quote(coll.display)}`?",
+                    coll.name,
+                    "module_collection",
+                    rel_path,
+                )
+            for item in coll.values:
+                if collection_item_path_counts[(rel_path, item)] == 1:
+                    deck.add(
+                        f"Which module-level {coll.kind} in `{rel_path}` contains the item `{_safe_quote(item)}`?",
+                        coll.name,
+                        "module_collection",
+                        rel_path,
+                    )
+
+        # File-extension/suffix/format constants.
+        for fmt in facts.format_constants:
+            if fmt.kind == "file-suffix collection":
+                deck.add(
+                    f"Which file extensions or suffixes are defined by `{fmt.name}` in `{rel_path}`?",
+                    fmt.value,
+                    "file_extension",
+                    rel_path,
+                )
+            elif fmt.kind == "file-suffix":
+                deck.add(
+                    f"What file extension or suffix does `{fmt.name}` define in `{rel_path}`?",
+                    fmt.value,
+                    "file_extension",
+                    rel_path,
+                )
+            else:
+                deck.add(
+                    f"What format string or template does `{fmt.name}` define in `{rel_path}`?",
+                    fmt.value,
+                    "format_constant",
+                    rel_path,
+                )
+            deck.add(
+                f"Which repository file defines the {fmt.kind} constant `{fmt.name}`?",
+                rel_path,
+                "format_constant" if fmt.kind == "format" else "file_extension",
+                rel_path,
+            )
+            if format_value_path_counts[(rel_path, fmt.value)] == 1:
+                deck.add(
+                    f"Which constant in `{rel_path}` defines the {fmt.kind} value `{_safe_quote(fmt.value)}`?",
+                    fmt.name,
+                    "format_constant" if fmt.kind == "format" else "file_extension",
+                    rel_path,
+                )
+
+        # Regex patterns (compiled or string constants).
+        for pat in facts.patterns:
+            if len(regex_pattern_files[pat.pattern]) == 1:
+                deck.add(
+                    f"Which repository file defines the regex pattern `{_safe_quote(pat.pattern)}`?",
+                    rel_path,
+                    "regex_pattern",
+                    rel_path,
+                )
+            deck.add(
+                f"What regex pattern is compiled or defined as `{pat.name}` in `{rel_path}`?",
+                pat.pattern,
+                "regex_pattern",
+                rel_path,
+            )
+            if regex_pattern_path_counts[(rel_path, pat.pattern)] == 1:
+                deck.add(
+                    f"Which regex constant or assignment in `{rel_path}` holds the pattern `{_safe_quote(pat.pattern)}`?",
+                    pat.name,
+                    "regex_pattern",
+                    rel_path,
+                )
+            else:
+                deck.add(
+                    f"Which regex constant or assignment in `{rel_path}` holds the pattern `{_safe_quote(pat.pattern)}` at line {pat.line}?",
+                    pat.name,
+                    "regex_pattern",
+                    rel_path,
+                )
+            if pat.flags:
+                deck.add(
+                    f"What regex flags are applied to `{pat.name}` in `{rel_path}`?",
+                    pat.flags,
+                    "regex_pattern",
+                    rel_path,
+                )
+
+        # Function parameter default values.
+        defaults_by_func: dict[str, list[ParamDefault]] = defaultdict(list)
+        for pd in facts.param_defaults:
+            defaults_by_func[pd.func_name].append(pd)
+        for func_name, pds in defaults_by_func.items():
+            joined = ", ".join(f"{pd.param_name}={pd.default_value}" for pd in pds)
+            deck.add(
+                f"What parameter defaults does the function `{func_name}` in `{rel_path}` declare?",
+                joined,
+                "parameter_default",
+                rel_path,
+            )
+            for pd in pds:
+                deck.add(
+                    f"What is the default value of parameter `{pd.param_name}` in function `{pd.func_name}` in `{rel_path}`?",
+                    pd.default_value,
+                    "parameter_default",
+                    rel_path,
+                )
+                deck.add(
+                    f"Which parameter of function `{pd.func_name}` in `{rel_path}` has the default value `{_safe_quote(pd.default_value)}`?",
+                    pd.param_name,
+                    "parameter_default",
+                    rel_path,
+                )
+                if default_path_counts[(rel_path, pd.default_value)] == 1:
+                    deck.add(
+                        f"Which function parameter in `{rel_path}` has the default value `{_safe_quote(pd.default_value)}`?",
+                        f"{pd.func_name}({pd.param_name})",
+                        "parameter_default",
+                        rel_path,
+                    )
 
         # HTTP endpoints.
         handlers: dict[str, list[Endpoint]] = defaultdict(list)
