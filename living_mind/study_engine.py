@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import re
@@ -155,12 +156,13 @@ def _is_meta_title_question(q: str) -> bool:
 def split_practice_and_held_out_exam(
     exam: list[dict[str, Any]],
     held_out_fraction: float = 0.25,
+    seed: int = 1337,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """
     Deterministically partition auto-generated exam items into:
       - practice_exam: used for RLVR missed-item weak-spot drilling
       - held_out_eval: strictly excluded from RLVR training/weak-spot cards
-    Both halves are deterministic functions of item order/count (no RNG).
+    Deterministic and seeded; index 0 is eligible (no idx<=0 bias).
     """
     items = list(exam)
     n = len(items)
@@ -171,12 +173,16 @@ def split_practice_and_held_out_exam(
     frac = max(0.0, min(0.5, float(held_out_fraction)))
     held_n = int(round(n * frac))
     held_n = max(1, min(n - 1, held_n))
-    held_indices: set[int] = set()
-    for j in range(1, held_n + 1):
-        idx = (j * n) // (held_n + 1)
-        while idx in held_indices or idx <= 0 or idx >= n:
-            idx = (idx + 1) % n
-        held_indices.add(idx)
+
+    def _key(i: int, it: dict[str, Any]) -> tuple[int, int, str]:
+        ident = str(it.get("id", i))
+        q = str(it.get("question", ""))
+        # Stable deterministic hash (Python hash() is salted per process).
+        h = hashlib.sha256(f"{seed}|{ident}|{q}|{i}".encode("utf-8")).hexdigest()
+        return (int(h[:8], 16), i, ident)
+
+    ranked = sorted(range(n), key=lambda i: _key(i, items[i]))
+    held_indices = set(ranked[:held_n])
     held_out = [it for i, it in enumerate(items) if i in held_indices]
     practice = [it for i, it in enumerate(items) if i not in held_indices]
     return practice, held_out
@@ -258,8 +264,15 @@ def grade_closed_book_answer(
     raw_low = model_answer.strip().lower()
     facts = _filter_answer_facts(question, ground_truth, required_facts)
 
-    if not raw_low or len(raw_low) < 2 or any(raw_low.startswith(p) or f" {p}" in raw_low[:120] for p in REFUSAL_PHRASES):
-        return {"passed": False, "recall": 0.0, "matched": [], "missed": list(facts)}
+    refusal_hit = any(p in raw_low for p in REFUSAL_PHRASES)
+    if not raw_low or len(raw_low) < 2 or refusal_hit:
+        return {
+            "passed": False,
+            "recall": 0.0,
+            "matched": [],
+            "missed": list(facts),
+            "refusal": bool(refusal_hit),
+        }
 
     ans_norm = re.sub(r"[^a-z0-9\s]", " ", raw_low)
     ans_norm = re.sub(r"\s+", " ", ans_norm).strip()
@@ -636,6 +649,8 @@ class StudyEngine:
         results = []
         passed_count = 0
         recall_sum = 0.0
+        truncation_count = 0
+        empty_pred_count = 0
 
         for item in exam:
             res = self.brain.generate_text(
@@ -647,17 +662,34 @@ class StudyEngine:
                 max_tokens=100,
                 temp=0.05,
             )
+            text = (res.get("text") or "") if isinstance(res, dict) else str(res)
+            hit_max_tokens = bool(res.get("hit_max_tokens")) if isinstance(res, dict) else False
+            think_chopped = bool(res.get("think_chopped")) if isinstance(res, dict) else False
+            truncation_reason = res.get("truncation_reason") if isinstance(res, dict) else None
+            unclosed_think = bool(res.get("unclosed_think")) if isinstance(res, dict) else False
+            tokens = res.get("tokens") if isinstance(res, dict) else None
+            truncated = bool(hit_max_tokens or think_chopped or unclosed_think or truncation_reason)
+            empty_pred = not text.strip()
+            if truncated:
+                truncation_count += 1
+                job.log(
+                    f"  [LM-TRUNC] [{label}] Q{item['id']} truncated reason={truncation_reason} "
+                    f"hit_max_tokens={hit_max_tokens} think_chopped={think_chopped} unclosed_think={unclosed_think} tokens={tokens} empty_pred={empty_pred}"
+                )
+            if empty_pred:
+                empty_pred_count += 1
+
             grade = grade_closed_book_answer(
-                res["text"], item["answer"], item["required_facts"], question=item["question"]
+                text, item["answer"], item["required_facts"], question=item["question"]
             )
             if grade["passed"]:
                 passed_count += 1
             recall_sum += grade["recall"]
             status_tag = "PASS" if grade["passed"] else "FAIL"
-            ans_preview = res["text"].replace("\n", " ")[:180]
+            ans_preview = text.replace("\n", " ")[:180]
             job.log(
                 f"  [{label}] Q{item['id']} {status_tag} (recall={int(grade['recall']*100)}%) "
-                f"| matched={grade['matched']} | missed={grade['missed']} | Q: {item['question'][:88]}"
+                f"| matched={grade['matched']} | missed={grade['missed']} | trunc={truncated} | Q: {item['question'][:88]}"
             )
             job.log(f"      -> Model: {ans_preview}")
             job.log(f"      -> Truth: {item['answer'][:160]}")
@@ -668,11 +700,19 @@ class StudyEngine:
                     "question": item["question"],
                     "expected": item["answer"],
                     "required_facts": item["required_facts"],
-                    "model_answer": res["text"],
+                    "model_answer": text,
                     "passed": grade["passed"],
                     "recall": grade["recall"],
                     "matched": grade["matched"],
                     "missed": grade["missed"],
+                    "refusal": bool(grade.get("refusal", False)),
+                    "hit_max_tokens": hit_max_tokens,
+                    "think_chopped": think_chopped,
+                    "truncation_reason": truncation_reason,
+                    "unclosed_think": unclosed_think,
+                    "tokens": tokens,
+                    "truncated": truncated,
+                    "empty_pred": empty_pred,
                 }
             )
 
@@ -685,12 +725,15 @@ class StudyEngine:
             "avg_recall": avg_recall,
             "passed": passed_count,
             "total": len(exam),
+            "truncation_count": truncation_count,
+            "empty_pred_count": empty_pred_count,
             "items": results,
         }
         job.exam_rounds.append(summary)
         job.log(
             f"Closed-Book Exam [{label}]: {passed_count}/{len(exam)} passed "
-            f"({int(pass_rate * 100)}% pass, {int(avg_recall * 100)}% fact recall)"
+            f"({int(pass_rate * 100)}% pass, {int(avg_recall * 100)}% fact recall) "
+            f"| trunc={truncation_count} empty={empty_pred_count}"
         )
         return summary
 
