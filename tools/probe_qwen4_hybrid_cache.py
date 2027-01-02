@@ -74,7 +74,7 @@ def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
     # Lazy imports (GPU path only)
     import mlx.core as mx
     from mlx_lm import load
-    from mlx_lm.utils import load_prompt_cache, make_prompt_cache, save_prompt_cache
+    from mlx_lm.models.cache import load_prompt_cache, make_prompt_cache, save_prompt_cache
 
     from living_mind.gpu_lease import OneModelGPULease
 
@@ -89,41 +89,43 @@ def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
         model, tokenizer = load(model_path)
         cache = make_prompt_cache(model)
 
-        # Build a deterministic 512-token prefix
+        # Build a deterministic prefix and a single probe token (next token after prefix)
         base_text = (
             "Veridian orbital shipyard archive calibration probe. "
             "This prefix exists only to measure prompt-cache fidelity across hybrid cache layers. "
         )
         text = (base_text * 200).strip()
         tokens = tokenizer.encode(text)
-        if len(tokens) < args.prefix_tokens:
-            raise RuntimeError(f"tokenizer produced only {len(tokens)} tokens, need {args.prefix_tokens}")
+        needed = args.prefix_tokens + 1
+        if len(tokens) < needed:
+            raise RuntimeError(f"tokenizer produced only {len(tokens)} tokens, need {needed}")
         prefix = mx.array([tokens[: args.prefix_tokens]])
+        probe_tok = mx.array([[tokens[args.prefix_tokens]]])
 
-        # Warm/live cache pass
-        logits_live = model(prefix, cache=cache)
-        # logits_live shape: [1, seq, vocab] (or [seq, vocab]) depending on model wrapper
+        # Prefill prefix into live cache
+        prefill_logits = model(prefix, cache=cache)
+        mx.eval(prefill_logits)
+
+        cache_type_counts = _inspect_cache_types(cache)
+
+        # Save prompt cache, then reload into a fresh cache structure
+        save_prompt_cache(str(prompt_cache_path), cache, metadata={"model": model_path, "prefix_tokens": args.prefix_tokens})
+        restored_cache = load_prompt_cache(str(prompt_cache_path))
+
+        # Compare next-token logits from the SAME single probe token against both caches.
+        # Do NOT re-feed the prefix into restored_cache.
+        logits_live = model(probe_tok, cache=cache)
+        logits_restored = model(probe_tok, cache=restored_cache)
         if hasattr(logits_live, "shape") and len(logits_live.shape) == 3:
             next_live = logits_live[0, -1, :]
         else:
             next_live = logits_live[-1, :]
-        mx.eval(next_live)
-        live_vec = next_live.astype(mx.float32).tolist()
-
-        cache_type_counts = _inspect_cache_types(cache)
-
-        # Save prompt cache
-        save_prompt_cache(str(prompt_cache_path), cache, metadata={"model": model_path, "prefix_tokens": args.prefix_tokens})
-
-        # Reload into a fresh cache structure
-        restored_cache = load_prompt_cache(str(prompt_cache_path))
-        # Run same prefix against restored cache to get next-token logits
-        logits_restored = model(prefix, cache=restored_cache)
         if hasattr(logits_restored, "shape") and len(logits_restored.shape) == 3:
             next_restored = logits_restored[0, -1, :]
         else:
             next_restored = logits_restored[-1, :]
-        mx.eval(next_restored)
+        mx.eval(next_live, next_restored)
+        live_vec = next_live.astype(mx.float32).tolist()
         restored_vec = next_restored.astype(mx.float32).tolist()
 
         max_abs = max(abs(a - b) for a, b in zip(live_vec, restored_vec))
@@ -136,6 +138,7 @@ def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
             "status": "ok",
             "model": model_path,
             "prefix_tokens": args.prefix_tokens,
+            "probe_token_id": int(tokens[args.prefix_tokens]),
             "cache_types": {k: v for k, v in cache_type_counts.items() if k != "total"},
             "cache_type_counts": cache_type_counts,
             "max_abs_logit_diff": max_abs,
@@ -146,7 +149,7 @@ def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
             "pass": bool(max_abs < 1e-3 and cos > 0.999999 and top5_match),
             "out_path": str(out_path),
             "cache_path": str(prompt_cache_path),
-            "notes": "Compared next-token logits from live cache vs save_prompt_cache/load_prompt_cache restored cache.",
+            "notes": "Prefilled prefix into cache, saved+reloaded prompt cache, then compared next-token logits for a single probe token (no prefix re-feed into restored cache).",
         }
         # flush
         del model, tokenizer, cache, restored_cache, logits_live, logits_restored, next_live, next_restored

@@ -221,7 +221,7 @@ CHAPTERS: list[dict[str, Any]] = [
 # Prose generation (deterministic, chapter-specific)
 # ---------------------------------------------------------------------------
 
-def _w(n: int, *parts: str) -> str:
+def _w(*parts: str) -> str:
     return " ".join(p.strip() for p in parts if p and p.strip())
 
 

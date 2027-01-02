@@ -61,6 +61,23 @@ def test_veridian_book_bench_and_deck(tmp_path: Path) -> None:
     word_count = len(book_text.split())
     assert word_count >= 50000, f"word_count too small: {word_count}"
 
+    # no broken sentence fragments: each chapter section must include its own
+    # opening / continuity / closing lead sentences (these were dropped when
+    # _w() swallowed its first arg).
+    for i in range(1, 21):
+        # opening sentence is present in the chapter body
+        assert f"Chapter {i}:" in book_text
+        assert f"Continuity note for Chapter {i}." in book_text
+        assert f"Closing note for Chapter {i}." in book_text
+    # spot-check that chapter 1 body starts with the chapter sentence (not a fragment)
+    assert "## Chapter 1: The Keel of Kestrel Docks\n\nChapter 1: The Keel of Kestrel Docks." in book_text
+    # chapter 2 opening first sentence must not be missing
+    assert "## Chapter 2: The Lattice of Orin Forge\n\nChapter 2: The Lattice of Orin Forge." in book_text
+    # no orphaned lowercase-start body after heading (common fragment symptom)
+    import re as _re
+    bad_fragments = _re.findall(r"## Chapter \d+:[^\n]+\n\n[a-z]", book_text)
+    assert not bad_fragments, f"chapter bodies start with broken fragments: {bad_fragments[:3]}"
+
     bench = json.loads(out_bench.read_text(encoding="utf-8"))
     questions = bench["questions"]
     assert len(questions) == 60
@@ -145,3 +162,13 @@ def test_probe_qwen4_hybrid_cache_dry_run(tmp_path: Path) -> None:
     assert verdict["prefix_tokens"] == 512
     assert "max_abs_logit_diff" in verdict
     assert "cosine_similarity" in verdict
+
+    # static guard: cache helpers must come from mlx_lm.models.cache (not mlx_lm.utils)
+    probe_src = (REPO_ROOT / "tools" / "probe_qwen4_hybrid_cache.py").read_text(encoding="utf-8")
+    assert "from mlx_lm.models.cache import load_prompt_cache, make_prompt_cache, save_prompt_cache" in probe_src
+    assert "from mlx_lm.utils import load_prompt_cache, make_prompt_cache, save_prompt_cache" not in probe_src
+    # cache-fidelity comparison must use a single probe token and must NOT re-feed prefix into restored cache
+    assert "probe_tok = mx.array([[tokens[args.prefix_tokens]]])" in probe_src
+    assert "model(probe_tok, cache=cache)" in probe_src
+    assert "model(probe_tok, cache=restored_cache)" in probe_src
+    assert "model(prefix, cache=restored_cache)" not in probe_src
