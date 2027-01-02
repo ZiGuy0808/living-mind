@@ -239,8 +239,25 @@ STRONG_SCRIPTURE_CUES: frozenset[str] = frozenset(
 NON_SCRIPTURE_LIT = re.compile(r"paradise lost|milton|dante|inferno|faust|divine comedy|screwtape|good omens", re.I)
 
 
-def _passes_domain_guard(bid: str, q_low: str) -> bool:
-    """Return False if `bid` is a niche domain adapter whose domain cues are absent from `q_low`."""
+def _passes_domain_guard(
+    bid: str,
+    q_low: str,
+    metadata: Optional[dict[str, Any]] = None,
+) -> bool:
+    """
+    Return False if `bid` is a niche domain adapter whose domain cues are absent from `q_low`.
+
+    Metadata-driven guards (from `adapter_config.json` / `lobe_meta.json` / vault `lobe_meta`)
+    take precedence over the built-in `NICHE_DOMAIN_GUARDS`: optional `exclude_cues` suppress a
+    lobe whenever any excluded phrase appears; optional `domain_cues` require at least one match.
+    """
+    meta = metadata or {}
+    excl = _normalize_cue_list(meta.get("exclude_cues"))
+    if excl and _any_word_match(frozenset(excl), q_low):
+        return False
+    meta_cues = _normalize_cue_list(meta.get("domain_cues"))
+    if meta_cues:
+        return _any_word_match(frozenset(meta_cues), q_low)
     bl = bid.lower()
     if bl.startswith("kjv_") and NON_SCRIPTURE_LIT.search(q_low) and not re.search(r"\b(bible|kjv|scripture|biblical)\b", q_low):
         return False
@@ -265,6 +282,161 @@ COMMON_HIJACK_WORDS: frozenset[str] = frozenset(
         "book", "books", "chapter", "answer", "question", "problem", "solution",
     }
 )
+
+# Generic book/meta tokens that must never become automatic title cues.
+TITLE_CUE_GENERIC_WORDS: frozenset[str] = frozenset(
+    {
+        "cartridge", "specialist", "textbook", "volume", "vol", "edition", "series",
+        "manual", "guide", "handbook", "introduction", "basics", "advanced", "complete",
+        "collected", "works", "study", "notes", "master", "knots", "avg", "spectral",
+        "merge", "merged", "shard", "shards", "verified", "deepseek", "lobe", "lobes",
+        "adapter", "adapters", "model", "models", "general", "quality", "concise",
+        "reasoning", "world", "college", "hard", "openr1", "openstax", "libretexts",
+        "star", "orpo", "sympy", "pytest",
+    }
+)
+
+FACTUAL_BOOK_CLASSES: frozenset[str] = frozenset(
+    {"factual_book", "book", "factual", "knowledge_book", "reference_book"}
+)
+FACTUAL_BOOK_PREFIXES: tuple[str, ...] = ("kjv_", "valdris_", "the_chronicles", "last_light")
+
+
+def _normalize_cue_list(value: Any) -> tuple[str, ...]:
+    """Normalize optional metadata cue definitions into a deduped lowercase tuple."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        raw_items = re.split(r"[,\n;]", value)
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        raw_items = list(value)
+    else:
+        return ()
+    out: list[str] = []
+    for item in raw_items:
+        if item is None:
+            continue
+        low = str(item).strip().lower()
+        if low and low not in out:
+            out.append(low)
+    return tuple(out)
+
+
+def _read_json_dict(path: Path) -> dict[str, Any]:
+    try:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        return {}
+    return {}
+
+
+def load_lobe_metadata(
+    book_id: str,
+    *,
+    vault_meta: Optional[dict[str, Any]] = None,
+    lobes_dir: Optional[Path] = None,
+    title: str = "",
+) -> dict[str, Any]:
+    """
+    Merge optional metadata-driven guard fields for a lobe from:
+      - `<LOBES_DIR>/<book_id>/adapters/adapter_config.json`
+      - `<LOBES_DIR>/<book_id>/lobe_meta.json`
+      - `<LOBES_DIR>/<book_id>/adapters/lobe_meta.json`
+      - vault `lobe_meta_json` (`vault_meta`)
+    Recognized fields: `domain_cues`, `exclude_cues`, `lobe_class` (plus domain/subdomain/title).
+    """
+    base = Path(lobes_dir) if lobes_dir is not None else LOBES_DIR
+    ldir = base / str(book_id)
+    sources: list[dict[str, Any]] = [
+        _read_json_dict(ldir / "adapters" / "adapter_config.json"),
+        _read_json_dict(ldir / "lobe_meta.json"),
+        _read_json_dict(ldir / "adapters" / "lobe_meta.json"),
+    ]
+    if isinstance(vault_meta, dict):
+        sources.append(vault_meta)
+
+    domain_cues: list[str] = []
+    exclude_cues: list[str] = []
+    lobe_class = ""
+    domain = ""
+    subdomain = ""
+    meta_title = ""
+
+    for src in sources:
+        if not src:
+            continue
+        containers: list[dict[str, Any]] = [src]
+        for nested_key in ("lobe_meta", "metadata"):
+            nested = src.get(nested_key)
+            if isinstance(nested, dict):
+                containers.append(nested)
+        for container in containers:
+            for cue in _normalize_cue_list(container.get("domain_cues")):
+                if cue not in domain_cues:
+                    domain_cues.append(cue)
+            for cue in _normalize_cue_list(container.get("exclude_cues")):
+                if cue not in exclude_cues:
+                    exclude_cues.append(cue)
+            lc = container.get("lobe_class") or container.get("class")
+            if isinstance(lc, str) and lc.strip():
+                lobe_class = re.sub(r"[\s-]+", "_", lc.strip().lower())
+            dm = container.get("domain")
+            if isinstance(dm, str) and dm.strip():
+                domain = dm.strip().lower()
+            sd = container.get("subdomain")
+            if isinstance(sd, str) and sd.strip():
+                subdomain = sd.strip().lower()
+            tt = container.get("title") or container.get("display_name")
+            if isinstance(tt, str) and tt.strip():
+                meta_title = tt.strip()
+
+    return {
+        "book_id": str(book_id),
+        "title": str(title or meta_title or book_id),
+        "meta_title": meta_title,
+        "lobe_class": lobe_class,
+        "domain": domain,
+        "subdomain": subdomain,
+        "domain_cues": tuple(domain_cues),
+        "exclude_cues": tuple(exclude_cues),
+    }
+
+
+def derive_title_cues(title: str, book_id: str = "") -> tuple[str, ...]:
+    """Derive automatic word-boundary domain cues from a book's title (plus id fallback tokens)."""
+    blockers = STOPWORDS | COMMON_HIJACK_WORDS | CODE_GENERIC_HIJACK_WORDS | TITLE_CUE_GENERIC_WORDS
+    cues: list[str] = []
+    for tok in re.findall(r"[a-z0-9]{3,}", (title or "").lower()):
+        if tok in blockers or tok in cues:
+            continue
+        cues.append(tok)
+    if not cues and book_id:
+        for tok in re.findall(r"[a-z0-9]{3,}", str(book_id).lower()):
+            if tok in blockers or tok in cues:
+                continue
+            cues.append(tok)
+    return tuple(cues[:12])
+
+
+def _is_factual_lobe(bid: str, metadata: Optional[dict[str, Any]] = None) -> bool:
+    meta = metadata or {}
+    lc = str(meta.get("lobe_class") or "").strip().lower()
+    if lc in FACTUAL_BOOK_CLASSES:
+        return True
+    if str(meta.get("domain") or "").strip().lower() == "book":
+        return True
+    return bid.lower().startswith(FACTUAL_BOOK_PREFIXES)
+
+
+def _has_builtin_domain_guard(bid: str) -> bool:
+    bl = bid.lower()
+    for prefixes, _cues in NICHE_DOMAIN_GUARDS:
+        if any(bl.startswith(p) or p in bl for p in prefixes):
+            return True
+    return False
 
 
 @dataclass
@@ -340,6 +512,40 @@ class GuardedLobeRouter:
         self._null_embs: Optional[np.ndarray] = None
         self._proto_cache: dict[str, np.ndarray] = {}
         self._null_stats_cache: dict[str, tuple[float, float]] = {}
+        self._meta_cache: dict[tuple[Any, ...], dict[str, Any]] = {}
+
+    def _resolve_lobe_metadata(self, bid: str, info: dict[str, Any]) -> dict[str, Any]:
+        """Load metadata-driven guard config for `bid` with mtime-based caching."""
+        ldir = LOBES_DIR / bid
+        paths = (
+            ldir / "adapters" / "adapter_config.json",
+            ldir / "lobe_meta.json",
+            ldir / "adapters" / "lobe_meta.json",
+        )
+        sig_parts: list[tuple[str, Optional[int], Optional[int]]] = []
+        for p in paths:
+            try:
+                st = p.stat()
+                sig_parts.append((str(p), int(st.st_mtime_ns), int(st.st_size)))
+            except OSError:
+                sig_parts.append((str(p), None, None))
+        vault_meta = info.get("lobe_meta") if isinstance(info.get("lobe_meta"), dict) else {}
+        try:
+            vault_sig = json.dumps(vault_meta, sort_keys=True, default=str)
+        except Exception:
+            vault_sig = repr(vault_meta)
+        cache_key = (str(LOBES_DIR), bid, tuple(sig_parts), vault_sig)
+        cached = self._meta_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        meta = load_lobe_metadata(
+            bid,
+            vault_meta=vault_meta,
+            lobes_dir=LOBES_DIR,
+            title=str(info.get("title") or ""),
+        )
+        self._meta_cache[cache_key] = meta
+        return meta
 
     def _get_null_embs(self) -> Optional[np.ndarray]:
         if self._null_embs is not None:
@@ -456,6 +662,10 @@ class GuardedLobeRouter:
                 threshold=threshold,
             )
 
+        lobe_meta_map: dict[str, dict[str, Any]] = {
+            bid: self._resolve_lobe_metadata(bid, info) for bid, info in trained.items()
+        }
+
         q_route_text = _strip_code_noise_for_routing(query)
         q_low = q_route_text.lower().strip()
         q_full_low = query.lower().strip()
@@ -504,6 +714,25 @@ class GuardedLobeRouter:
         reasons: dict[str, list[str]] = {bid: [] for bid in trained}
 
         with self.vault._conn() as conn:
+            # 0. Optional vault shelf-domain metadata (marks factual books for automatic guards)
+            drows: list[Any] = []
+            try:
+                ph_b = ",".join("?" for _ in trained)
+                drows = conn.execute(
+                    f"SELECT book_id, domain FROM books WHERE book_id IN ({ph_b})",
+                    list(trained.keys()),
+                ).fetchall()
+            except Exception:
+                drows = []
+            for dr in drows:
+                dbid = dr["book_id"]
+                dom_low = str(dr["domain"] or "").strip().lower()
+                if dbid in lobe_meta_map and dom_low:
+                    if not lobe_meta_map[dbid].get("domain"):
+                        lobe_meta_map[dbid]["domain"] = dom_low
+                    if dom_low == "book":
+                        lobe_meta_map[dbid]["lobe_class"] = "factual_book"
+
             # 1. IDF-Weighted Title Match (ignores generic words like "college"/"cartridge")
             book_title_words: dict[str, list[str]] = {}
             title_df: dict[str, int] = {}
@@ -593,10 +822,18 @@ class GuardedLobeRouter:
                         scores[bid] += sem_boost
                         reasons[bid].append(f"semantic:{sim:.2f}")
 
-        # 4. Universal Niche-Domain Anchor, STEM Affinity Boost & Factual-Book Semantic Guard
-        # Stops Blender 3D / Chess / Economics / Bible / History / Critics from false-waking on unrelated prompts!
+        # 4. Universal Niche-Domain Anchor, Metadata Guards, STEM Affinity Boost & Factual-Book Semantic Guard
+        # Stops Blender 3D / Chess / Economics / Bible / History / Critics and any newly dropped
+        # factual book from false-waking on unrelated prompts!
+        derived_title_cues: dict[str, tuple[str, ...]] = {}
+        for bid, meta in lobe_meta_map.items():
+            if _is_factual_lobe(bid, meta) and not meta.get("domain_cues") and not _has_builtin_domain_guard(bid):
+                derived_title_cues[bid] = derive_title_cues(
+                    str(trained[bid].get("title") or meta.get("title") or bid), bid
+                )
         for bid in list(scores.keys()):
-            if not _passes_domain_guard(bid, q_full_low):
+            meta = lobe_meta_map.get(bid, {})
+            if not _passes_domain_guard(bid, q_full_low, meta):
                 if scores[bid] > 0.0:
                     reasons[bid].append("guard:domain_mismatch_suppressed")
                 scores[bid] = 0.0
@@ -613,8 +850,15 @@ class GuardedLobeRouter:
                     # trust the user's words over the semantic floor.
                     scores[bid] = max(scores[bid], 0.80)
                     reasons[bid].append("scripture_cue")
-                elif bid.startswith(("valdris_", "kjv_", "the_chronicles", "last_light")):
+                elif meta.get("domain_cues") and _any_word_match(frozenset(meta["domain_cues"]), q_low):
+                    scores[bid] = max(scores[bid], 0.80)
+                    reasons[bid].append("metadata_domain_cue")
+                elif derived_title_cues.get(bid) and _any_word_match(frozenset(derived_title_cues[bid]), q_low):
+                    reasons[bid].append("title_cue_match")
+                elif _is_factual_lobe(bid, meta):
                     scores[bid] = 0.0
+                    if "guard:factual_title_cue_missing" not in reasons[bid]:
+                        reasons[bid].append("guard:factual_title_cue_missing")
 
         ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
