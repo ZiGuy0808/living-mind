@@ -901,7 +901,10 @@ def stage_train(
         import mlx.core as mx
         import mlx.optimizers as optim
         from mlx_lm.tuner.utils import linear_to_lora_layers
+        from living_mind.brain import enable_training_grad_checkpoint
+        from living_mind.gpu_lease import check_runtime_memory_guard, get_swap_used_mb
 
+        swap_baseline_mb = get_swap_used_mb()
         model, tokenizer = _load_model_and_tokenizer(model_path)
         model.freeze()
         lora_config = {
@@ -911,6 +914,7 @@ def stage_train(
             "keys": _lora_config()["lora_parameters"]["keys"],
         }
         linear_to_lora_layers(model, LORA_LAYERS, lora_config)
+        enable_training_grad_checkpoint(model)
         model.train()
 
         opt = optim.AdamW(learning_rate=lr)
@@ -1043,12 +1047,22 @@ def stage_train(
             mx.eval(model.parameters(), opt.state)
             loss_v = float(loss.item())
             losses.append(loss_v)
+            if (step + 1) % 4 == 0:
+                mx.clear_cache()
+            if (step + 1) % 8 == 0:
+                check_runtime_memory_guard(
+                    swap_baseline_mb=swap_baseline_mb,
+                    max_swap_delta_mb=2500.0,
+                    min_disk_free_gb=2.0,
+                    max_active_gb=44.0,
+                    label=f"train_harness_opcd_v2_step_{step + 1}",
+                )
             if (step + 1) % 20 == 0 or step == 0:
                 if mode == "opcd":
                     kl_v = float(aux[0].item()); sft_v = float(aux[1].item())
-                    print(f"[train] step {step+1}/{steps} loss={loss_v:.4f} kl={kl_v:.4f} sft={sft_v:.4f}")
+                    print(f"[train] step {step+1}/{steps} loss={loss_v:.4f} kl={kl_v:.4f} sft={sft_v:.4f}", flush=True)
                 else:
-                    print(f"[train] step {step+1}/{steps} sft_loss={loss_v:.4f}")
+                    print(f"[train] step {step+1}/{steps} sft_loss={loss_v:.4f}", flush=True)
 
         model.eval()
         pack_info, lora_only = _save_adapter_npz_and_safetensors(model, adapter_dir)

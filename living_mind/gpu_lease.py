@@ -4,6 +4,9 @@ import fcntl
 import gc
 import json
 import os
+import re
+import shutil
+import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +16,123 @@ from .config import DATA_DIR, ensure_dirs
 
 GPU_LEASE_FILE = DATA_DIR / "gpu_lease.lock"
 GPU_STATE_FILE = DATA_DIR / "gpu_lease_state.json"
+
+
+def get_disk_free_gb(path: str = "/") -> float:
+    """Return available disk space in GiB for the given filesystem path."""
+    try:
+        usage = shutil.disk_usage(path)
+        return usage.free / (1024.0 ** 3)
+    except Exception:
+        return 999.0
+
+
+def get_swap_used_mb() -> float:
+    """Return macOS swap used in MiB via sysctl vm.swapusage (0.0 if unavailable)."""
+    try:
+        proc = subprocess.run(
+            ["sysctl", "vm.swapusage"],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+        )
+        m = re.search(r"used\s*=\s*([0-9.]+)M", proc.stdout or "")
+        return float(m.group(1)) if m else 0.0
+    except Exception:
+        return 0.0
+
+
+def get_system_gpu_allocated_gb() -> Optional[float]:
+    """Return system-wide Apple Silicon GPU allocated memory in GiB via ioreg (None if unavailable)."""
+    try:
+        proc = subprocess.run(
+            ["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+        )
+        m = re.search(r'"Alloc system memory"\s*=\s*(\d+)', proc.stdout or "")
+        if m:
+            return int(m.group(1)) / (1024.0 ** 3)
+    except Exception:
+        pass
+    return None
+
+
+def configure_safe_mlx_memory(cache_limit_gb: float = 2.0) -> None:
+    """Cap MLX Metal buffer cache so training/inference never hoards dead unified memory."""
+    try:
+        import mlx.core as mx
+        limit_bytes = int(max(0.25, cache_limit_gb) * (1024 ** 3))
+        if hasattr(mx, "set_cache_limit"):
+            mx.set_cache_limit(limit_bytes)
+        elif hasattr(mx, "metal") and hasattr(mx.metal, "set_cache_limit"):
+            mx.metal.set_cache_limit(limit_bytes)
+    except Exception:
+        pass
+
+
+def wait_for_gpu_memory_clear(max_allocated_gb: float = 6.0, timeout_s: float = 30.0) -> float:
+    """
+    Wait until system GPU allocated memory drops below max_allocated_gb so a newly launched
+    model never overlaps with a previously terminating process releasing 30 GB wired Metal pages.
+    """
+    deadline = time.time() + max(1.0, timeout_s)
+    last_gb = get_system_gpu_allocated_gb()
+    while last_gb is not None and last_gb > max_allocated_gb and time.time() < deadline:
+        print(
+            f"[LM-MEM-GUARD] Waiting for Metal GPU to clear: allocated={last_gb:.2f} GB > {max_allocated_gb:.1f} GB",
+            flush=True,
+        )
+        time.sleep(1.0)
+        last_gb = get_system_gpu_allocated_gb()
+    if last_gb is not None and last_gb > max_allocated_gb:
+        raise RuntimeError(
+            f"[LM-MEM-GUARD] Refusing GPU load: Metal GPU still has {last_gb:.2f} GB allocated "
+            f"(limit {max_allocated_gb:.1f} GB) after {timeout_s:.0f}s — another model may still be loaded."
+        )
+    return float(last_gb or 0.0)
+
+
+def check_runtime_memory_guard(
+    *,
+    swap_baseline_mb: float,
+    max_swap_delta_mb: float = 2500.0,
+    min_disk_free_gb: float = 2.0,
+    max_active_gb: float = 44.0,
+    label: str = "gpu_step",
+) -> dict[str, float]:
+    """Fail-closed runtime memory circuit breaker for training/eval loops."""
+    disk_gb = get_disk_free_gb("/")
+    swap_mb = get_swap_used_mb()
+    swap_delta = max(0.0, swap_mb - swap_baseline_mb)
+    active_gb = 0.0
+    try:
+        import mlx.core as mx
+        if hasattr(mx, "get_active_memory"):
+            active_gb = mx.get_active_memory() / (1024.0 ** 3)
+        elif hasattr(mx, "metal") and hasattr(mx.metal, "get_active_memory"):
+            active_gb = mx.metal.get_active_memory() / (1024.0 ** 3)
+    except Exception:
+        pass
+
+    if disk_gb < min_disk_free_gb:
+        OneModelGPULease.flush_metal_gpu()
+        raise RuntimeError(
+            f"[LM-MEM-GUARD] Aborting {label}: disk free {disk_gb:.2f} GiB < {min_disk_free_gb:.1f} GiB"
+        )
+    if swap_delta > max_swap_delta_mb:
+        OneModelGPULease.flush_metal_gpu()
+        raise RuntimeError(
+            f"[LM-MEM-GUARD] Aborting {label}: swap jumped +{swap_delta:.0f} MiB "
+            f"(baseline={swap_baseline_mb:.0f} -> now={swap_mb:.0f} MiB, limit=+{max_swap_delta_mb:.0f} MiB)"
+        )
+    if active_gb > max_active_gb:
+        OneModelGPULease.flush_metal_gpu()
+        raise RuntimeError(
+            f"[LM-MEM-GUARD] Aborting {label}: MLX active memory {active_gb:.2f} GiB > {max_active_gb:.1f} GiB"
+        )
+    return {"disk_free_gb": disk_gb, "swap_used_mb": swap_mb, "swap_delta_mb": swap_delta, "active_gb": active_gb}
 
 
 class OneModelGPULease:
@@ -84,11 +204,21 @@ class OneModelGPULease:
                         )
                     time.sleep(0.25)
 
+            if os.environ.get("LIVING_MIND_SKIP_MEM_GUARD", "0") != "1":
+                disk_gb = get_disk_free_gb("/")
+                if disk_gb < 2.5:
+                    raise RuntimeError(
+                        f"[LM-MEM-GUARD] Refusing GPU acquire for {role}: disk free {disk_gb:.2f} GiB < 2.5 GiB"
+                    )
+                wait_for_gpu_memory_clear(max_allocated_gb=6.0, timeout_s=30.0)
+                configure_safe_mlx_memory(cache_limit_gb=2.0)
+
             meta = {
                 "holder": role,
                 "model_id": model_id,
                 "pid": os.getpid(),
                 "acquired_at": time.time(),
+                "swap_baseline_mb": get_swap_used_mb(),
             }
             self.state_path.write_text(json.dumps(meta, indent=2))
             yield meta
