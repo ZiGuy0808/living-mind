@@ -152,6 +152,65 @@ def _is_meta_title_question(q: str) -> bool:
     )
 
 
+def split_practice_and_held_out_exam(
+    exam: list[dict[str, Any]],
+    held_out_fraction: float = 0.25,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    Deterministically partition auto-generated exam items into:
+      - practice_exam: used for RLVR missed-item weak-spot drilling
+      - held_out_eval: strictly excluded from RLVR training/weak-spot cards
+    Both halves are deterministic functions of item order/count (no RNG).
+    """
+    items = list(exam)
+    n = len(items)
+    if n == 0:
+        return [], []
+    if n == 1:
+        return items, []
+    frac = max(0.0, min(0.5, float(held_out_fraction)))
+    held_n = int(round(n * frac))
+    held_n = max(1, min(n - 1, held_n))
+    held_indices: set[int] = set()
+    for j in range(1, held_n + 1):
+        idx = (j * n) // (held_n + 1)
+        while idx in held_indices or idx <= 0 or idx >= n:
+            idx = (idx + 1) % n
+        held_indices.add(idx)
+    held_out = [it for i, it in enumerate(items) if i in held_indices]
+    practice = [it for i, it in enumerate(items) if i not in held_indices]
+    return practice, held_out
+
+
+def _chunk_text(text: str, max_chars: Optional[int]) -> list[str]:
+    """Split chapter text into clean, gap-free chunks when an explicit cap is configured."""
+    if not text:
+        return [""]
+    if not max_chars or max_chars <= 0 or len(text) <= max_chars:
+        return [text]
+    chunks: list[str] = []
+    n = len(text)
+    start = 0
+    while start < n:
+        end = min(n, start + max_chars)
+        if end < n:
+            # Prefer paragraph/sentence boundaries while guaranteeing forward progress.
+            split = text.rfind("\n\n", start + max_chars // 2, end)
+            if split == -1:
+                split = max(
+                    text.rfind("\n", start + max_chars // 2, end),
+                    text.rfind(". ", start + max_chars // 2, end),
+                    text.rfind(" ", start + max_chars // 2, end),
+                )
+            if split > start:
+                end = split + 1
+        chunk = text[start:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        start = end
+    return chunks or [""]
+
+
 def _filter_answer_facts(question: str, ground_truth: str, required_facts: list[str]) -> list[str]:
     """
     Keep required_facts that actually appear in the ground-truth answer,
@@ -640,6 +699,8 @@ class StudyEngine:
         book_title: str,
         chapters: list[dict[str, Any]],
         job: StudyJob,
+        max_chapters: Optional[int] = None,
+        max_chars_per_chapter: Optional[int] = None,
     ) -> list[dict[str, Any]]:
         """
         Allen-Zhu Knowledge-Extractable Synthetic Data (Focal Rewriting + Bidirectional QA):
@@ -647,16 +708,24 @@ class StudyEngine:
         - Explicit full entity names (zero ambiguous pronouns)
         - Bidirectional A->B and B->A pairs to defeat the Reversal Curse
         - Preserves exact chapter_text for Top-K Context Distillation Teacher!
+        - Full-book coverage by default (no silent 24-chapter subsample / 3,400-char cut);
+          optional explicit max_chapters / max_chars_per_chapter caps chunk cleanly instead.
         """
         cards: list[dict[str, Any]] = []
 
-        target_chapters = chapters
-        if len(chapters) > 24:
-            step = len(chapters) / 24
-            target_chapters = [chapters[int(i * step)] for i in range(24)]
+        target_chapters = list(chapters)
+        if max_chapters is not None and max_chapters > 0 and len(target_chapters) > max_chapters:
+            step = len(target_chapters) / max_chapters
+            target_chapters = [target_chapters[int(i * step)] for i in range(max_chapters)]
 
-        for idx, ch in enumerate(target_chapters):
-            ch_text = "\n\n".join(p["text"] for p in ch["passages"])[:3400]
+        # Build clean (chapter, chunk) work units covering every selected chapter's full text.
+        units: list[tuple[dict[str, Any], str]] = []
+        for ch in target_chapters:
+            full_ch_text = "\n\n".join(p["text"] for p in ch["passages"])
+            for chunk in _chunk_text(full_ch_text, max_chars_per_chapter):
+                units.append((ch, chunk))
+
+        for idx, (ch, ch_text) in enumerate(units):
             prompt = (
                 f"You are creating crisp, atomic single-fact study cards for '{book_title}', {ch['title']}.\n\n"
                 f"TEXT:\n{ch_text}\n\n"
@@ -796,47 +865,66 @@ class StudyEngine:
                 para_added += 1
 
             job.log(
-                f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(target_chapters)} ({ch['title']}): "
+                f"SEAL Focal-Rewrite Ch.{idx + 1}/{len(units)} ({ch['title']}): "
                 f"{added} atomic-fwd + {rev_added} atomic-rev + {tail_added} tail + {contrast_added} multi-verb + {para_added} verbatim."
             )
             if first_sample:
                 job.log(f"      sample card -> Q: {first_sample[0][:95]} | A: {first_sample[1][:115]}")
 
         # Pass F (Positive-Only Book Chronology & Entity Directory — locks exact Year->Event and Person->Role cleanly, ZERO pink elephants!):
+        # Chunk the digest across ALL selected chapters so no chapter is silently dropped from the directory pass.
         if len(target_chapters) >= 2:
-            digest_lines = []
-            for ch in target_chapters[:12]:
-                ch_snip = " ".join(p["text"] for p in ch["passages"])[:650].replace("\n", " ")
-                digest_lines.append(f"- {ch['title']}: {ch_snip}")
-            book_digest = "\n".join(digest_lines)
-            xch_prompt = (
-                f"Below is a chapter-by-chapter digest of '{book_title}'.\n\n"
-                f"{book_digest[:4500]}\n\n"
-                f"Write 6 crisp, POSITIVE-ONLY directory/timeline Q&A cards summarizing exact facts across '{book_title}':\n"
-                f"1. Complete chronological timeline of every exact year/date and who acted in that year.\n"
-                f"2. Complete directory of every named person and their exact creation, discovery, or role.\n"
-                f"3. Complete directory of every named place/region/structure and its exact function.\n"
-                f"4. Complete directory of every named artifact, currency, substance/material, and exact number.\n"
-                f"5-6. Two short atomic single-fact Q&As for the two most distinctive laws/punishments or discoveries.\n"
-                f"STRICT RULE: POSITIVE FACTS ONLY — NEVER write 'not X' or 'was it X or Y' negative questions!\n"
-                f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
-            )
-            x_res = self.brain.generate_text(
-                messages=[
-                    {"role": "system", "content": "Output valid JSON array only. No commentary."},
-                    {"role": "user", "content": xch_prompt},
-                ],
-                lobe_weights={},
-                max_tokens=1800,
-                temp=0.2,
-            )
+            digest_batches: list[str] = []
+            current_lines: list[str] = []
+            current_len = 0
+            for ch in target_chapters:
+                ch_snip = " ".join(p["text"] for p in ch["passages"]).replace("\n", " ")
+                if max_chars_per_chapter is not None and max_chars_per_chapter > 0:
+                    snip_cap = min(650, max(120, max_chars_per_chapter))
+                else:
+                    snip_cap = 650
+                line = f"- {ch['title']}: {ch_snip[:snip_cap]}"
+                # Keep every batch prompt comfortably inside the 4500-char digest window.
+                if current_lines and current_len + len(line) + 1 > 4500:
+                    digest_batches.append("\n".join(current_lines))
+                    current_lines = []
+                    current_len = 0
+                if len(line) > 4500:
+                    line = line[:4500]
+                current_lines.append(line)
+                current_len += len(line) + 1
+            if current_lines:
+                digest_batches.append("\n".join(current_lines))
+
             xch_added = 0
-            for xr in _extract_json_array(x_res["text"])[:6]:
-                xq = _clean_note_text(str(xr.get("q") or xr.get("question") or ""))
-                xa = _clean_note_text(str(xr.get("a") or xr.get("answer") or ""))
-                if xq and xa and not _is_meta_title_question(xq):
-                    cards.append({"q": xq, "a": xa, "context": book_digest[:1600], "is_replay": False})
-                    xch_added += 1
+            for book_digest in digest_batches:
+                xch_prompt = (
+                    f"Below is a chapter-by-chapter digest of '{book_title}'.\n\n"
+                    f"{book_digest}\n\n"
+                    f"Write 6 crisp, POSITIVE-ONLY directory/timeline Q&A cards summarizing exact facts across '{book_title}':\n"
+                    f"1. Complete chronological timeline of every exact year/date and who acted in that year.\n"
+                    f"2. Complete directory of every named person and their exact creation, discovery, or role.\n"
+                    f"3. Complete directory of every named place/region/structure and its exact function.\n"
+                    f"4. Complete directory of every named artifact, currency, substance/material, and exact number.\n"
+                    f"5-6. Two short atomic single-fact Q&As for the two most distinctive laws/punishments or discoveries.\n"
+                    f"STRICT RULE: POSITIVE FACTS ONLY — NEVER write 'not X' or 'was it X or Y' negative questions!\n"
+                    f'Return ONLY a valid JSON array of objects with keys "q" and "a".'
+                )
+                x_res = self.brain.generate_text(
+                    messages=[
+                        {"role": "system", "content": "Output valid JSON array only. No commentary."},
+                        {"role": "user", "content": xch_prompt},
+                    ],
+                    lobe_weights={},
+                    max_tokens=1800,
+                    temp=0.2,
+                )
+                for xr in _extract_json_array(x_res["text"])[:6]:
+                    xq = _clean_note_text(str(xr.get("q") or xr.get("question") or ""))
+                    xa = _clean_note_text(str(xr.get("a") or xr.get("answer") or ""))
+                    if xq and xa and not _is_meta_title_question(xq):
+                        cards.append({"q": xq, "a": xa, "context": book_digest[:1600], "is_replay": False})
+                        xch_added += 1
             job.log(f"SEAL Positive Book Directory & Timeline: added {xch_added} book-wide directory cards.")
 
         # Mix diverse open-domain replay anchors (~20% ratio, sampled across 38 distinct items)
@@ -858,15 +946,23 @@ class StudyEngine:
         missed_items: list[dict[str, Any]],
         passed_items: list[dict[str, Any]],
         job: StudyJob,
+        held_out_ids: Optional[set[int]] = None,
     ) -> list[dict[str, Any]]:
         """
         RLVR + Focal Rewriting Weak-Spot Remediation:
         Writes 3 differently phrased (forward + reverse + paraphrase) corrective cards
         ONLY for missed items, anchored in their exact source chapter for Context Distillation!
+        Items whose IDs are in `held_out_ids` are strictly excluded so RLVR NEVER trains on
+        held-out evaluation questions.
         """
         cards: list[dict[str, Any]] = []
+        excluded = set(held_out_ids or ())
+        missed_items = [m for m in missed_items if m.get("id") not in excluded]
+        passed_items = [p for p in passed_items if p.get("id") not in excluded]
         for miss in missed_items:
             src = exam_by_id[miss["id"]]
+            if src.get("id") in excluded:
+                continue
             prompt = (
                 f"In a closed-book test on '{book_title}', your weights missed these exact facts: {', '.join(miss['missed'])}.\n"
                 f"Question: {miss['question']}\n"
@@ -897,6 +993,8 @@ class StudyEngine:
         # Keep passed items anchored too so fixing misses never regresses passed questions!
         for p in passed_items:
             src = exam_by_id[p["id"]]
+            if src.get("id") in excluded:
+                continue
             cards.append({"q": src["question"], "a": src["answer"], "context": src["source_text"], "is_replay": False})
 
         job.log(f"RLVR Weak-Spot Generator wrote {len(cards)} focal corrective cards for {len(missed_items)} missed items.")
@@ -1170,22 +1268,35 @@ class StudyEngine:
         if not chapters:
             raise ValueError("Book has no chapters to study.")
 
-        # Phase 1: Exam Bank
+        # Phase 1: Exam Bank (deterministically split into RLVR practice vs strict held-out eval)
         job.phase = "1/5 · Building Verifiable Exam Bank"
         job.progress_pct = 10
         exam = self._generate_exam_bank(job.book_title, chapters, cfg.exam_questions, job)
+        practice_exam, held_out_eval = split_practice_and_held_out_exam(exam)
+        eval_exam = held_out_eval if held_out_eval else practice_exam
+        held_out_ids = {e["id"] for e in held_out_eval}
         exam_by_id = {e["id"]: e for e in exam}
+        job.log(
+            f"Exam split: {len(practice_exam)} practice item(s) for RLVR drilling, "
+            f"{len(held_out_eval)} strict held-out eval item(s) excluded from weak-spot training."
+        )
 
-        # Phase 2: Closed-Book Pre-Test (Raw Base Model, 0% RAG)
+        # Phase 2: Closed-Book Pre-Test (Raw Base Model, 0% RAG) on held-out eval set
         job.phase = "2/5 · Closed-Book Pre-Test (Base Weights Only)"
         job.progress_pct = 24
-        pre_res = self._run_closed_book_exam(exam, lobe_weights={}, label="Pre-Test (Base)", job=job)
+        pre_res = self._run_closed_book_exam(eval_exam, lobe_weights={}, label="Pre-Test (Base)", job=job)
         job.mastery_pre = pre_res["pass_rate"]
 
         # Phase 3: Allen-Zhu Focal Rewriting + Bidirectional SEAL Self-Study Notes
         job.phase = "3/5 · SEAL Focal Rewriting (Dense Multi-Angle Notes)"
         job.progress_pct = 42
-        study_cards = self._generate_seal_study_notes(job.book_title, chapters, job)
+        study_cards = self._generate_seal_study_notes(
+            job.book_title,
+            chapters,
+            job,
+            max_chapters=getattr(cfg, "max_chapters", None),
+            max_chars_per_chapter=getattr(cfg, "max_chars_per_chapter", None),
+        )
 
         # Phase 4: Isolated DiSC Top-K Context Distillation + LoRA+ Training
         job.phase = "4/5 · DiSC Context Distillation into Isolated Lobe"
@@ -1205,8 +1316,11 @@ class StudyEngine:
         # Phase 5: RLVR Closed-Book Self-Quiz & Context-Distilled Weak-Spot Loop
         job.phase = "5/5 · RLVR Closed-Book Exam & Weak-Spot Loop"
         job.progress_pct = 75
+        practice_res = self._run_closed_book_exam(
+            practice_exam, lobe_weights={job.book_id: 1.0}, label="After DiSC+SEAL (Practice)", job=job
+        )
         cur_res = self._run_closed_book_exam(
-            exam, lobe_weights={job.book_id: 1.0}, label="After DiSC+SEAL", job=job
+            eval_exam, lobe_weights={job.book_id: 1.0}, label="After DiSC+SEAL (Held-Out)", job=job
         )
 
         adapter_file = LOBES_DIR / job.book_id / "adapters" / "adapters.safetensors"
@@ -1220,15 +1334,21 @@ class StudyEngine:
             if cur_res["pass_rate"] >= cfg.mastery_target:
                 job.log(f"Mastery target ({int(cfg.mastery_target * 100)}%) reached! Stopping RLVR early.")
                 break
-            missed = [it for it in cur_res["items"] if not it["passed"]]
-            passed = [it for it in cur_res["items"] if it["passed"]]
+            missed = [
+                it for it in practice_res["items"]
+                if not it["passed"] and it["id"] not in held_out_ids
+            ]
+            passed = [
+                it for it in practice_res["items"]
+                if it["passed"] and it["id"] not in held_out_ids
+            ]
             if not missed:
                 break
 
             job.phase = f"5/5 · RLVR Round {rl_round}/{cfg.max_rl_rounds} (Fixing {len(missed)} Weak Spots)"
             job.progress_pct = min(94, 75 + rl_round * 7)
             corrective_cards = self._generate_targeted_weak_spot_notes(
-                job.book_title, exam_by_id, missed, passed, job
+                job.book_title, exam_by_id, missed, passed, job, held_out_ids=held_out_ids
             )
             # Oversample ONLY missed-item corrective cards (4x) mixed with a 55-card stratified replay sample
             # of study_cards so every missed fact gets guaranteed updates without spiking loss or forgetting!
@@ -1249,10 +1369,16 @@ class StudyEngine:
                 job=job,
                 teacher_cache=teacher_cache,
             )
-            cur_res = self._run_closed_book_exam(
-                exam,
+            practice_res = self._run_closed_book_exam(
+                practice_exam,
                 lobe_weights={job.book_id: 1.0},
-                label=f"After RLVR Round {rl_round}",
+                label=f"After RLVR Round {rl_round} (Practice)",
+                job=job,
+            )
+            cur_res = self._run_closed_book_exam(
+                eval_exam,
+                lobe_weights={job.book_id: 1.0},
+                label=f"After RLVR Round {rl_round} (Held-Out)",
                 job=job,
             )
             cand_score = (cur_res["pass_rate"], cur_res["avg_recall"])

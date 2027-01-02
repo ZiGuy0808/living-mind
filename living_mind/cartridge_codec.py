@@ -318,10 +318,16 @@ def merge_cartridges_knots_ties_fast(
     """
     import mlx.core as mx
 
-    # Group keys by projection prefix (`...proj` having `.lora_a` and `.lora_b`)
-    first_tensors = loaded_items[0][2]
+    # Group keys by projection prefix (`...proj` having `.lora_a` and `.lora_b`).
+    # Iterate over the UNION of LoRA keys across ALL loaded adapters (not only loaded_items[0])
+    # so merging a 16-layer adapter with a 24-layer adapter never silently drops layers 16-23.
     proj_prefixes = sorted(
-        {k[: -len(".lora_a")] for k in first_tensors.keys() if k.endswith(".lora_a")}
+        {
+            k[: -len(".lora_a")]
+            for _, _, tensors, _ in loaded_items
+            for k in tensors.keys()
+            if k.endswith(".lora_a")
+        }
     )
 
     merged_weights: list[tuple[str, Any]] = []

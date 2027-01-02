@@ -136,6 +136,55 @@ def clean_model_output(text: str, keep_thinking: bool = False) -> str:
     return text.strip()
 
 
+def _load_adapter_weights_strict(
+    model: nn.Module,
+    weights: list[tuple[str, Any]] | dict[str, Any],
+    *,
+    source: str = "adapter",
+) -> int:
+    """
+    Load adapter tensors while refusing to silently fall back to the frozen base model.
+    Verifies that at least one adapter key actually matches a model parameter key; if 0 match,
+    raises a clear RuntimeError describing the base-model / adapter layer-prefix mismatch.
+    """
+    items = list(weights.items()) if isinstance(weights, dict) else list(weights)
+    if not items:
+        return 0
+    model_keys = {k for k, _ in tree_flatten(model.parameters())}
+    matched = sum(1 for k, _ in items if k in model_keys)
+    if matched == 0:
+        adapter_sample = [k for k, _ in items[:3]]
+        model_sample = sorted(model_keys)[:3]
+        raise RuntimeError(
+            f"{source}: 0/{len(items)} adapter tensor keys matched model parameter keys. "
+            f"This usually means a base-model / adapter layer-prefix mismatch "
+            f"(adapter keys e.g. {adapter_sample}, model keys e.g. {model_sample}). "
+            f"Refusing to silently run the frozen base model."
+        )
+    model.load_weights(items, strict=False)
+    return matched
+
+
+def _looks_incomplete_output(text: str) -> bool:
+    """Heuristic for a generation that was cut off mid-structure (tool call, JSON, code, clause)."""
+    tail = text.rsplit("</think>", 1)[-1].strip()
+    if not tail:
+        return True
+    if tail.count("<tool_call>") > tail.count("</tool_call>"):
+        return True
+    if tail.count("<function=") > tail.count("</function>"):
+        return True
+    if tail.count("{") > tail.count("}") or tail.count("[") > tail.count("]"):
+        return True
+    if tail.count("(") > tail.count(")"):
+        return True
+    if tail.count("```") % 2 == 1:
+        return True
+    if tail.endswith((",", ":", ";", "-", "=", "(", "{", "[", "<")):
+        return True
+    return False
+
+
 class LivingBrain:
     """
     Apple Silicon MLX Core with:
@@ -254,7 +303,9 @@ class LivingBrain:
                             use_dora=(cfg.get("fine_tune_type", "lora") == "dora"),
                         )
                         tensors = load_cartridge_tensors(adapter_dir, dtype=mx.bfloat16)
-                        model.load_weights(list(tensors.items()), strict=False)
+                        _load_adapter_weights_strict(
+                            model, list(tensors.items()), source=f"single-lobe INT8 adapter '{bid}'"
+                        )
                     else:
                         load_adapters(model, str(adapter_dir))
                     model.eval()
@@ -301,7 +352,7 @@ class LivingBrain:
                 )
                 lora_params["rank"] = used_rank
                 linear_to_lora_layers(model, num_layers, lora_params, use_dora=False)
-                model.load_weights(mixed_weights, strict=False)
+                _load_adapter_weights_strict(model, mixed_weights, source="multi-lobe TSV-M merged adapters")
                 model.eval()
                 mx.eval(model.parameters())
                 self._active_signature = sig
@@ -363,7 +414,7 @@ class LivingBrain:
                     arr = ref_arr
                 mixed_weights.append((key, arr))
 
-            model.load_weights(mixed_weights, strict=False)
+            _load_adapter_weights_strict(model, mixed_weights, source="multi-lobe rank-stack merged adapters")
             model.eval()
             mx.eval(model.parameters())
             self._active_signature = sig
@@ -421,8 +472,34 @@ class LivingBrain:
                     )
                     raw_out = part1 + "\n</think>\n" + part2
                 else:
-                    # Already closed </think>; if final tag looks cut off near cap, let it finish briefly
-                    raw_out = part1
+                    # Thought already closed inside part1. If part1 hit/nearly hit the think cap or
+                    # was cut off mid-output, continue generating the remaining answer budget cleanly
+                    # instead of returning a truncated answer and throwing away max_tokens - max_think_tokens!
+                    try:
+                        used_toks = len(tokenizer.encode(part1)) if part1 else 0
+                    except Exception:
+                        used_toks = max(1, len(part1) // 4) if part1 else 0
+                    near_cap = used_toks >= max(1, int(max_think_tokens * 0.8))
+                    if near_cap:
+                        # part1 consumed the think budget; resume with the remaining max_tokens - max_think_tokens
+                        remaining_budget = max(64, max_tokens - max_think_tokens)
+                    elif _looks_incomplete_output(part1):
+                        remaining_budget = max(64, max_tokens - max(1, used_toks))
+                    else:
+                        remaining_budget = 0
+                    if remaining_budget > 0:
+                        part2 = generate(
+                            model,
+                            tokenizer,
+                            prompt=prompt + part1,
+                            max_tokens=remaining_budget,
+                            sampler=sampler,
+                            logits_processors=logits_processors,
+                            verbose=False,
+                        )
+                        raw_out = part1 + part2
+                    else:
+                        raw_out = part1
             else:
                 raw_out = generate(
                     model,
@@ -434,7 +511,7 @@ class LivingBrain:
                     verbose=False,
                 )
             elapsed = max(time.perf_counter() - t0, 1e-4)
-            text = clean_model_output(raw_out, keep_thinking=(enable_thinking or not strip_thinking))
+            text = clean_model_output(raw_out, keep_thinking=not strip_thinking)
             approx_toks = len(tokenizer.encode(raw_out)) if raw_out else 0
             return {
                 "text": text,
