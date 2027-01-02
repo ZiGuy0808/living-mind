@@ -346,7 +346,7 @@ def test_split_practice_and_held_out_is_deterministic_disjoint_and_complete():
     assert set(p_ids).isdisjoint(set(h_ids))
     assert set(p_ids) | set(h_ids) == {x["id"] for x in exam}
     assert p_ids and h_ids
-    assert h_ids == [4, 7, 10]
+    assert h_ids == [2, 5, 8]
 
 
 def test_targeted_weak_spot_notes_excludes_held_out_items():

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -69,16 +70,25 @@ def extract_boxed(text: str) -> str:
     return "".join(buf).strip()
 
 
-def extract_mcq_letter_with_meta(text: str, num_options: int = 10) -> tuple[str, bool]:
-    """Extract an MCQ letter and flag whether a non-\\boxed{} fallback was used."""
+def extract_mcq_letter_with_meta(
+    text: str,
+    num_options: int = 10,
+    *,
+    allow_ambiguous_tail: bool = False,
+) -> tuple[str, bool, bool]:
+    """Extract an MCQ letter and flag whether a non-\\boxed{} fallback was used.
+
+    Returns (letter, box_fallback, ambiguous_fallback).
+    The ambiguous last-letter-in-tail fallback is disabled by default to avoid silently grading stray letters.
+    """
     valid = set(LETTERS[:num_options])
     boxed = extract_boxed(text)
     if boxed:
         m = re.search(r"\b([A-J])\b", boxed.upper())
         if m and m.group(1) in valid:
-            return m.group(1), False
+            return m.group(1), False, False
         if boxed.upper().strip("() .") in valid:
-            return boxed.upper().strip("() ."), False
+            return boxed.upper().strip("() ."), False, False
     box_fallback = True
     for pat in (
         r"(?:final\s+answer|answer|correct\s+option|option)\s*(?:is|:)\s*\(?([A-J])\)?\b",
@@ -87,18 +97,26 @@ def extract_mcq_letter_with_meta(text: str, num_options: int = 10) -> tuple[str,
     ):
         ms = re.findall(pat, text, re.IGNORECASE)
         if ms and ms[-1].upper() in valid:
-            return ms[-1].upper(), box_fallback
-    # Last resort: last standalone valid letter in last 120 chars
+            return ms[-1].upper(), box_fallback, False
+    # Last resort: last standalone valid letter in last 120 chars (ambiguous; off by default)
     tail = text[-120:]
     ms = re.findall(r"\b([A-J])\b", tail)
     for c in reversed(ms):
         if c in valid:
-            return c, box_fallback
-    return "", False
+            if allow_ambiguous_tail:
+                return c, box_fallback, True
+            print(
+                f"[LM-MCQ-GUARD] ambiguous tail-letter fallback suppressed (candidate={c}, allow_ambiguous_tail=False)",
+                flush=True,
+            )
+            return "", box_fallback, True
+    return "", False, False
 
 
-def extract_mcq_letter(text: str, num_options: int = 10) -> str:
-    letter, _ = extract_mcq_letter_with_meta(text, num_options=num_options)
+def extract_mcq_letter(text: str, num_options: int = 10, *, allow_ambiguous_tail: bool = False) -> str:
+    letter, _, _ = extract_mcq_letter_with_meta(
+        text, num_options=num_options, allow_ambiguous_tail=allow_ambiguous_tail
+    )
     return letter
 
 
@@ -134,8 +152,7 @@ def grade_math_answer_with_meta(pred_text: str, truth: str) -> tuple[bool, str, 
         m = re.findall(r"(?:final\s+answer|answer)\s*(?:is|:)\s*([^\n]+)", pred_text, re.IGNORECASE)
         lines = [ln.strip() for ln in pred_text.strip().splitlines() if ln.strip()]
         pred = m[-1].strip().rstrip(".") if m else (lines[-1][:80] if lines else "")
-    if not pred.strip():
-        box_fallback = False
+    # Keep box_fallback=True whenever \boxed{} was missing, even if fallback extraction is empty.
     pred = pred.strip().rstrip(".")
     t_raw = truth.strip().rstrip(".")
 
@@ -171,15 +188,24 @@ def run_python_sandbox(code: str, timeout_s: float = 4.0) -> tuple[bool, str]:
     """Isolated subprocess Python+SymPy sandbox (zero network, hard timeout, clean stdout/stderr)."""
     if not code.strip():
         return False, ""
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
-        tf.write("import math, fractions, itertools\nimport sympy as sp\n" + code)
-        tpath = Path(tf.name)
+    tf = tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8")
+    tpath = Path(tf.name)
     try:
+        tf.write("import math, fractions, itertools\nimport sympy as sp\n" + code)
+        tf.close()
+        clean_env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": os.environ.get("HOME", str(Path.home())),
+            "TMPDIR": os.environ.get("TMPDIR", tempfile.gettempdir()),
+            "PYTHONNOUSERSITE": "1",
+            "PYTHONIOENCODING": "utf-8",
+        }
         proc = subprocess.run(
             [sys.executable, str(tpath)],
             capture_output=True,
             text=True,
             timeout=timeout_s,
+            env=clean_env,
         )
         out = (proc.stdout or "").strip()
         err = (proc.stderr or "").strip()
@@ -191,6 +217,10 @@ def run_python_sandbox(code: str, timeout_s: float = 4.0) -> tuple[bool, str]:
     except Exception as e:
         return False, str(e)
     finally:
+        try:
+            tf.close()
+        except Exception:
+            pass
         tpath.unlink(missing_ok=True)
 
 
@@ -225,6 +255,7 @@ def evaluate_academic_subject(
     truncated_count = 0
     think_chopped_count = 0
     box_fallback_count = 0
+    ambiguous_fallback_count = 0
     rows = []
     t0 = time.perf_counter()
 
@@ -241,6 +272,7 @@ def evaluate_academic_subject(
                 )
 
         gen_outs: list[dict[str, Any]] = []
+        selected_pass = "out1"
         if use_python_sandbox:
             sys_p = ACADEMIC_PYTHON_MATH_SYS if is_math else ACADEMIC_PYTHON_MCQ_SYS
             out1 = brain.generate_text(
@@ -259,7 +291,7 @@ def evaluate_academic_subject(
                 p_ok, p_out = run_python_sandbox(py_blocks[-1])
                 if p_ok:
                     py_ok_cnt += 1
-                # Second concise confirmation turn with verified Python/SymPy output!
+                # Second concise confirmation turn with verified Python/SymPy output.
                 out2 = brain.generate_text(
                     messages=[
                         {"role": "system", "content": ACADEMIC_MATH_SYS if is_math else ACADEMIC_MCQ_SYS},
@@ -267,16 +299,38 @@ def evaluate_academic_subject(
                         {"role": "assistant", "content": txt[:900]},
                         {
                             "role": "user",
-                            "content": f"Python+SymPy sandbox {'STDOUT' if p_ok else 'ERROR'}:\n{p_out}\n\nNow state the exact final answer as `Final Answer: \\boxed{{...}}`.",
+                            "content": (
+                                f"Python+SymPy sandbox {'STDOUT' if p_ok else 'ERROR'}:\n{p_out}\n\n"
+                                "Now state the exact final answer as `Final Answer: \\boxed{...}`."
+                            ),
                         },
                     ],
                     lobe_weights=lw,
-                    max_tokens=180,
+                    max_tokens=320,
                     temp=0.05,
                     enable_thinking=False,
                 )
                 gen_outs.append(out2)
-                txt = out2["text"]
+                out2_txt = out2.get("text", "") if isinstance(out2, dict) else str(out2)
+                out2_truncated = bool(
+                    isinstance(out2, dict)
+                    and (out2.get("hit_max_tokens") or out2.get("truncation_reason") or out2.get("think_chopped") or out2.get("unclosed_think"))
+                )
+                if is_math:
+                    _ok2, pred2, _bf2 = grade_math_answer_with_meta(out2_txt, item["answer"])
+                    out2_parseable = bool(pred2 and str(pred2).strip())
+                else:
+                    pred2, _bf2, _amb2 = extract_mcq_letter_with_meta(out2_txt, len(item["options"]))
+                    out2_parseable = bool(pred2 and str(pred2).strip())
+                if out2_parseable and not (out2_truncated and not str(pred2).strip()):
+                    txt = out2_txt
+                    selected_pass = "out2"
+                else:
+                    selected_pass = "out1_fallback"
+                    print(
+                        f"[LM-EVAL-GUARD] {label} item={item.get('id')} kept out1 (out2_parseable={out2_parseable}, out2_truncated={out2_truncated})",
+                        flush=True,
+                    )
         else:
             sys_p = ACADEMIC_MATH_SYS if is_math else ACADEMIC_MCQ_SYS
             out1 = brain.generate_text(
@@ -304,14 +358,21 @@ def evaluate_academic_subject(
             if reason and item_truncation_reason is None:
                 item_truncation_reason = str(reason)
 
+        ambiguous_fallback = False
         if is_math:
             ok, pred, box_fallback = grade_math_answer_with_meta(txt, item["answer"])
         else:
-            pred, box_fallback = extract_mcq_letter_with_meta(txt, len(item["options"]))
+            pred, box_fallback, ambiguous_fallback = extract_mcq_letter_with_meta(txt, len(item["options"]))
             ok = (pred == item["answer"])
 
         if box_fallback:
             box_fallback_count += 1
+        if ambiguous_fallback:
+            ambiguous_fallback_count += 1
+            print(
+                f"[LM-MCQ-GUARD] {label} item={item.get('id')} ambiguous_fallback=True (no silent tail-letter grading)",
+                flush=True,
+            )
         if item_truncated:
             truncated_count += 1
         if item_think_chopped:
@@ -328,6 +389,8 @@ def evaluate_academic_subject(
                 "pred": pred,
                 "ok": ok,
                 "box_fallback": bool(box_fallback),
+                "ambiguous_fallback": bool(ambiguous_fallback),
+                "selected_pass": selected_pass,
                 "truncated": bool(item_truncated),
                 "think_chopped": bool(item_think_chopped),
                 "truncation_reason": item_truncation_reason,
@@ -396,6 +459,7 @@ def evaluate_academic_subject(
         "think_chopped_count": think_chopped_count,
         "think_chopped_rate": think_chopped_rate,
         "box_fallback_count": box_fallback_count,
+        "ambiguous_fallback_count": ambiguous_fallback_count,
         "confound_warning": confound_warning,
         "python_runs": py_used,
         "python_ok": py_ok_cnt,

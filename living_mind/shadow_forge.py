@@ -653,7 +653,10 @@ def _tokenize_keep_prompt(
     user_prompt: str,
     assistant_answer: str,
     max_seq_length: int,
-) -> tuple[list[int], int]:
+    *,
+    return_truncated: bool = False,
+    log_truncation: bool = False,
+) -> tuple[list[int], int] | tuple[list[int], int, bool]:
     """Always preserve full system+user prompt + <think> + <tool_call>; trim only tail if over budget."""
     prompt_str = format_chat_prompt(
         tokenizer,
@@ -669,9 +672,20 @@ def _tokenize_keep_prompt(
     if eos_id is not None and (not ans_ids or ans_ids[-1] != eos_id):
         ans_ids = ans_ids + [eos_id]
     max_ans = max(64, max_seq_length - len(prompt_ids))
+    truncated = False
     if len(ans_ids) > max_ans:
         ans_ids = ans_ids[:max_ans]
-    return prompt_ids + ans_ids, len(prompt_ids)
+        truncated = True
+        if log_truncation:
+            print(
+                f"[LM-TRAIN-TRUNC] truncated training answer tail at max_seq_length={max_seq_length} "
+                f"(prompt={len(prompt_ids)} kept_ans={len(ans_ids)})",
+                flush=True,
+            )
+    out = (prompt_ids + ans_ids, len(prompt_ids))
+    if return_truncated:
+        return out[0], out[1], truncated
+    return out
 
 
 def _project_hidden(model: nn.Module, h: mx.array) -> mx.array:
@@ -959,7 +973,9 @@ def _split_pass_orpo_step(
 
     loss_val, g_c = nn.value_and_grad(model, chosen_orpo_fn)(model)
     mx.eval(loss_val, g_c, *exact_lp_c_box)
-    lp_c_exact = min(float(exact_lp_c_box[0].item()), -1e-5) if exact_lp_c_box else min(-float(loss_val.item()), -1e-5)
+    if not exact_lp_c_box:
+        raise RuntimeError("ORPO invariant violated: exact_lp_c_box is empty; refusing to substitute fake logprob.")
+    lp_c_exact = min(float(exact_lp_c_box[0].item()), -1e-5)
     mx.clear_cache()
 
     # Exact rejected gradient weight w_r = lambda_or * sigmoid(-delta) / (1 - exp(lp_r))
@@ -1119,10 +1135,14 @@ class ShadowBuildForge:
                 # 2) Atomic Reusable Game-Craft Lessons (SFT)
                 # 3) Diverse General Replay Anchors (SFT — prevents forgetting general skills)
                 dataset: list[dict[str, Any]] = []
+                truncation_count = 0
                 for p in pref_pairs:
-                    c_ids, c_off = _tokenize_keep_prompt(
-                        tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], p["chosen"], cfg.max_seq_length
+                    c_ids, c_off, c_trunc = _tokenize_keep_prompt(
+                        tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], p["chosen"], cfg.max_seq_length, return_truncated=True
                     )
+                    if c_trunc:
+                        truncation_count += 1
+                        print(f"[LM-TRAIN-TRUNC] shadow_forge chosen truncated for {p['task_id']} (max_seq_length={cfg.max_seq_length})", flush=True)
                     # Guarantee closing </tool_call> + EOS were NOT truncated on Chosen!
                     if tokenizer.eos_token_id is not None and c_ids[-1] != tokenizer.eos_token_id:
                         log(f"  [WARN] Skipped truncated Chosen pair for {p['task_id']} ({len(c_ids)} toks)")
@@ -1130,9 +1150,12 @@ class ShadowBuildForge:
                     # True Masked-Prefix ORPO: keep full valid conditioning from token 0 (up to 1,280 toks),
                     # and mask out any shared valid `<tool_call>` + `<!DOCTYPE html>` header from `r_loss_off`!
                     rej_text = p["rejected"]
-                    r_ids, r_off = _tokenize_keep_prompt(
-                        tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], rej_text, 1280
+                    r_ids, r_off, r_trunc = _tokenize_keep_prompt(
+                        tokenizer, AGENT_GAME_SYSTEM_PROMPT, p["prompt"], rej_text, 1280, return_truncated=True
                     )
+                    if r_trunc:
+                        truncation_count += 1
+                        print(f"[LM-TRAIN-TRUNC] shadow_forge rejected truncated for {p['task_id']} (max_seq_length=1280)", flush=True)
                     r_loss_off = r_off
                     hdr_m = re.search(r"<script[^>]*>", rej_text, re.IGNORECASE)
                     if hdr_m and "<tool_call" in rej_text[: hdr_m.start()].lower():
@@ -1151,6 +1174,9 @@ class ShadowBuildForge:
                                 "rejected_off": r_loss_off,
                             }
                         )
+
+                if truncation_count:
+                    print(f"[LM-TRAIN-TRUNC] shadow_forge total truncated training examples: {truncation_count}", flush=True)
 
                 for card in lesson_cards:
                     c_ids, c_off = _tokenize_chat_example(

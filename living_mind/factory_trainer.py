@@ -186,52 +186,54 @@ def train_int8_cartridge(
 
             # Tokenize SFT items (strictly EOS-safe: drop truncated mid-thought examples!)
             sft_toks: list[tuple[list[int], int]] = []
+            trunc_count = 0
             for q, a in sft_pairs:
-                c_ids, c_off = _tokenize_keep_prompt(tokenizer, sys_prompt, q, a, max_seq_length)
+                tok_out = _tokenize_keep_prompt(tokenizer, sys_prompt, q, a, max_seq_length, return_truncated=True)
+                c_ids, c_off, was_trunc = tok_out
+                if was_trunc:
+                    trunc_count += 1
                 if len(c_ids) < max_seq_length - 4 and len(c_ids) > c_off + 4:
                     sft_toks.append((c_ids, c_off))
+            if trunc_count:
+                print(f"  [LM-TRAIN-TRUNC] {lobe_id}: dropped/truncated {trunc_count}/{len(sft_pairs)} SFT examples at max_seq_length={max_seq_length}", flush=True)
+
+            if pack_sequences:
+                print(
+                    f"  [LM-TRAIN-GUARD] pack_sequences=True requested for {lobe_id} but chat-SFT packing is unsafe "
+                    "(sample B prompt tokens would be supervised without per-token loss masks). Forcing pack_sequences=False.",
+                    flush=True,
+                )
+                pack_sequences = False
 
             dataset: list[dict[str, Any]] = []
-            # Sequence Packing for short SFT pairs: pack pairs whose sum fits cleanly in max_seq_length!
+            # Sequence Packing is intentionally disabled for chat SFT: packed samples have different prompt
+            # boundaries and would leak prompt tokens into the supervised loss without per-token masks.
             if pack_sequences and len(sft_toks) >= 2:
-                used = [False] * len(sft_toks)
-                # Sort by length so short + medium pack tightly
-                indexed = sorted(enumerate(sft_toks), key=lambda x: len(x[1][0]))
-                i, j = 0, len(indexed) - 1
-                while i <= j:
-                    idx_a, (ids_a, off_a) = indexed[i]
-                    if i < j:
-                        idx_b, (ids_b, off_b) = indexed[j]
-                        if len(ids_a) + len(ids_b) <= max_seq_length - 8:
-                            # Pack 2 distinct samples separated by EOS token cleanly
-                            # Keep prompt masking at off_a (first sample prompt masked, both answers trained!)
-                            packed_ids = ids_a + ids_b
-                            dataset.append({"chosen_ids": mx.array([packed_ids], dtype=mx.int32), "chosen_off": off_a, "rejected_ids": None, "rejected_off": 0})
-                            i += 1
-                            j -= 1
-                            continue
-                    # Couldn't pack j with i -> emit j solo
-                    idx_j, (ids_j, off_j) = indexed[j]
-                    dataset.append({"chosen_ids": mx.array([ids_j], dtype=mx.int32), "chosen_off": off_j, "rejected_ids": None, "rejected_off": 0})
-                    j -= 1
-            else:
-                for ids, off in sft_toks:
-                    dataset.append({"chosen_ids": mx.array([ids], dtype=mx.int32), "chosen_off": off, "rejected_ids": None, "rejected_off": 0})
+                raise RuntimeError("Unsafe chat-SFT packing is disabled: provide per-token loss masks before enabling.")
+            for ids, off in sft_toks:
+                dataset.append({"chosen_ids": mx.array([ids], dtype=mx.int32), "chosen_off": off, "rejected_ids": None, "rejected_off": 0})
 
             # Add Hard-Mined On-Policy ORPO pairs (2x weight so mistakes get drilled deeply!)
             orpo_cnt = 0
+            orpo_trunc_count = 0
             for q, ch, rej in (orpo_pairs or []):
-                c_ids, c_off = _tokenize_keep_prompt(tokenizer, sys_prompt, q, ch, max_seq_length)
+                c_ids, c_off, c_trunc = _tokenize_keep_prompt(tokenizer, sys_prompt, q, ch, max_seq_length, return_truncated=True)
+                if c_trunc:
+                    orpo_trunc_count += 1
                 if len(c_ids) >= max_seq_length - 4:
                     continue
                 r_ids_arr, r_off = None, 0
                 if rej and rej.strip():
-                    r_ids, r_off = _tokenize_keep_prompt(tokenizer, sys_prompt, q, rej, min(900, max_seq_length))
+                    r_ids, r_off, r_trunc = _tokenize_keep_prompt(tokenizer, sys_prompt, q, rej, min(900, max_seq_length), return_truncated=True)
+                    if r_trunc:
+                        orpo_trunc_count += 1
                     if len(r_ids) > r_off + 4:
                         r_ids_arr = mx.array([r_ids], dtype=mx.int32)
                 for _ in range(2):
                     dataset.append({"chosen_ids": mx.array([c_ids], dtype=mx.int32), "chosen_off": c_off, "rejected_ids": r_ids_arr, "rejected_off": r_off})
                 orpo_cnt += 1
+            if orpo_trunc_count:
+                print(f"  [LM-TRAIN-TRUNC] {lobe_id}: truncated {orpo_trunc_count} ORPO answer(s) at max_seq_length budget", flush=True)
 
             # Replay anchors so base fluency never degrades
             for q, a in random.Random(hash(lobe_id) & 0xFFFF).sample(GENERAL_REPLAY_ANCHORS, k=6):
@@ -327,8 +329,8 @@ def train_int8_cartridge(
     vault.update_lobe_status(
         lobe_id,
         status="sealed",
-        mastery_pre=0.0,
-        mastery_post=1.0,
+        mastery_pre=None,
+        mastery_post=None,
         meta={
             "adapter_size_mb": pack_info["size_mb"],
             "rank": rank,
@@ -336,6 +338,7 @@ def train_int8_cartridge(
             "hard_mined_orpo": orpo_cnt,
             "dataset_size": len(dataset),
             "subdomain": subdomain,
+            "mastery_measured": False,
         },
     )
     elapsed_s = round(time.perf_counter() - t_start, 1)
