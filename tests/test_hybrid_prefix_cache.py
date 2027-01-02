@@ -2,81 +2,15 @@ import sys
 import types
 
 import mlx.core as mx
+import pytest
+
+from living_mind.openai_gateway import (
+    _deepcopy_cache,
+    prepare_prompt_and_cache,
+)
 
 
-# ---- Stub heavy deps not needed for unit-testing cache helpers ----
-for _mod in ("fastapi", "fastapi.responses", "pydantic"):
-    if _mod not in sys.modules:
-        _m = types.ModuleType(_mod)
-        if _mod == "fastapi":
-            class _FastAPI:
-                def __init__(self, *a, **k): pass
-                def get(self, *a, **k):
-                    def deco(fn): return fn
-                    return deco
-                def post(self, *a, **k):
-                    def deco(fn): return fn
-                    return deco
-            _m.FastAPI = _FastAPI
-            _m.HTTPException = Exception
-        elif _mod == "fastapi.responses":
-            _m.StreamingResponse = object
-        elif _mod == "pydantic":
-            class _BaseModel:
-                def __init__(self, **kw):
-                    for k, v in kw.items():
-                        setattr(self, k, v)
-            _m.BaseModel = _BaseModel
-            _m.ConfigDict = dict
-        sys.modules[_mod] = _m
-
-# ---- Stub living_mind submodules to avoid heavy deps (we only test cache helpers) ----
-from pathlib import Path as _Path
-
-def _stub_mod(name, attrs=None):
-    m = types.ModuleType(name)
-    for k, v in (attrs or {}).items():
-        setattr(m, k, v)
-    sys.modules.setdefault(name, m)
-    return m
-
-_stub_mod("living_mind.config", {
-    "DATA_DIR": _Path("/tmp/lm_test"),
-    "DEFAULT_MODEL_ID": "test-model",
-    "LOBES_DIR": _Path("/tmp/lm_test/lobes"),
-    "ensure_dirs": lambda: None,
-})
-class _LivingBrain:
-    def __init__(self, *a, **k): pass
-    def status(self): return {}
-_stub_mod("living_mind.brain", {
-    "LivingBrain": _LivingBrain,
-    "clean_model_output": lambda *a, **k: "",
-    "format_chat_prompt": lambda *a, **k: "",
-})
-_stub_mod("living_mind.execution_trace", {
-    "choose_execution_mode": lambda *a, **k: ("single", ""),
-    "read_recent_traces": lambda *a, **k: [],
-})
-class _Router:
-    def __init__(self, *a, **k): pass
-    def available_trained_lobes(self): return {}
-    def route(self, *a, **k):
-        class D: mode='base'; route_ms=0.0; active_lobes=[]
-        return D()
-_stub_mod("living_mind.router", {
-    "FACTUAL_SHARD_PREFIXES": (),
-    "GuardedLobeRouter": _Router,
-    "factual_shard_family": lambda *a, **k: None,
-    "sibling_factual_shards": lambda *a, **k: [],
-    "vault_guided_best_shard": lambda *a, **k: None,
-})
-class _Vault:
-    def __init__(self, *a, **k): pass
-    def search(self, *a, **k): return [], 0.0
-_stub_mod("living_mind.vault", {"ExactVault": _Vault})
-
-# ---- Mock mlx_lm.models.cache before importing gateway ----
+# ---- Mock mlx_lm.models.cache per-test (no global sys.modules poisoning) ----
 class FakeArraysCache:
     """Non-trimmable hybrid cache layer (like GatedDeltaNet ArraysCache)."""
 
@@ -134,23 +68,13 @@ def _trim_prompt_cache(cache, num_tokens):
     return None
 
 
-# Install mock mlx_lm modules
-mlx_lm = types.ModuleType("mlx_lm")
-mlx_lm_models = types.ModuleType("mlx_lm.models")
-mlx_lm_cache = types.ModuleType("mlx_lm.models.cache")
-mlx_lm_cache.make_prompt_cache = _make_prompt_cache
-mlx_lm_cache.can_trim_prompt_cache = _can_trim_prompt_cache
-mlx_lm_cache.trim_prompt_cache = _trim_prompt_cache
-mlx_lm.models = mlx_lm_models
-sys.modules.setdefault("mlx_lm", mlx_lm)
-sys.modules.setdefault("mlx_lm.models", mlx_lm_models)
-sys.modules["mlx_lm.models.cache"] = mlx_lm_cache
-
-# Now import the module under test
-from living_mind.openai_gateway import (  # noqa: E402
-    _deepcopy_cache,
-    prepare_prompt_and_cache,
-)
+@pytest.fixture(autouse=True)
+def _mock_mlx_cache(monkeypatch):
+    fake_cache_mod = types.ModuleType("mlx_lm.models.cache")
+    fake_cache_mod.make_prompt_cache = _make_prompt_cache
+    fake_cache_mod.can_trim_prompt_cache = _can_trim_prompt_cache
+    fake_cache_mod.trim_prompt_cache = _trim_prompt_cache
+    monkeypatch.setitem(sys.modules, "mlx_lm.models.cache", fake_cache_mod)
 
 
 class FakeTokenizer:
