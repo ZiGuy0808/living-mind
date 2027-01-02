@@ -110,7 +110,7 @@ def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
         cache_type_counts = _inspect_cache_types(cache)
 
         # Save prompt cache, then reload into a fresh cache structure
-        save_prompt_cache(str(prompt_cache_path), cache, metadata={"model": model_path, "prefix_tokens": args.prefix_tokens})
+        save_prompt_cache(str(prompt_cache_path), cache, metadata={"model": str(model_path), "prefix_tokens": str(args.prefix_tokens)})
         restored_cache = load_prompt_cache(str(prompt_cache_path))
 
         # Compare next-token logits from the SAME single probe token against both caches.

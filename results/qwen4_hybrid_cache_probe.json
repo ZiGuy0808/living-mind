@@ -1,0 +1,36 @@
+{
+  "status": "ok",
+  "model": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+  "prefix_tokens": 512,
+  "probe_token_id": 36367,
+  "cache_types": {
+    "ArraysCache": 30,
+    "CacheList": 10
+  },
+  "cache_type_counts": {
+    "ArraysCache": 30,
+    "CacheList": 10,
+    "total": 40
+  },
+  "max_abs_logit_diff": 0.0,
+  "cosine_similarity": 1.0,
+  "top5_token_match": true,
+  "top5_ref": [
+    21059,
+    9640,
+    12906,
+    1076,
+    453
+  ],
+  "top5_restored": [
+    21059,
+    9640,
+    12906,
+    1076,
+    453
+  ],
+  "pass": true,
+  "out_path": "results/qwen4_hybrid_cache_probe.json",
+  "cache_path": "/tmp/qwen4_hybrid_prompt_cache.safetensors",
+  "notes": "Prefilled prefix into cache, saved+reloaded prompt cache, then compared next-token logits for a single probe token (no prefix re-feed into restored cache)."
+}
