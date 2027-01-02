@@ -10,8 +10,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks.bench_uncapped_paired_eval import exact_mcnemar_pvalue, wilson_ci, contingency_from_rows
+from benchmarks.bench_uncapped_paired_eval import (
+    compute_paired_report,
+    contingency_from_rows,
+    exact_mcnemar_pvalue,
+    harmonic_mean,
+    wilson_ci,
+)
 from tools.train_difficulty_aware_lora import (
+    apply_nll_anchor_weight,
     bucket_for_p_solve,
     build_training_dataset,
     enforce_pack_sequences_false,
@@ -155,3 +162,85 @@ def test_pack_sequences_false_enforced_in_dataset():
         assert False, "expected ValueError"
     except ValueError as e:
         assert "pack_sequences" in str(e)
+
+
+def test_harmonic_mean_speedup_x_uses_wall_clock_not_tok_s():
+    # Per-question wall-clock speedups are 2.0 and 2.0 => harmonic mean 2.0.
+    # Tok/s ratios would be 4.0 and 1.0 => harmonic mean 1.6 (WRONG metric).
+    base_rows = [
+        {"ok": True, "pred": "A", "gold": "A", "elapsed_s": 10.0, "n_tokens": 100, "truncated": False, "think_chopped": False, "box_fallback": False},
+        {"ok": False, "pred": "B", "gold": "A", "elapsed_s": 20.0, "n_tokens": 200, "truncated": False, "think_chopped": False, "box_fallback": False},
+    ]
+    lora_rows = [
+        {"ok": True, "pred": "A", "gold": "A", "elapsed_s": 5.0, "n_tokens": 200, "truncated": False, "think_chopped": False, "box_fallback": False},
+        {"ok": True, "pred": "A", "gold": "A", "elapsed_s": 10.0, "n_tokens": 100, "truncated": False, "think_chopped": False, "box_fallback": False},
+    ]
+    report = compute_paired_report(
+        subject="math",
+        base_rows=base_rows,
+        lora_rows=lora_rows,
+        base_elapsed_s=30.0,
+        lora_elapsed_s=15.0,
+        base_total_tokens=300,
+        lora_total_tokens=300,
+        n_requested=2,
+        protocol={"model_id": "test"},
+    )
+    hs = report["delta"]["harmonic_mean_speedup_x"]
+    # wall-clock per-question speedups: 10/5=2.0, 20/10=2.0
+    assert abs(hs - 2.0) < 1e-6, f"expected wall-clock harmonic speedup 2.0, got {hs}"
+    # ensure it's not the tok/s ratio harmonic mean (1.6)
+    tok_s_ratios = [(200 / 5) / (100 / 10), (100 / 10) / (200 / 20)]  # 4.0, 1.0
+    bad = harmonic_mean(tok_s_ratios)
+    assert abs(bad - 1.6) < 1e-6
+    assert abs(hs - bad) > 0.3
+
+
+def test_harmonic_mean_speedup_x_falls_back_to_wall_speedup():
+    # No per-question elapsed_s -> fallback to aggregate wall speedup.
+    base_rows = [{"ok": True, "pred": "A", "gold": "A", "n_tokens": 100, "truncated": False, "think_chopped": False, "box_fallback": False}]
+    lora_rows = [{"ok": True, "pred": "A", "gold": "A", "n_tokens": 50, "truncated": False, "think_chopped": False, "box_fallback": False}]
+    report = compute_paired_report(
+        subject="math",
+        base_rows=base_rows,
+        lora_rows=lora_rows,
+        base_elapsed_s=10.0,
+        lora_elapsed_s=4.0,
+        base_total_tokens=100,
+        lora_total_tokens=50,
+        n_requested=1,
+        protocol={"model_id": "test"},
+    )
+    assert abs(report["delta"]["harmonic_mean_speedup_x"] - 2.5) < 1e-6
+    assert abs(report["delta"]["wall_speedup_x"] - 2.5) < 1e-6
+
+
+def test_apply_nll_anchor_weight_scales_loss_and_grads():
+    loss = 2.0
+    grads = {"w1": 3.0, "nested": [1.0, -2.0], "t": (0.5, 1.5)}
+    scaled_loss, scaled_grads = apply_nll_anchor_weight(loss, grads, 2.5)
+    assert abs(scaled_loss - 5.0) < 1e-9
+    assert abs(scaled_grads["w1"] - 7.5) < 1e-9
+    assert abs(scaled_grads["nested"][0] - 2.5) < 1e-9
+    assert abs(scaled_grads["nested"][1] - (-5.0)) < 1e-9
+    assert abs(scaled_grads["t"][0] - 1.25) < 1e-9
+    assert abs(scaled_grads["t"][1] - 3.75) < 1e-9
+
+    # weight 1.0 is identity (no copy required)
+    same_loss, same_grads = apply_nll_anchor_weight(loss, grads, 1.0)
+    assert same_loss == 2.0
+    assert same_grads is grads
+
+
+def test_unsolved_examples_carry_nll_anchor_weight_in_dataset():
+    records = [
+        synthetic_rollouts_for_question(question="q1", answer="A", subject="chemistry", correct_count=0, k=6, seed=11),
+        synthetic_rollouts_for_question(question="q2", answer="B", subject="chemistry", correct_count=5, k=6, seed=12),
+    ]
+    ds = build_training_dataset(records, mode="sft", unsolved_nll_anchor_weight=3.0)
+    unsolved = [ex for ex in ds["examples"] if ex["bucket"] == "unsolved"]
+    easy = [ex for ex in ds["examples"] if ex["bucket"] == "easy"]
+    assert unsolved and easy
+    assert all(float(ex["nll_anchor_weight"]) == 3.0 for ex in unsolved)
+    # non-unsolved default anchor weight remains 1.0
+    assert all(float(ex["nll_anchor_weight"]) == 1.0 for ex in easy)

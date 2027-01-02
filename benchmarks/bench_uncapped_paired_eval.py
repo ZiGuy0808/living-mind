@@ -168,20 +168,16 @@ def compute_paired_report(
         4,
     )
     wall_speedup = round(base_elapsed_s / max(lora_elapsed_s, 1e-9), 6)
-    # Harmonic mean speedup across per-question speed ratios (tokens/sec) when available;
-    # fallback to ratio of harmonic means over the two aggregate rates.
+    # Harmonic mean speedup across per-question wall-clock speedups (bt/lt).
+    # Fallback to aggregate wall-clock speedup when per-question timings are unavailable.
     per_q_speedups: list[float] = []
     for br, lr in zip(base_rows, lora_rows):
         bt = float(br.get("elapsed_s", 0.0) or 0.0)
         lt = float(lr.get("elapsed_s", 0.0) or 0.0)
-        btok = float(br.get("n_tokens", br.get("total_tokens", 0.0)) or 0.0)
-        ltok = float(lr.get("n_tokens", lr.get("total_tokens", 0.0)) or 0.0)
-        if bt > 0 and lt > 0 and btok > 0 and ltok > 0:
-            # speedup = lora_tok_per_s / base_tok_per_s
-            per_q_speedups.append((ltok / lt) / (btok / bt))
-    harmonic_speedup = round(harmonic_mean(per_q_speedups), 6) if per_q_speedups else round(
-        (lora_sum["tokens_per_s"] / max(base_sum["tokens_per_s"], 1e-9)), 6
-    )
+        if bt > 0 and lt > 0:
+            # wall-clock speedup per question = base_elapsed / lora_elapsed
+            per_q_speedups.append(bt / lt)
+    harmonic_speedup = round(harmonic_mean(per_q_speedups), 6) if per_q_speedups else round(wall_speedup, 6)
 
     trunc_delta = abs(base_sum["truncated_rate"] - lora_sum["truncated_rate"])
     confound_warning = bool(
@@ -334,17 +330,29 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             f"think_chopped={l['think_chopped_count']}/{s['n']} cond_acc={l['cond_acc_pct']:.2f}%"
         )
     lines.append("")
-    ctrl = report.get("zero_forgetting_control")
-    if ctrl:
+    # Render zero-forgetting control from per-subject reports (canonical location).
+    zf_rows: list[tuple[str, dict[str, Any]]] = []
+    for name, s in subjects.items():
+        ctrl = s.get("zero_forgetting_control") if isinstance(s, dict) else None
+        if isinstance(ctrl, dict) and ctrl:
+            zf_rows.append((name, ctrl))
+    # Backward-compat: top-level fallback if no per-subject control found.
+    top_ctrl = report.get("zero_forgetting_control")
+    if not zf_rows and isinstance(top_ctrl, dict) and top_ctrl:
+        zf_rows.append((str(top_ctrl.get("control_subject") or "control"), top_ctrl))
+    if zf_rows:
         lines.append("## Zero-Forgetting Control Check")
         lines.append("")
-        lines.append(f"- control_subject: `{ctrl.get('control_subject')}`")
-        lines.append(f"- n: `{ctrl.get('n')}`")
-        lines.append(f"- base_control_acc_pct: `{ctrl.get('base_control_acc_pct')}`")
-        lines.append(f"- lora_loaded_control_acc_pct: `{ctrl.get('lora_loaded_control_acc_pct')}`")
-        lines.append(f"- drift_pp: `{ctrl.get('drift_pp')}`")
-        lines.append(f"- pass_zero_drift: `{ctrl.get('pass_zero_drift')}`")
-        lines.append("")
+        for subj, ctrl in zf_rows:
+            lines.append(f"### {subj}")
+            lines.append("")
+            lines.append(f"- control_subject: `{ctrl.get('control_subject')}`")
+            lines.append(f"- n: `{ctrl.get('n')}`")
+            lines.append(f"- base_control_acc_pct: `{ctrl.get('base_control_acc_pct')}`")
+            lines.append(f"- lora_loaded_control_acc_pct: `{ctrl.get('lora_loaded_control_acc_pct')}`")
+            lines.append(f"- drift_pp: `{ctrl.get('drift_pp')}`")
+            lines.append(f"- pass_zero_drift: `{ctrl.get('pass_zero_drift')}`")
+            lines.append("")
     return "\n".join(lines) + "\n"
 
 
@@ -377,12 +385,51 @@ SUBJECT_TO_MMLU_CATEGORY = {
 }
 
 
+def _hf_fallback_items(subject: str, n: int, *, seed: int = 42) -> list[dict[str, Any]]:
+    """Fetch eval items from HuggingFace for subject (used as fallback/extension)."""
+    from datasets import load_dataset  # type: ignore
+
+    subject = str(subject).strip().lower()
+    cat = SUBJECT_TO_MMLU_CATEGORY.get(subject, subject)
+    items: list[dict[str, Any]] = []
+    if cat == "math":
+        ds = load_dataset("HuggingFaceH4/MATH-500", split="test")
+        rows = list(ds)
+        rng = random.Random(seed)
+        rng.shuffle(rows)
+        for i, r in enumerate(rows[: max(n * 2, n)]):
+            items.append({
+                "id": f"math500_{i}",
+                "question": str(r.get("problem") or r.get("question") or ""),
+                "answer": str(r.get("answer") or r.get("solution") or ""),
+            })
+        return items
+    ds = load_dataset("TIGER-Lab/MMLU-Pro", split="test")
+    rows = [r for r in ds if str(r.get("category") or "").lower() == cat.lower()]
+    rng = random.Random(seed)
+    rng.shuffle(rows)
+    for i, r in enumerate(rows[: max(n * 2, n)]):
+        opts = list(r.get("options") or [])
+        ans = str(r.get("answer") or "").strip().upper()
+        # MMLU-Pro answer is a letter already; keep it.
+        items.append({
+            "id": f"mmlu_pro_{subject}_{i}",
+            "source": "TIGER-Lab/MMLU-Pro",
+            "category": cat,
+            "question": str(r.get("question") or ""),
+            "options": opts,
+            "answer": ans,
+            "answer_index": (ord(ans) - ord("A")) if len(ans) == 1 and "A" <= ans <= "J" else None,
+        })
+    return items
+
+
 def load_eval_items(subject: str, n: int, *, seed: int = 42) -> list[dict[str, Any]]:
     """Load n held-out eval items for a subject.
 
     Prefers local JSON files under data_factory/academic/eval/ (same format used by
-    academic_arena.evaluate_academic_subject). Falls back to HuggingFace MMLU-Pro for
-    subjects without a local file. Deterministic selection by seed.
+    academic_arena.evaluate_academic_subject). Falls back to / extends with HuggingFace
+    MMLU-Pro whenever local items are missing or insufficient (< n). Deterministic selection by seed.
     """
     subject = str(subject).strip().lower()
     local = SUBJECT_TO_LOCAL_EVAL.get(subject)
@@ -402,43 +449,32 @@ def load_eval_items(subject: str, n: int, *, seed: int = 42) -> list[dict[str, A
             raw = json.loads(p.read_text(encoding="utf-8"))
             items = list(raw)
 
-    if not items:
-        # HF fallback (only when actually needed; dry-run should not hit this).
-        from datasets import load_dataset  # type: ignore
+    # Fall back to HF (or extend from HF) whenever we don't have enough items.
+    if len(items) < int(n):
+        try:
+            hf_items = _hf_fallback_items(subject, n, seed=seed)
+        except Exception as e:
+            if not items:
+                raise
+            print(f"[EVAL] HF fallback/extension unavailable for {subject} ({e}); using {len(items)} local items", flush=True)
+            hf_items = []
 
-        cat = SUBJECT_TO_MMLU_CATEGORY.get(subject, subject)
-        if cat == "math":
-            ds = load_dataset("HuggingFaceH4/MATH-500", split="test")
-            rows = list(ds)
-            rng = random.Random(seed)
-            rng.shuffle(rows)
-            for i, r in enumerate(rows[:n]):
-                items.append({
-                    "id": f"math500_{i}",
-                    "question": str(r.get("problem") or r.get("question") or ""),
-                    "answer": str(r.get("answer") or r.get("solution") or ""),
-                })
-            return items[:n]
-        ds = load_dataset("TIGER-Lab/MMLU-Pro", split="test")
-        rows = [r for r in ds if str(r.get("category") or "").lower() == cat.lower()]
-        rng = random.Random(seed)
-        rng.shuffle(rows)
-        for i, r in enumerate(rows[:n]):
-            opts = list(r.get("options") or [])
-            ans = str(r.get("answer") or "").strip().upper()
-            # MMLU-Pro answer is a letter already; keep it.
-            items.append({
-                "id": f"mmlu_pro_{subject}_{i}",
-                "source": "TIGER-Lab/MMLU-Pro",
-                "category": cat,
-                "question": str(r.get("question") or ""),
-                "options": opts,
-                "answer": ans,
-                "answer_index": (ord(ans) - ord("A")) if len(ans) == 1 and "A" <= ans <= "J" else None,
-            })
-        return items[:n]
+        if hf_items:
+            seen: set[str] = set()
+            def _key(it: dict[str, Any]) -> str:
+                q = str(it.get("question") or it.get("problem") or "").strip().lower()
+                return q or str(it.get("id") or json.dumps(it, sort_keys=True, ensure_ascii=False))
 
-    # Deterministic selection from local items.
+            merged: list[dict[str, Any]] = []
+            for it in list(items) + list(hf_items):
+                k = _key(it)
+                if not k or k in seen:
+                    continue
+                seen.add(k)
+                merged.append(it)
+            items = merged
+
+    # Deterministic selection from available items.
     rng = random.Random(seed)
     indexed = list(items)
     rng.shuffle(indexed)

@@ -553,6 +553,11 @@ def run_rollouts(args: argparse.Namespace) -> dict[str, Any]:
                     f"[ROLLOUT] q={qi}/{len(questions)} r={ri+1}/{k} ok={ok} trunc={out.get('truncation_reason')} toks={out.get('tokens')}",
                     flush=True,
                 )
+                if out.get("truncation_reason") or out.get("hit_max_tokens") or out.get("think_chopped"):
+                    print(
+                        f"[LM-TRUNC] q={qi}/{len(questions)} r={ri+1}/{k} reason={out.get('truncation_reason')} hit_max_tokens={out.get('hit_max_tokens')} think_chopped={out.get('think_chopped')}",
+                        flush=True,
+                    )
             rec = build_rollout_record(
                 question=question, answer=answer, subject=subject,
                 rollouts=rollouts, reference_trace=item.get("reference_trace"), k=k,
@@ -632,6 +637,30 @@ def _lora_keys_for_model(model: Any, *, freeze_moe_router: bool = True) -> list[
         banned = ("router", "switch_mlp.gate", "mlp.gate.", "linear_attn.in_proj_a", "linear_attn.in_proj_b")
         keys = [k for k in keys if not any(b in k for b in banned)]
     return keys
+
+
+def apply_nll_anchor_weight(loss: float, grads: Any, weight: float) -> tuple[float, Any]:
+    """Scale loss and gradient tree by per-example nll_anchor_weight.
+
+    Used to upweight unsolved/textbook-anchor examples (NLL anchor) without
+    changing the optimizer or data packing.
+    """
+    w = float(weight)
+    if w == 1.0:
+        return float(loss), grads
+    try:
+        from mlx.utils import tree_map as _tree_map  # type: ignore
+    except Exception:
+        # CPU/test fallback: support simple dict/list/tuple/scalar trees.
+        def _tree_map(fn, tree):
+            if isinstance(tree, dict):
+                return {k: _tree_map(fn, v) for k, v in tree.items()}
+            if isinstance(tree, list):
+                return [_tree_map(fn, v) for v in tree]
+            if isinstance(tree, tuple):
+                return tuple(_tree_map(fn, v) for v in tree)
+            return fn(tree)
+    return float(loss) * w, _tree_map(lambda x: x * w, grads)
 
 
 def run_train(args: argparse.Namespace) -> dict[str, Any]:
@@ -728,20 +757,23 @@ def run_train(args: argparse.Namespace) -> dict[str, Any]:
             toks = 0
             for step in range(1, iters + 1):
                 ex = tokenized[(step - 1) % len(tokenized)]
+                nll_anchor_weight = float(ex.get("nll_anchor_weight", 1.0))
                 if mode == "orpo":
-                    # Difficulty-weighted ORPO: easy gets length penalty (via lambda_or scaling proxy) and hard anchored by lambda_nll.
+                    # Difficulty-weighted ORPO: easy gets length penalty and hard anchored by lambda_nll.
                     lam = float(ex.get("lambda_nll", args.lambda_nll))
-                    # Apply easy-only length penalty as a small extra NLL weight on easy bucket (no penalty on hard).
                     ex_for_loss = dict(ex)
                     if ex.get("bucket") == "easy" and float(ex.get("length_penalty", 0.0)) > 0.0:
                         # Encourage shorter traces by slightly increasing ORPO pressure on easy bucket only.
-                        lam = max(0.5, lam)
-                    lv, g = _split_pass_orpo_step(model, ex_for_loss, lambda_or=min(0.2, 0.08 + float(ex.get("length_penalty", 0.0))), label_smoothing=0.0, num_trainable_layers=num_layers)
-                    # Extra NLL anchor for unsolved/reference examples is represented by their inclusion as SFT-like rows (no rejected).
+                        lam = max(0.5, lam + float(ex.get("length_penalty", 0.0)))
+                    # lambda_nll is the ORPO/NLL anchor term weight passed to the split ORPO step.
+                    lambda_or = float(min(1.0, max(0.0, lam)))
+                    lv, g = _split_pass_orpo_step(model, ex_for_loss, lambda_or=lambda_or, label_smoothing=0.0, num_trainable_layers=num_layers)
                 else:
                     # Pure NLL-anchored SFT (pack_sequences=False). Use _split_pass_orpo_step SFT path (rejected None).
                     sft_ex = {"chosen_ids": ex["chosen_ids"], "chosen_off": ex["chosen_off"], "rejected_ids": None, "rejected_off": 0}
                     lv, g = _split_pass_orpo_step(model, sft_ex, lambda_or=0.0, label_smoothing=0.0, num_trainable_layers=num_layers)
+                # Apply per-example NLL anchor weight (e.g. unsolved textbook-anchor rows).
+                lv, g = apply_nll_anchor_weight(float(lv), g, nll_anchor_weight)
                 g, _ = optim.clip_grad_norm(g, max_norm=1.0)
                 optimizer.update(model, g)
                 mx.eval(model.trainable_parameters(), optimizer.state)
@@ -758,12 +790,15 @@ def run_train(args: argparse.Namespace) -> dict[str, Any]:
             strip_adapter_layers(model)
             mx.clear_cache()
 
-    # INT8 packing via cartridge_codec.py
-    from living_mind.cartridge_codec import save_cartridge_int8
-    import mlx.core as mx
-    tensors = mx.load(str(adapter_dir / "adapters.safetensors"))
-    pack_info = save_cartridge_int8(dict(tensors), adapter_dir, keep_fp16=False)
-    print(f"[TRAIN] packed INT8: {pack_info}", flush=True)
+    pack_info = None
+    if bool(getattr(args, "pack_int8", True)):
+        # INT8 packing via cartridge_codec.py
+        from living_mind.cartridge_codec import save_cartridge_int8
+        tensors = mx.load(str(adapter_dir / "adapters.safetensors"))
+        pack_info = save_cartridge_int8(dict(tensors), adapter_dir, keep_fp16=False)
+        print(f"[TRAIN] packed INT8: {pack_info}", flush=True)
+    else:
+        print("[TRAIN] pack-int8 disabled; kept FP16 adapters.safetensors", flush=True)
 
     report = {
         "stage": "train",
@@ -777,6 +812,7 @@ def run_train(args: argparse.Namespace) -> dict[str, Any]:
         "end_loss": round(losses[-1], 6) if losses else None,
         "adapter_dir": str(adapter_dir),
         "pack_info": pack_info,
+        "pack_int8": bool(getattr(args, "pack_int8", True)),
     }
     _save_json(adapter_dir / "difficulty_training_report.json", report)
     return report
@@ -818,6 +854,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--freeze-moe-router", action="store_true", default=True, help="Only adapt attention+MLP projections; never MoE gating router weights (default: true)")
     ap.add_argument("--no-freeze-moe-router", dest="freeze_moe_router", action="store_false")
     ap.add_argument("--pack-int8", action="store_true", default=True, help="Pack adapters to INT8 via cartridge_codec (default: true)")
+    ap.add_argument("--no-pack-int8", dest="pack_int8", action="store_false", help="Disable INT8 packing")
     args = ap.parse_args(argv)
 
     if args.dry_run or args.stage == "dry-run":
