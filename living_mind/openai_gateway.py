@@ -659,6 +659,285 @@ class CompareReq(BaseModel):
     max_think_tokens: int = 220
 
 
+
+# ---------------------------------------------------------------------------
+# Hybrid prefix-cache helpers (Qwen4 GatedDeltaNet ArraysCache-safe)
+# ---------------------------------------------------------------------------
+
+STATIC_CKPT_MAX = 2
+STATIC_PREFIX_MIN_TOKENS = 256
+
+
+def _deepcopy_tree(obj: Any) -> Any:
+    """Deep-copy cache state trees, copying mx.array / numpy tensors."""
+    import copy as _copy
+
+    if obj is None:
+        return None
+    # mlx arrays
+    if hasattr(obj, "dtype") and hasattr(obj, "shape") and type(obj).__module__.startswith("mlx"):
+        import mlx.core as mx
+
+        return mx.array(obj)
+    # numpy arrays
+    try:
+        import numpy as np
+
+        if isinstance(obj, np.ndarray):
+            return obj.copy()
+    except Exception:
+        pass
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(_deepcopy_tree(x) for x in obj)
+    if isinstance(obj, dict):
+        return {k: _deepcopy_tree(v) for k, v in obj.items()}
+    return _copy.deepcopy(obj)
+
+
+def _collect_leaves(obj: Any, out: list[Any]) -> None:
+    if obj is None:
+        return
+    if hasattr(obj, "dtype") and hasattr(obj, "shape"):
+        out.append(obj)
+        return
+    if isinstance(obj, (list, tuple)):
+        for x in obj:
+            _collect_leaves(x, out)
+        return
+    if isinstance(obj, dict):
+        for x in obj.values():
+            _collect_leaves(x, out)
+
+
+def _cache_state_leaves(cache: list[Any]) -> list[Any]:
+    leaves: list[Any] = []
+    for layer in cache or []:
+        st = getattr(layer, "state", None)
+        if st is not None:
+            _collect_leaves(st, leaves)
+    return leaves
+
+
+def _deepcopy_cache(cache: list[Any]) -> list[Any]:
+    """Deep-copy a prompt cache so frozen checkpoints are never mutated in place."""
+    import copy as _copy
+
+    out: list[Any] = []
+    for layer in cache or []:
+        layer_copy = _copy.copy(layer)
+        if hasattr(layer, "state"):
+            try:
+                layer_copy.state = _deepcopy_tree(layer.state)
+            except Exception:
+                # Best-effort fallback: preserve copied object if state setter unavailable.
+                pass
+        # Copy common metadata/offset attrs when present.
+        for attr in ("offset", "_offset", "step", "cur_idx"):
+            if hasattr(layer, attr):
+                try:
+                    setattr(layer_copy, attr, _copy.deepcopy(getattr(layer, attr)))
+                except Exception:
+                    pass
+        out.append(layer_copy)
+    return out
+
+
+def _eval_cache(cache: list[Any]) -> None:
+    try:
+        import mlx.core as mx
+
+        leaves = _cache_state_leaves(cache)
+        if leaves:
+            mx.eval(*leaves)
+    except Exception:
+        # Cache may be mock/non-mlx in tests; eval is best-effort.
+        pass
+
+
+def _find_marker_token_index(full_tokens: list[int], tokenizer: Any, marker: str) -> Optional[int]:
+    """Find token subsequence for marker in full_tokens."""
+    candidates: list[list[int]] = []
+    for m in (marker, "\n" + marker):
+        try:
+            ids = tokenizer.encode(m, add_special_tokens=False)
+        except TypeError:
+            try:
+                ids = tokenizer.encode(m)
+            except Exception:
+                ids = []
+        except Exception:
+            ids = []
+        if ids:
+            candidates.append(list(ids))
+    # prefer longest marker match
+    candidates.sort(key=len, reverse=True)
+    for ids in candidates:
+        n = len(ids)
+        if n == 0 or n > len(full_tokens):
+            continue
+        # find first occurrence
+        limit = len(full_tokens) - n + 1
+        for i in range(limit):
+            if full_tokens[i : i + n] == ids:
+                return i
+    return None
+
+
+def _find_static_prefix_boundary(full_tokens: list[int], tokenizer: Any, prompt: str = "") -> int:
+    """
+    Return token index where static system/tools prefix ends.
+    Prefers markers that move across turns (time/runtime context), then first user turn.
+    Ensures >= STATIC_PREFIX_MIN_TOKENS tokens in static prefix.
+    """
+    # Prefer explicit dynamic-context markers if present in system content.
+    for marker in ("<time-context>", "<runtime-context>"):
+        idx = _find_marker_token_index(full_tokens, tokenizer, marker)
+        if idx is not None and idx >= STATIC_PREFIX_MIN_TOKENS and idx < len(full_tokens) - 1:
+            return idx
+
+    # Fallback: first user turn marker.
+    for marker in ("<|im_start|>user", "<|start_header_id|>user<|header_end|>", "User:", "\nuser\n"):
+        idx = _find_marker_token_index(full_tokens, tokenizer, marker)
+        if idx is not None and idx >= STATIC_PREFIX_MIN_TOKENS and idx < len(full_tokens) - 1:
+            return idx
+
+    # Text fallback (when tokenizer marker matching is tricky): locate in prompt then encode prefix.
+    if prompt:
+        for marker in ("<time-context>", "<runtime-context>", "<|im_start|>user"):
+            pos = prompt.find(marker)
+            if pos > 0:
+                prefix_text = prompt[:pos]
+                try:
+                    prefix_tokens = tokenizer.encode(prefix_text)
+                except Exception:
+                    prefix_tokens = []
+                idx = len(prefix_tokens)
+                if idx >= STATIC_PREFIX_MIN_TOKENS and idx < len(full_tokens) - 1:
+                    # only trust if prefix tokens align with full tokens
+                    if full_tokens[:idx] == list(prefix_tokens):
+                        return idx
+    return 0
+
+
+def _static_ckpt_key(sig: tuple, prefix_tokens: list[int]) -> tuple:
+    return (tuple(sig), tuple(prefix_tokens))
+
+
+def _get_static_ckpt(kv_state: dict[str, Any], sig: tuple, prefix_tokens: list[int]) -> Optional[dict[str, Any]]:
+    key = _static_ckpt_key(sig, prefix_tokens)
+    for entry in kv_state.get("static_ckpts", []) or []:
+        if entry.get("key") == key:
+            return entry
+    return None
+
+
+def _store_static_ckpt(kv_state: dict[str, Any], sig: tuple, prefix_tokens: list[int], cache: list[Any]) -> None:
+    key = _static_ckpt_key(sig, prefix_tokens)
+    ckpts = [e for e in (kv_state.get("static_ckpts") or []) if e.get("key") != key]
+    ckpts.append(
+        {
+            "key": key,
+            "sig": tuple(sig),
+            "tokens": list(prefix_tokens),
+            "cache": _deepcopy_cache(cache),
+        }
+    )
+    if len(ckpts) > STATIC_CKPT_MAX:
+        ckpts = ckpts[-STATIC_CKPT_MAX:]
+    kv_state["static_ckpts"] = ckpts
+
+
+def _prefill_cache_prefix(model: Any, cache: list[Any], prefix_tokens: list[int]) -> None:
+    """Prefill static prefix tokens into cache (no generation)."""
+    if not prefix_tokens:
+        return
+    import mlx.core as mx
+
+    chunk_size = 512
+    for start in range(0, len(prefix_tokens), chunk_size):
+        chunk = prefix_tokens[start : start + chunk_size]
+        model(mx.array([chunk]), cache=cache)
+        _eval_cache(cache)
+    _eval_cache(cache)
+
+
+def prepare_prompt_and_cache(
+    model: Any,
+    tokenizer: Any,
+    prompt: str,
+    sig: tuple,
+    kv_state: dict[str, Any],
+) -> tuple[list[int], list[Any], list[int], bool, str]:
+    """
+    Prepare prompt tokens + prompt_cache with hybrid-safe static-prefix checkpoint reuse.
+
+    Returns: (prompt_tokens, prompt_cache, full_tokens, kv_hit, hit_type)
+    hit_type: exact_ext | static_ckpt | trimmed | miss
+    """
+    from mlx_lm.models.cache import can_trim_prompt_cache, make_prompt_cache, trim_prompt_cache
+
+    full_tokens = tokenizer.encode(prompt)
+    cached_tokens = kv_state.get("tokens") or []
+    cache_obj = kv_state.get("cache")
+    hit_type = "miss"
+    prompt_tokens = full_tokens
+    out_cache = None
+    kv_hit = False
+
+    if cache_obj is not None and kv_state.get("sig") == sig and len(cached_tokens) > 0 and len(full_tokens) > 1:
+        max_lcp = min(len(cached_tokens), len(full_tokens) - 1)
+        lcp = 0
+        while lcp < max_lcp and cached_tokens[lcp] == full_tokens[lcp]:
+            lcp += 1
+
+        if lcp == len(cached_tokens):
+            # Exact multi-turn extension: keep live cache.
+            prompt_tokens = full_tokens[lcp:]
+            out_cache = cache_obj
+            kv_hit = True
+            hit_type = "exact_ext"
+        elif lcp >= 128 and can_trim_prompt_cache(cache_obj):
+            # Trimmable shared prefix (KVCache-only models).
+            trim_prompt_cache(cache_obj, len(cached_tokens) - lcp)
+            prompt_tokens = full_tokens[lcp:]
+            out_cache = cache_obj
+            kv_hit = True
+            hit_type = "trimmed"
+
+    # Hybrid/non-trimmable fallback: reuse frozen static system/tools prefix checkpoint.
+    if not kv_hit:
+        boundary = _find_static_prefix_boundary(full_tokens, tokenizer, prompt)
+        if boundary >= STATIC_PREFIX_MIN_TOKENS and boundary < len(full_tokens) - 1:
+            prefix_tokens = full_tokens[:boundary]
+            entry = _get_static_ckpt(kv_state, sig, prefix_tokens)
+            if entry is not None:
+                out_cache = _deepcopy_cache(entry["cache"])
+                prompt_tokens = full_tokens[boundary:]
+                kv_hit = True
+                hit_type = "static_ckpt"
+            else:
+                fresh_cache = make_prompt_cache(model)
+                _prefill_cache_prefix(model, fresh_cache, prefix_tokens)
+                _store_static_ckpt(kv_state, sig, prefix_tokens, fresh_cache)
+                out_cache = _deepcopy_cache(fresh_cache)
+                prompt_tokens = full_tokens[boundary:]
+                kv_hit = True
+                hit_type = "static_ckpt"
+        else:
+            out_cache = make_prompt_cache(model)
+            prompt_tokens = full_tokens
+            kv_hit = False
+            hit_type = "miss"
+
+    cached_n = len(cached_tokens) if cached_tokens else 0
+    print(
+        f"[LM-KV-CACHE] hit_type={hit_type} kv_hit={kv_hit} cached_tokens={cached_n} "
+        f"prefix_tokens={len(full_tokens) - len(prompt_tokens)} suffix_tokens={len(prompt_tokens)} total_tokens={len(full_tokens)}",
+        flush=True,
+    )
+    return prompt_tokens, out_cache, full_tokens, kv_hit, hit_type
+
+
 def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
     app = FastAPI(
         title="Living Mind V3 — OpenAI-Compatible Live Cartridge Gateway (MLX)",
@@ -672,37 +951,6 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
     # Prefix KV Cache for fast multi-turn & tool-call round-trips (cuts 15K-token DSH prefill from 50s -> <1s!)
     # Stores (active_signature, prompt_token_ids, prompt_cache). Invalidated automatically whenever weights change.
     kv_state: dict[str, Any] = {"sig": None, "tokens": [], "cache": None}
-
-    def _prepare_prompt_and_cache(model: Any, tokenizer: Any, prompt: str, sig: tuple):
-        from mlx_lm.models.cache import can_trim_prompt_cache, make_prompt_cache, trim_prompt_cache
-
-        full_tokens = tokenizer.encode(prompt)
-        cached_tokens = kv_state["tokens"]
-        if (
-            kv_state["cache"] is not None
-            and kv_state["sig"] == sig
-            and len(cached_tokens) > 0
-            and len(full_tokens) > 1
-        ):
-            # Longest common prefix (keep >=1 suffix token so stream_generate always has a non-empty prompt)
-            max_lcp = min(len(cached_tokens), len(full_tokens) - 1)
-            lcp = 0
-            while lcp < max_lcp and cached_tokens[lcp] == full_tokens[lcp]:
-                lcp += 1
-
-            if lcp == len(cached_tokens):
-                # Exact prefix hit! Only prefill the brand-new suffix tokens (typically 20-600 tokens -> <1s!)
-                return full_tokens[lcp:], kv_state["cache"], full_tokens, True
-
-            if lcp >= 128 and can_trim_prompt_cache(kv_state["cache"]):
-                # Shared prefix hit (e.g. retry or updated <time-context> near the end): trim KV cache back to lcp!
-                trim_n = len(cached_tokens) - lcp
-                trim_prompt_cache(kv_state["cache"], trim_n)
-                return full_tokens[lcp:], kv_state["cache"], full_tokens, True
-
-        # Fresh cache for new conversation or newly swapped cartridge weights
-        fresh_cache = make_prompt_cache(model)
-        return full_tokens, fresh_cache, full_tokens, False
 
     @app.get("/health")
     @app.get("/api/health")
@@ -1068,14 +1316,17 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 swap_info = brain.activate_lobes(weights)
                 sig = tuple(sorted((k, round(float(v), 4)) for k, v in weights.items()))
                 prompt = _build_prompt_with_tools(tokenizer, msgs, req.tools, enable_thinking)
-                prompt_tokens, p_cache, full_prompt_tokens, kv_hit = _prepare_prompt_and_cache(model, tokenizer, prompt, sig)
+                prompt_tokens, p_cache, full_prompt_tokens, kv_hit, hit_type = prepare_prompt_and_cache(
+                    model, tokenizer, prompt, sig, kv_state
+                )
                 sampler = make_sampler(temp=temp, top_p=0.9)
                 logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
 
                 t0 = time.perf_counter()
                 print(
                     f"[LM-GATEWAY STREAM] model={req.model} | swap={swap_info.get('swap_ms')}ms | "
-                    f"weights={weights or 'BASE'} | kv_hit={kv_hit} (prefill={len(prompt_tokens)}/{len(full_prompt_tokens)} toks) | rag_hits={vault_hits_used}",
+                    f"weights={weights or 'BASE'} | hit_type={hit_type} kv_hit={kv_hit} "
+                    f"(prefill={len(prompt_tokens)}/{len(full_prompt_tokens)} toks) | rag_hits={vault_hits_used}",
                     flush=True,
                 )
 
