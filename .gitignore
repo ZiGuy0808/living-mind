@@ -27,5 +27,6 @@ data_qwen4/
 *.blend1
 .pytest_cache/
 
-# Private local curated engineering trajectories
+# Private local curated engineering trajectories & local swarm scratch
 data_factory/frontier_logs/
+swarm/
