@@ -14,8 +14,14 @@ from pydantic import BaseModel, ConfigDict
 
 from .brain import LivingBrain, clean_model_output, format_chat_prompt
 from .config import DATA_DIR, DEFAULT_MODEL_ID, LOBES_DIR, ensure_dirs
-from .execution_trace import build_execution_trace, choose_execution_mode, read_recent_traces
-from .router import GuardedLobeRouter
+from .execution_trace import choose_execution_mode, read_recent_traces
+from .router import (
+    FACTUAL_SHARD_PREFIXES,
+    GuardedLobeRouter,
+    factual_shard_family,
+    sibling_factual_shards,
+    vault_guided_best_shard,
+)
 from .vault import ExactVault
 
 ensure_dirs()
@@ -345,6 +351,294 @@ def _split_thinking(raw: str) -> tuple[str, str]:
     return "", raw.strip()
 
 
+def _collapse_tool_path_factual_books(
+    weights: dict[str, float],
+    query: str,
+    vault: Optional[ExactVault] = None,
+    trained_ids: Optional[list[str]] = None,
+) -> tuple[dict[str, float], Optional[str]]:
+    """
+    Tool/agent clients cannot use the multi-phase sequential DAG. Blending several factual
+    books at 0.5/0.5 collapses recall (16.7% vs 100% at 1.0), so keep ONLY the single best
+    factual shard at full 1.0 weight (plus any non-book skill adapters).
+
+    The best shard is chosen by fast CPU FTS5 hit counts from ExactVault (if available), so
+    e.g. 'Isaiah 14' / 'Lucifer' -> kjv_04_prophets, 'Job' -> kjv_03_wisdom, and
+    'Nehushtan' / 'Hezekiah' -> kjv_02_historical instead of an arbitrary score tie-break.
+    Fail-safe: falls back to the highest router weight if vault/db is unavailable.
+    """
+    if not weights:
+        return weights, None
+    facts = [(b, float(w)) for b, w in weights.items() if str(b).startswith(FACTUAL_SHARD_PREFIXES)]
+    if len(facts) < 2:
+        return weights, None
+    fact_ids = [b for b, _ in facts]
+    candidate_ids = list(fact_ids)
+    families = {factual_shard_family(b) for b in fact_ids}
+    if vault is not None and len(families) == 1 and trained_ids:
+        candidate_ids = sibling_factual_shards(list(trained_ids), fact_ids)
+    best = vault_guided_best_shard(vault, query, candidate_ids, weights=weights)
+    if not best:
+        best = max(facts, key=lambda kv: kv[1])[0]
+    collapsed: dict[str, float] = {
+        b: w for b, w in weights.items() if not str(b).startswith(FACTUAL_SHARD_PREFIXES)
+    }
+    collapsed[best] = 1.0
+    if set(collapsed.keys()) == {best}:
+        collapsed = {best: 1.0}
+    return collapsed, best
+
+
+TURN_LOG_REQUIRED_FIELDS: tuple[str, ...] = (
+    "query",
+    "routed_lobes",
+    "active_weights",
+    "swap_ms",
+    "prefill_toks",
+    "total_prompt_toks",
+    "kv_hit",
+    "gen_toks",
+    "tok_per_s",
+    "finish_reason",
+    "tool_calls_count",
+    "rag_hits",
+)
+
+
+def _coerce_float(value: Any, default: float = 0.0) -> float:
+    try:
+        if value is None:
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _coerce_int(value: Any, default: int = 0) -> int:
+    try:
+        if value is None:
+            return default
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _live_trace_path() -> Path:
+    return DATA_DIR / "traces" / "live_execution.jsonl"
+
+
+def _append_turn_log(record: dict[str, Any]) -> Optional[dict[str, Any]]:
+    try:
+        p = _live_trace_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return record
+    except Exception:
+        return None
+
+
+def build_turn_log(
+    *,
+    query: Any = "",
+    routed_lobes: Optional[list[str]] = None,
+    active_weights: Optional[dict[str, Any]] = None,
+    swap_ms: Any = None,
+    swap_info: Optional[dict[str, Any]] = None,
+    prefill_toks: Any = 0,
+    total_prompt_toks: Any = 0,
+    kv_hit: Any = False,
+    gen_toks: Any = 0,
+    tok_per_s: Any = 0.0,
+    finish_reason: Any = "stop",
+    tool_calls_count: Any = 0,
+    rag_hits: Any = 0,
+    elapsed_s: Any = 0.0,
+    route_meta: Optional[dict[str, Any]] = None,
+    execution_mode: Any = "",
+    mode_reason: Any = "",
+    model: Any = "",
+    stream: Any = False,
+    citations: Optional[list[Any]] = None,
+    phases: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
+    """
+    Build a complete, legacy-compatible structured turn record for live_execution.jsonl.
+    Safe if any optional field is missing/None/malformed (never raises).
+    """
+    swap_info_d = swap_info if isinstance(swap_info, dict) else {}
+    route_meta_d = route_meta if isinstance(route_meta, dict) else {}
+    weights_in = active_weights if isinstance(active_weights, dict) else {}
+    clean_weights: dict[str, float] = {}
+    for k, v in weights_in.items():
+        try:
+            clean_weights[str(k)] = round(float(v), 4)
+        except (TypeError, ValueError):
+            continue
+
+    if isinstance(routed_lobes, (list, tuple, set)):
+        clean_routed = [str(x) for x in routed_lobes if x]
+    else:
+        clean_routed = []
+    if not clean_routed and isinstance(route_meta_d.get("active_lobes"), list):
+        clean_routed = [
+            str(a.get("book_id"))
+            for a in route_meta_d["active_lobes"]
+            if isinstance(a, dict) and a.get("book_id")
+        ]
+    if not clean_routed:
+        clean_routed = list(clean_weights.keys())
+
+    swap_val = _coerce_float(swap_ms if swap_ms is not None else swap_info_d.get("swap_ms", 0.0))
+    prefill = _coerce_int(prefill_toks)
+    total_prompt = _coerce_int(total_prompt_toks) or prefill
+    gen = _coerce_int(gen_toks)
+    tps = round(_coerce_float(tok_per_s), 1)
+    elapsed = round(_coerce_float(elapsed_s), 2)
+    rag = _coerce_int(rag_hits)
+    finish = str(finish_reason or "stop")
+    tools_count = _coerce_int(tool_calls_count)
+
+    adapters_pulled: list[dict[str, Any]] = []
+    ad_meta = None
+    try:
+        from .execution_trace import _adapter_file_meta
+
+        ad_meta = _adapter_file_meta
+    except Exception:
+        ad_meta = None
+    route_by_id = {
+        str(a.get("book_id")): a
+        for a in (route_meta_d.get("active_lobes") or [])
+        if isinstance(a, dict) and a.get("book_id")
+    }
+    for bid, w in clean_weights.items():
+        meta = {"format": "NONE", "size_mb": 0.0, "lobe_class": "factual_book"}
+        if ad_meta is not None:
+            try:
+                meta.update(ad_meta(bid) or {})
+            except Exception as exc:
+                print(f"[LM-GATEWAY] adapter file metadata unavailable for {bid}: {exc}", flush=True)
+        ra = route_by_id.get(bid) or {}
+        adapters_pulled.append(
+            {
+                "lobe_id": bid,
+                "title": str(ra.get("title") or bid),
+                "lobe_class": meta.get("lobe_class", "factual_book"),
+                "format": meta.get("format", "NONE"),
+                "size_mb": meta.get("size_mb", 0.0),
+                "weight": round(w, 3),
+                "router_score": ra.get("score"),
+                "router_reasons": ra.get("reasons") or [],
+            }
+        )
+
+    vault_passages: list[dict[str, Any]] = []
+    for c in citations or []:
+        try:
+            if isinstance(c, dict):
+                text = str(c.get("text") or "")
+                vault_passages.append(
+                    {
+                        "book_id": c.get("book_id"),
+                        "title": c.get("book_title") or c.get("title") or c.get("book_id"),
+                        "citation": c.get("citation") or "",
+                        "score": round(_coerce_float(c.get("score", 0.0)), 3),
+                        "preview": text[:180].replace("\n", " "),
+                    }
+                )
+            else:
+                text = str(getattr(c, "text", "") or "")
+                cit_attr = getattr(c, "citation", "")
+                cit = cit_attr() if callable(cit_attr) else cit_attr
+                vault_passages.append(
+                    {
+                        "book_id": getattr(c, "book_id", None),
+                        "title": getattr(c, "book_title", None) or getattr(c, "book_id", None),
+                        "citation": str(cit or ""),
+                        "score": round(_coerce_float(getattr(c, "score", 0.0)), 3),
+                        "preview": text[:180].replace("\n", " "),
+                    }
+                )
+        except Exception:
+            continue
+
+    phases_list = phases if isinstance(phases, list) else []
+    record: dict[str, Any] = {
+        "trace_id": uuid.uuid4().hex[:10],
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "query": str(query or "")[:400],
+        "model": str(model or ""),
+        "stream": bool(stream),
+        # Canonical structured turn fields
+        "routed_lobes": clean_routed,
+        "active_weights": clean_weights,
+        "swap_ms": round(swap_val, 2),
+        "prefill_toks": prefill,
+        "total_prompt_toks": total_prompt,
+        "kv_hit": bool(kv_hit),
+        "gen_toks": gen,
+        "tok_per_s": tps,
+        "finish_reason": finish,
+        "tool_calls_count": tools_count,
+        "rag_hits": rag,
+        # Legacy-compatible sections (same shape as execution_trace.build_execution_trace)
+        "rag_mode": "weights_plus_vault" if rag > 0 else "no_rag_pure_weights",
+        "router": {
+            "route_ms": _coerce_float(route_meta_d.get("route_ms", 0.0)),
+            "execution_mode": str(execution_mode or ""),
+            "mode_reason": str(mode_reason or ""),
+            "top_candidates": [
+                {
+                    "lobe_id": c.get("book_id"),
+                    "state": c.get("state"),
+                    "score": c.get("total_score"),
+                    "title_score": c.get("title_score"),
+                    "entity_score": c.get("entity_score"),
+                    "semantic_score": c.get("semantic_score"),
+                    "reasons": c.get("reasons") or [],
+                }
+                for c in (route_meta_d.get("all_candidates") or [])[:5]
+                if isinstance(c, dict)
+            ],
+        },
+        "adapters_pulled": adapters_pulled,
+        "gpu_activation": {
+            "swap_ms": round(swap_val, 2),
+            "adapted_layers": 0,
+            "total_layers": 0,
+            "frozen_ssm_layers": 0,
+            "cache_hit": bool(swap_info_d.get("cache_hit", False)),
+        },
+        "vault_reads": {
+            "enabled": rag > 0,
+            "vault_ms": 0.0,
+            "passages_read": len(vault_passages) or rag,
+            "summary": (
+                "0 passages read (NO RAG — answered purely from model + LoRA weights)"
+                if rag == 0
+                else f"Read {rag} lossless vault passage(s)"
+            ),
+            "passages": vault_passages,
+        },
+        "phases": phases_list,
+        "totals": {
+            "elapsed_s": elapsed,
+            "tokens": gen,
+            "tok_per_s": tps,
+            "swap_ms": round(swap_val, 2),
+        },
+    }
+    return record
+
+
+def _log_turn(**kwargs: Any) -> Optional[dict[str, Any]]:
+    try:
+        return _append_turn_log(build_turn_log(**kwargs))
+    except Exception:
+        return None
+
+
 class ChatCompletionsReq(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -497,6 +791,9 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             critic_verdict = "SKIPPED"
             final_ans = draft_ans
             final_think = draft_think
+            two_hat_tokens = _coerce_int(draft_res.get("tokens", 0))
+            two_hat_swap_ms = _coerce_float((draft_res.get("swap_info") or {}).get("swap_ms", 0.0))
+            two_hat_elapsed = _coerce_float(draft_res.get("elapsed_s", 0.0))
             if critic_id and query:
                 c_msgs = [
                     {
@@ -518,6 +815,9 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                     max_think_tokens=100,
                 )
                 c_txt = c_res["text"]
+                two_hat_tokens += _coerce_int(c_res.get("tokens", 0))
+                two_hat_swap_ms += _coerce_float((c_res.get("swap_info") or {}).get("swap_ms", 0.0))
+                two_hat_elapsed += _coerce_float(c_res.get("elapsed_s", 0.0))
                 if "VERDICT: ERROR" in c_txt.upper():
                     critic_verdict = f"ERROR ({c_txt[:140]})"
                     rev_msgs = [
@@ -537,6 +837,9 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                         strip_thinking=False,
                         max_think_tokens=200,
                     )
+                    two_hat_tokens += _coerce_int(rev_res.get("tokens", 0))
+                    two_hat_swap_ms += _coerce_float((rev_res.get("swap_info") or {}).get("swap_ms", 0.0))
+                    two_hat_elapsed += _coerce_float(rev_res.get("elapsed_s", 0.0))
                     r_think, r_ans = _split_thinking(rev_res["text"])
                     if r_ans.strip():
                         final_ans = r_ans
@@ -548,6 +851,26 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             print(
                 f"[LM-TWO-HAT] weights={weights or 'BASE'} | critic={critic_id} -> {critic_verdict}",
                 flush=True,
+            )
+            _log_turn(
+                query=query or "(continuation)",
+                routed_lobes=list(weights.keys()),
+                active_weights=weights,
+                swap_ms=two_hat_swap_ms,
+                prefill_toks=0,
+                total_prompt_toks=0,
+                kv_hit=False,
+                gen_toks=two_hat_tokens,
+                tok_per_s=round(two_hat_tokens / max(two_hat_elapsed, 1e-4), 1),
+                finish_reason="stop",
+                tool_calls_count=0,
+                rag_hits=vault_hits_used,
+                elapsed_s=two_hat_elapsed,
+                route_meta=route_meta,
+                execution_mode="two_hat",
+                mode_reason=f"Two-Hat critic={critic_id} verdict={critic_verdict}",
+                model=req.model,
+                stream=bool(req.stream),
             )
             if not req.stream:
                 msg_obj: dict[str, Any] = {"role": "assistant", "content": final_ans}
@@ -575,23 +898,24 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
 
         # V5.5 Multi-Phase 1.0 Sequential Hybrid DAG when >=2 competing factual books or mixed book+skill routed
         # (prevents SwiGLU 50/50 factual collapse on OpenAI API clients like DeepSeek Harness, Cursor, Open WebUI!)
+        if req.tools and len(weights) >= 2:
+            # Tool/agent clients can't use the multi-phase DAG. Blending several factual books at 0.5/0.5
+            # collapses recall (16.7% vs 100% at 1.0), so keep ONLY the single best factual book at full weight
+            # (plus any non-book skill adapters), chosen with vault-guided FTS5 hit counts when available.
+            collapsed_weights, best = _collapse_tool_path_factual_books(
+                weights,
+                query,
+                vault=vault,
+                trained_ids=list(router.available_trained_lobes().keys()),
+            )
+            if best:
+                weights = collapsed_weights
+                print(f"[LM-GATEWAY] tool-path collapsed factual books -> {best} @1.0", flush=True)
         routed_list = [
             {"book_id": bid, "title": router.available_trained_lobes().get(bid, {}).get("title", bid), "weight": w}
             for bid, w in weights.items()
         ]
         exec_mode, mode_reason = choose_execution_mode(routed_list)
-        if req.tools and len(weights) >= 2:
-            # Tool/agent clients can't use the multi-phase DAG. Blending several factual books at 0.5/0.5
-            # collapses recall (16.7% vs 100% at 1.0), so keep ONLY the single best factual book at full weight
-            # (plus any non-book skill adapters).
-            _fact_prefixes = ("kjv_", "the_chronicles", "valdris_", "last_light")
-            facts = [(b, w) for b, w in weights.items() if b.startswith(_fact_prefixes)]
-            if len(facts) >= 2:
-                best = max(facts, key=lambda kv: kv[1])[0]
-                weights = {b: (1.0 if b == best else w) for b, w in weights.items() if not b.startswith(_fact_prefixes) or b == best}
-                if len(weights) == 1:
-                    weights = {best: 1.0}
-                print(f"[LM-GATEWAY] tool-path collapsed factual books -> {best} @1.0", flush=True)
         if (
             exec_mode == "multiphase_sequential"
             and req.model in ("living-mind-auto", "living-mind-auto-rag")
@@ -606,15 +930,28 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 enable_thinking=enable_thinking,
                 max_think_tokens=max_think,
             )
-            build_execution_trace(
-                query=f"[gateway:{req.model}] {query[:180]}",
-                rag_mode="pure_weights" if vault_hits_used == 0 else "weights_plus_vault",
-                route_dict={**route_meta, "active_lobes": routed_list, "execution_mode": exec_mode, "mode_reason": mode_reason},
+            hyb_swap_info = hyb_out.get("swap_info") or {}
+            _log_turn(
+                query=query[:400],
+                routed_lobes=[str(b) for b in weights.keys()],
+                active_weights=weights,
+                swap_ms=hyb_swap_info.get("swap_ms", 0.0),
+                swap_info=hyb_swap_info,
+                prefill_toks=0,
+                total_prompt_toks=0,
+                kv_hit=False,
+                gen_toks=hyb_out.get("tokens", 0),
+                tok_per_s=hyb_out.get("tok_per_s", 0.0),
+                finish_reason="stop",
+                tool_calls_count=0,
+                rag_hits=vault_hits_used,
+                elapsed_s=hyb_out.get("elapsed_s", 0.0),
+                route_meta=route_meta,
                 execution_mode=exec_mode,
                 mode_reason=mode_reason,
-                learned_out=hyb_out,
-                citations=[],
-                vault_ms=0.0,
+                model=req.model,
+                stream=bool(req.stream),
+                phases=hyb_out.get("phases") or [],
             )
             hyb_txt = hyb_out.get("text", "")
             if not req.stream:
@@ -644,6 +981,7 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 model, tokenizer = brain.ensure_loaded()
                 swap_info = brain.activate_lobes(weights)
                 prompt = _build_prompt_with_tools(tokenizer, msgs, req.tools, enable_thinking)
+                prompt_toks = len(tokenizer.encode(prompt))
                 sampler = make_sampler(temp=temp, top_p=0.9)
                 logits_processors = make_logits_processors(repetition_penalty=1.12, repetition_context_size=32)
                 t0 = time.perf_counter()
@@ -674,12 +1012,34 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 msg_obj["reasoning_content"] = think_txt
             if tool_calls:
                 msg_obj["tool_calls"] = tool_calls
+            finish_reason = "tool_calls" if tool_calls else "stop"
+            _log_turn(
+                query=query or "(continuation)",
+                routed_lobes=list(weights.keys()),
+                active_weights=weights,
+                swap_ms=swap_ms,
+                swap_info=swap_info,
+                prefill_toks=prompt_toks,
+                total_prompt_toks=prompt_toks,
+                kv_hit=False,
+                gen_toks=approx_toks,
+                tok_per_s=tok_per_s,
+                finish_reason=finish_reason,
+                tool_calls_count=len(tool_calls),
+                rag_hits=vault_hits_used,
+                elapsed_s=elapsed,
+                route_meta=route_meta,
+                execution_mode=exec_mode,
+                mode_reason=mode_reason,
+                model=req.model,
+                stream=False,
+            )
             return {
                 "id": comp_id,
                 "object": "chat.completion",
                 "created": created,
                 "model": req.model,
-                "choices": [{"index": 0, "message": msg_obj, "finish_reason": "tool_calls" if tool_calls else "stop"}],
+                "choices": [{"index": 0, "message": msg_obj, "finish_reason": finish_reason}],
                 "usage": {
                     "prompt_tokens": 0,
                     "completion_tokens": approx_toks,
@@ -836,25 +1196,28 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                     f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_per_s:.1f} tok/s) | tool_calls={emitted_tools} ({tool_call_index})",
                     flush=True,
                 )
-                try:
-                    stream_routed = [
-                        {"book_id": bid, "title": router.available_trained_lobes().get(bid, {}).get("title", bid), "weight": w}
-                        for bid, w in weights.items()
-                    ]
-                    stream_mode = "base_only" if not weights else ("single_full" if len(weights) == 1 else "skill_rank_stack")
-                    build_execution_trace(
-                        query=query[:220] or "(continuation)",
-                        rag_mode="no_rag_pure_weights" if vault_hits_used == 0 else "weights_plus_vault",
-                        route_dict={**route_meta, "active_lobes": stream_routed, "execution_mode": stream_mode, "mode_reason": f"Live stream ({tok_count} toks, {tok_per_s} tok/s, kv_hit={kv_hit})"},
-                        execution_mode=stream_mode,
-                        mode_reason=f"Live stream ({tok_count} toks, {tok_per_s} tok/s, kv_hit={kv_hit})",
-                        learned_out={"swap_info": swap_info, "tokens": tok_count, "elapsed_s": round(elapsed, 2), "tok_per_s": tok_per_s},
-                        citations=[],
-                        vault_ms=0.0,
-                    )
-                except Exception:
-                    pass
                 finish_reason = "tool_calls" if emitted_tools else ("length" if tok_count >= max_tokens else "stop")
+                _log_turn(
+                    query=query[:400] or "(continuation)",
+                    routed_lobes=list(weights.keys()),
+                    active_weights=weights,
+                    swap_ms=swap_info.get("swap_ms", 0.0),
+                    swap_info=swap_info,
+                    prefill_toks=len(prompt_tokens),
+                    total_prompt_toks=len(full_prompt_tokens),
+                    kv_hit=bool(kv_hit),
+                    gen_toks=tok_count,
+                    tok_per_s=tok_per_s,
+                    finish_reason=finish_reason,
+                    tool_calls_count=tool_call_index,
+                    rag_hits=vault_hits_used,
+                    elapsed_s=elapsed,
+                    route_meta=route_meta,
+                    execution_mode=exec_mode,
+                    mode_reason=mode_reason,
+                    model=req.model,
+                    stream=True,
+                )
                 done_chunk = {
                     "id": comp_id,
                     "object": "chat.completion.chunk",

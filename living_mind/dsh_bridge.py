@@ -469,17 +469,22 @@ def _check_claims(text: str, book_ids: Optional[list[str]]) -> list[str]:
     and absolute claims ('exactly five', 'only', 'never') that need a source. Quoted verse text is skipped
     because verify_quotes already handles it."""
     no_quotes = re.sub(r"[\"“][^\"”]{12,}[\"”]", " ", text)
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", no_quotes) if len(s.strip()) > 40]
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", no_quotes) if len(s.strip()) > 20]
     notes: list[str] = []
     for s in sentences[:25]:
+        absolute = _ABSOLUTE_CLAIM_RE.search(s)
         words = {w for w in re.findall(r"[a-z]{5,}", s.lower()) if w not in _CLAIM_STOP}
-        if len(words) < 4:
+        if len(words) < 4 and not absolute:
+            continue
+        if not words:
             continue
         hits, _ = vault.search(s, book_ids=book_ids, top_k=3)
         corpus = " ".join(h.text.lower() for h in hits)
         support = sum(1 for w in words if w in corpus) / len(words)
-        absolute = _ABSOLUTE_CLAIM_RE.search(s)
-        if support < 0.35:
+        # Absolute/exact-count claims ("exactly five lines in the whole Bible", "only", "never", "all")
+        # can never be proven by partial overlap with top-3 passages; require near-verbatim grounding.
+        is_unsupported = (support < 0.85) if absolute else (support < 0.35)
+        if is_unsupported:
             tag = "UNSUPPORTED" + (" + ABSOLUTE CLAIM" if absolute else "")
             notes.append(f"{tag} ({int(support * 100)}% grounded): {s[:160]}")
     return notes

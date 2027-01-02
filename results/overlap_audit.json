@@ -1,0 +1,3640 @@
+{
+  "audit_version": 1,
+  "generated_at_utc": "2027-01-02T00:14:22+00:00",
+  "root": ".",
+  "compute": "CPU only (0.0 GB GPU); no MLX/model loaded",
+  "elapsed_s": 0.84,
+  "definitions": {
+    "ngram_n": 13,
+    "normalization": "NFKC not used; lowercase + re.findall(r'[a-z0-9]+', text.lower()), matching living_mind/factory_trainer.py and experiments/fetch_academic_datasets.py",
+    "13gram_overlap_definition": "A benchmark question overlaps a training source if ANY exact 13-token sequence of the normalized question appears contiguously in a normalized training string/stream. Questions shorter than 13 tokens have zero 13-grams by definition.",
+    "normalized_question_overlap_definition": "Full normalized benchmark question equals a normalized question/prompt/q/problem field of a structured training record (structured_field_exact) OR appears as a contiguous token subsequence inside a training string (text_substring) for questions with >= 4 tokens. Shorter questions rely on structured_field_exact only, preventing trivial 1-token matches such as 'hi'.",
+    "aggregation": "Counts per benchmark use unique normalized questions; counts per source count unique normalized questions hit in that source; source x benchmark matrix cells are sparse (only nonzero cells stored) with per-cell no. of overlapped questions and shared 13-gram count.",
+    "question_text_only": "Only benchmark QUESTION/PROMPT text is audited; benchmark answer leakage, semantic fact leakage, and paraphrases below exact 13-gram length are NOT measured by this audit."
+  },
+  "exclusion_policy": {
+    "frontier_logs": {
+      "path": "data_factory/frontier_logs",
+      "excluded_by_resolved_path": true,
+      "files_read": 0,
+      "note": "Directory is pruned from os.walk before traversal/reading; no file inside it is listed, opened, or quoted."
+    },
+    "excluded_data_factory_files": [
+      {
+        "path": "data_factory/README.md",
+        "reason": "documentation, not training corpus"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/alpine_cabin_ext_3q.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/alpine_cabin_int.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/alpine_timber_cabin.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/alpine_timber_cabin.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/blacksmith_ext_3q.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/blacksmith_int.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/blacksmith_workshop_cottage.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/blacksmith_workshop_cottage.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/fx_ember_sheet.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/human_walk_ik.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/human_walk_ik.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/human_walk_pose.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/modern_penthouse_int.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/modern_skyscraper_ext.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/modern_skyscraper_penthouse.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/modern_skyscraper_penthouse.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/scifi_command_deck.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/scifi_command_deck.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/neon_gold/outputs/scifi_deck_int.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/manifest.json",
+        "reason": "dataset manifest metadata, not training corpus"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/hearth_cauldron_set.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/hearth_cauldron_set.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/iron_banded_barrels_crates.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/iron_banded_barrels_crates.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/modern_glass_office_desk.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/modern_glass_office_desk.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/oak_trestle_table_bench.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/oak_trestle_table_bench.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/rustic_box_bed.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/rustic_box_bed.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/scifi_hologram_console.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/scifi_hologram_console.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/timber_shelving_clutter.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/timber_shelving_clutter.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/wrought_iron_lantern_rack.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/deepseek_props/outputs/wrought_iron_lantern_rack.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_glb_studio.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_studio.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/qwen4_after_verified/after_trapper_ext.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/qwen4_after_verified/after_trapper_glb_studio.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/qwen4_after_verified/summary.json",
+        "reason": "evaluation summary metadata, not training corpus"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/alpine_cabin_compact.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/alpine_cabin_compact.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/alpine_cabin_compact_ext.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/modern_penthouse_compact.fbx",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/modern_penthouse_compact.glb",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/gaming_aaa/compact_complete/outputs/modern_penthouse_compact_ext.png",
+        "reason": "binary/asset file (not text corpus)"
+      },
+      {
+        "path": "data_factory/academic/manifest.json",
+        "reason": "dataset manifest metadata, not training corpus"
+      },
+      {
+        "path": "data_factory/academic/eval/math_500_50.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/academic/eval/mmlu_pro_biology_50.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/academic/eval/mmlu_pro_chemistry_50.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/academic/eval/mmlu_pro_physics_50.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/knowledge/codex_of_valdris_exam.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/chess/puzzles_eval_24.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      },
+      {
+        "path": "data_factory/chess/puzzles_eval_heldout.json",
+        "reason": "held-out evaluation questions/exam (not training data)"
+      }
+    ],
+    "excluded_training_generator_variables": [
+      "experiments/build_deepseek_props.py::PROP_TASKS (training data-generation prompts, not held-out benchmark questions)",
+      "experiments/run_massive_book_mastery.py::keep_anchors (training anchors for temporal update lobe, not held-out questions)",
+      "experiments/train_qwen4_critical_thinking.py chess calibration pairs (derived from training blunder/critic decks; not static literal question list)"
+    ],
+    "out_of_scope_question_locations": [
+      "Questions embedded inside living_mind/ Python modules (e.g. living_mind/shadow_forge.py Flappy Bird / Neon Asteroid Dodger arena tasks) are not in benchmarks/ or experiments/ and are not audited here.",
+      "Runtime-generated routing stress prompts in benchmarks/bench_router_500.py (160 generated subfield queries + hijack queries) are not static literals; only its static casual_ood list (20 prompts) is audited."
+    ]
+  },
+  "datasets_inventory": {
+    "local_training_sources": {
+      "path_roots": [
+        "data_factory/ (excluding frontier_logs/)",
+        "sample_books/"
+      ],
+      "source_file_count": 60,
+      "text_bytes": 8895111,
+      "tokens_total": 1575178,
+      "note": "All locally present text/code/json/jsonl training decks and book corpora in data_factory/ + sample_books/; manifests/docs and held-out eval files excluded explicitly."
+    },
+    "local_held_out_eval_question_sets": [
+      {
+        "benchmark": "data_factory/academic/eval/math_500_50.json",
+        "questions": 50,
+        "referenced_by": [
+          "experiments/run_academic_college_mastery.py"
+        ],
+        "source_dataset_names": [
+          "HuggingFaceH4/MATH-500"
+        ],
+        "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here."
+      },
+      {
+        "benchmark": "data_factory/academic/eval/mmlu_pro_biology_50.json",
+        "questions": 49,
+        "referenced_by": [
+          "experiments/run_academic_college_mastery.py"
+        ],
+        "source_dataset_names": [
+          "TIGER-Lab/MMLU-Pro"
+        ],
+        "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here."
+      },
+      {
+        "benchmark": "data_factory/academic/eval/mmlu_pro_chemistry_50.json",
+        "questions": 50,
+        "referenced_by": [
+          "experiments/run_academic_college_mastery.py"
+        ],
+        "source_dataset_names": [
+          "TIGER-Lab/MMLU-Pro"
+        ],
+        "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here."
+      },
+      {
+        "benchmark": "data_factory/academic/eval/mmlu_pro_physics_50.json",
+        "questions": 50,
+        "referenced_by": [
+          "experiments/run_academic_college_mastery.py"
+        ],
+        "source_dataset_names": [
+          "TIGER-Lab/MMLU-Pro"
+        ],
+        "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here."
+      },
+      {
+        "benchmark": "data_factory/knowledge/codex_of_valdris_exam.json",
+        "questions": 18,
+        "referenced_by": [
+          "experiments/run_massive_book_mastery.py"
+        ],
+        "source_dataset_names": [],
+        "note": "Explicitly an exam (not training); excluded from training corpora."
+      },
+      {
+        "benchmark": "data_factory/chess/puzzles_eval_heldout.json",
+        "questions": 60,
+        "referenced_by": [
+          "experiments/run_qwen4_stage0_diagnostics.py",
+          "experiments/train_qwen4_critical_thinking.py"
+        ],
+        "source_dataset_names": [
+          "Lichess puzzles (per repo docs)"
+        ],
+        "note": "60 held-out chess puzzles used by run_qwen4_stage0_diagnostics.py and related eval scripts. Question text audited = FEN; 13-gram/normalized matching operates on normalized FEN tokens."
+      },
+      {
+        "benchmark": "data_factory/chess/puzzles_eval_24.json",
+        "questions": 24,
+        "referenced_by": [
+          "experiments/run_qwen4_stage0_diagnostics.py",
+          "experiments/train_qwen4_critical_thinking.py"
+        ],
+        "source_dataset_names": [
+          "Lichess puzzles (per repo docs)"
+        ],
+        "note": "24-puzzle stratified subset created from puzzles_eval_heldout.json (also used by train_qwen4_critical_thinking.py). Question text audited = FEN; 13-gram/normalized matching operates on normalized FEN tokens."
+      }
+    ],
+    "external_huggingface_datasets_detected": [
+      {
+        "dataset": "FinGPT/fingpt-convfinqa",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "FreedomIntelligence/medical-o1-reasoning-SFT",
+        "config": "en",
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "HuggingFaceH4/MATH-500",
+        "config": null,
+        "split": "test",
+        "streaming": false,
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/fetch_academic_datasets.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "HuggingFaceTB/openstax_paragraphs",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/enrich_academic_factory.py",
+          "experiments/fetch_academic_datasets.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "KodCode/KodCode-Light-RL-10K",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "MegaScience/TextbookReasoning",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/enrich_academic_factory.py",
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "SWE-bench/SWE-smith-trajectories",
+        "config": null,
+        "split": "tool",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "Skywork/Skywork-Reward-Preference-80K-v0.2",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "TIGER-Lab/MMLU-Pro",
+        "config": null,
+        "split": "test",
+        "streaming": false,
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/fetch_academic_datasets.py",
+          "experiments/run_overnight_factory.py",
+          "experiments/run_wave4_star_expansion.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "TIGER-Lab/WebInstruct-verified",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/fetch_academic_datasets.py",
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "UCSC-VLAA/MedReason",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "WildEval/ZebraLogic",
+        "config": "grid_mode",
+        "split": "test",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "common-pile/libretexts",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py",
+          "experiments/run_wave4_star_expansion.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "jablonkagroup/chempile-education",
+        "config": "LibreText_Chemistry-default",
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "jablonkagroup/chempile-instruction",
+        "config": "chempile-education",
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "open-r1/OpenR1-Math-220k",
+        "config": "default",
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "open-thoughts/OpenThoughts-Agent-SFT-100K",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "open-thoughts/OpenThoughts3-1.2M",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/fetch_academic_datasets.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_dataset_or_train_stream",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "peiyi9979/Math-Shepherd",
+        "config": null,
+        "split": "train",
+        "streaming": false,
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "role": "external_huggingface_eval_or_held_out_slice",
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      }
+    ],
+    "external_huggingface_eval_datasets_not_audited": [
+      {
+        "dataset": "HuggingFaceH4/MATH-500",
+        "config": null,
+        "split": "test",
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/fetch_academic_datasets.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "KodCode/KodCode-Light-RL-10K",
+        "config": null,
+        "split": "train",
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "Skywork/Skywork-Reward-Preference-80K-v0.2",
+        "config": null,
+        "split": "train",
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "TIGER-Lab/MMLU-Pro",
+        "config": null,
+        "split": "test",
+        "used_by": [
+          "benchmarks/bench_macro_vs_separate.py",
+          "experiments/fetch_academic_datasets.py",
+          "experiments/run_overnight_factory.py",
+          "experiments/run_wave4_star_expansion.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "WildEval/ZebraLogic",
+        "config": "grid_mode",
+        "split": "test",
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      },
+      {
+        "dataset": "peiyi9979/Math-Shepherd",
+        "config": null,
+        "split": "train",
+        "used_by": [
+          "experiments/run_overnight_factory.py"
+        ],
+        "present_in_repo": false,
+        "note": "Loaded at runtime from HuggingFace by scripts; not bundled in data_factory/ or sample_books/, so not auditable offline by this script."
+      }
+    ],
+    "local_vs_external_summary": "Locally present and audited: all training decks in data_factory/ + sample_books/, plus locally snapshotted eval questions (data_factory/academic/eval/*.json, codex_of_valdris_exam.json, chess puzzles_eval_*.json) and static prompt literals in benchmarks/ + experiments/. External HuggingFace eval datasets (e.g. MMLU-Pro test, MATH-500 test, KodCode streamed slices, Math-Shepherd, Skywork-Reward, ZebraLogic) are loaded at runtime by benchmark scripts but are not stored in this repo; they are NOT audited offline."
+  },
+  "benchmark_question_sources": [
+    {
+      "benchmark": "benchmarks/bench_agentic_engineering.py",
+      "referenced_by": [
+        "benchmarks/bench_agentic_engineering.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 24,
+      "groups": [
+        {
+          "group": "TASKS",
+          "extracted_records": 24,
+          "extraction": "ast_reconstructed_build_task_prompt"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_codebase_arch.py",
+      "referenced_by": [
+        "benchmarks/bench_codebase_arch.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 30,
+      "groups": [
+        {
+          "group": "BENCHMARK",
+          "extracted_records": 30,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_multi_lora_stack.py",
+      "referenced_by": [
+        "benchmarks/bench_multi_lora_stack.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 18,
+      "groups": [
+        {
+          "group": "TRACK1_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        },
+        {
+          "group": "TRACK2_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        },
+        {
+          "group": "TRACK3_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_router_500.py",
+      "referenced_by": [
+        "benchmarks/bench_router_500.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 20,
+      "groups": [
+        {
+          "group": "casual_ood",
+          "extracted_records": 20,
+          "extraction": "ast_string_list_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_router_precision.py",
+      "referenced_by": [
+        "benchmarks/bench_router_precision.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 10,
+      "groups": [
+        {
+          "group": "DOMAIN_PROBES",
+          "extracted_records": 10,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_v55_hybrid_multilora.py",
+      "referenced_by": [
+        "benchmarks/bench_v55_hybrid_multilora.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 4,
+      "groups": [
+        {
+          "group": "FREEFORM_4LORA_ITEMS",
+          "extracted_records": 4,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/academic/eval/math_500_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "HuggingFaceH4/MATH-500"
+      ],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ],
+      "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here.",
+      "extracted_records": 50
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_biology_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ],
+      "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here.",
+      "extracted_records": 50
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_chemistry_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ],
+      "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here.",
+      "extracted_records": 50
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_physics_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ],
+      "note": "experiments/run_academic_college_mastery.py slices [:40] of each 50-question file (160 used there); full 50-question local files audited here.",
+      "extracted_records": 50
+    },
+    {
+      "benchmark": "data_factory/chess/puzzles_eval_24.json",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py",
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (held-out chess puzzle split)",
+      "source_dataset_names": [
+        "Lichess puzzles (per repo docs)"
+      ],
+      "groups": [
+        {
+          "group": "chess_puzzle_fen",
+          "count": 24,
+          "extraction": "local_eval_json_fen_field"
+        }
+      ],
+      "note": "24-puzzle stratified subset created from puzzles_eval_heldout.json (also used by train_qwen4_critical_thinking.py). Question text audited = FEN; 13-gram/normalized matching operates on normalized FEN tokens.",
+      "extracted_records": 24
+    },
+    {
+      "benchmark": "data_factory/chess/puzzles_eval_heldout.json",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py",
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (held-out chess puzzle split)",
+      "source_dataset_names": [
+        "Lichess puzzles (per repo docs)"
+      ],
+      "groups": [
+        {
+          "group": "chess_puzzle_fen",
+          "count": 60,
+          "extraction": "local_eval_json_fen_field"
+        }
+      ],
+      "note": "60 held-out chess puzzles used by run_qwen4_stage0_diagnostics.py and related eval scripts. Question text audited = FEN; 13-gram/normalized matching operates on normalized FEN tokens.",
+      "extracted_records": 60
+    },
+    {
+      "benchmark": "data_factory/knowledge/codex_of_valdris_exam.json",
+      "referenced_by": [
+        "experiments/run_massive_book_mastery.py"
+      ],
+      "local_or_external": "local (hand-authored held-out exam stored under data_factory/knowledge; excluded from training scan)",
+      "source_dataset_names": [],
+      "groups": [
+        {
+          "group": "single_volume_questions",
+          "count": 12,
+          "extraction": "local_eval_json_question_field"
+        },
+        {
+          "group": "multihop_questions",
+          "count": 4,
+          "extraction": "local_eval_json_question_field"
+        },
+        {
+          "group": "temporal_update_questions",
+          "count": 2,
+          "extraction": "local_eval_json_question_field"
+        }
+      ],
+      "note": "Explicitly an exam (not training); excluded from training corpora.",
+      "extracted_records": 18
+    },
+    {
+      "benchmark": "experiments/eval_qwen4_gaming_aaa.py",
+      "referenced_by": [
+        "experiments/eval_qwen4_gaming_aaa.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "groups": [
+        {
+          "group": "tests",
+          "extracted_records": 2,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_academic_college_mastery.py",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 10,
+      "groups": [
+        {
+          "group": "forget_tests",
+          "extracted_records": 5,
+          "extraction": "ast_tuple_prompt_index_rule"
+        },
+        {
+          "group": "route_tests",
+          "extracted_records": 5,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_massive_book_mastery.py",
+      "referenced_by": [
+        "experiments/run_massive_book_mastery.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "groups": [
+        {
+          "group": "aethel_qs",
+          "extracted_records": 2,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 1,
+      "groups": [
+        {
+          "group": "UNSEEN_CABIN_PROMPT",
+          "extracted_records": 1,
+          "extraction": "ast_prompt_fstring_constant"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/study_entire_bible_qwen4.py",
+      "referenced_by": [
+        "experiments/study_entire_bible_qwen4.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 23,
+      "groups": [
+        {
+          "group": "FUN_FACT_PROMPTS",
+          "extracted_records": 3,
+          "extraction": "ast_tuple_prompt_index_rule"
+        },
+        {
+          "group": "HARD_BIBLE_TRIVIA",
+          "extracted_records": 20,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/train_qwen4_critical_thinking.py",
+      "referenced_by": [
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 3,
+      "groups": [
+        {
+          "group": "neuro_symbolic_benchmark",
+          "extracted_records": 3,
+          "extraction": "ast_for_loop_literal_tuple"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/train_qwen4_gaming_aaa.py",
+      "referenced_by": [
+        "experiments/train_qwen4_gaming_aaa.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "groups": [
+        {
+          "group": "tests",
+          "extracted_records": 2,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    }
+  ],
+  "training_sources": [
+    {
+      "source": "data_factory/critical_thinking/neon_reasoning_gold.jsonl",
+      "category": "data_factory/critical_thinking",
+      "kind": "jsonl",
+      "bytes": 24738,
+      "chars": 24691,
+      "tokens": 4223,
+      "structured_field_count": 10,
+      "parse_errors": 0,
+      "n_string_streams": 60
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props_verified.jsonl",
+      "category": "data_factory/gaming_aaa",
+      "kind": "jsonl",
+      "bytes": 115114,
+      "chars": 114953,
+      "tokens": 20727,
+      "structured_field_count": 7,
+      "parse_errors": 0,
+      "n_string_streams": 77
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_aaa_critic.jsonl",
+      "category": "data_factory/gaming_aaa",
+      "kind": "jsonl",
+      "bytes": 26587,
+      "chars": 26576,
+      "tokens": 3508,
+      "structured_field_count": 20,
+      "parse_errors": 0,
+      "n_string_streams": 118
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/aaa_fx_and_godot_shaders.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 21224,
+      "chars": 21224,
+      "tokens": 3393,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/alpine_timber_cabin.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 76718,
+      "chars": 76716,
+      "tokens": 13439,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/blacksmith_workshop_cottage.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 65101,
+      "chars": 65101,
+      "tokens": 11878,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/human_biomechanics_walk_ik.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 43574,
+      "chars": 43574,
+      "tokens": 7107,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/modern_glass_skyscraper_penthouse.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 37237,
+      "chars": 37231,
+      "tokens": 6598,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/scifi_orbital_command_deck.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 31542,
+      "chars": 31542,
+      "tokens": 5370,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/human_walk_stride.json",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs",
+      "kind": "json",
+      "bytes": 5289,
+      "chars": 5289,
+      "tokens": 3,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 3
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/fire_flipbook_particle.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 2764,
+      "chars": 2764,
+      "tokens": 489,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/hologram_scanline.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 1830,
+      "chars": 1830,
+      "tokens": 320,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/pbr_weathering_grime.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 2795,
+      "chars": 2795,
+      "tokens": 498,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/wind_foliage_sway.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 1812,
+      "chars": 1812,
+      "tokens": 303,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 6995,
+      "chars": 6995,
+      "tokens": 1352,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 8133,
+      "chars": 8133,
+      "tokens": 1587,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 6213,
+      "chars": 6213,
+      "tokens": 1282,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4908,
+      "chars": 4908,
+      "tokens": 973,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4564,
+      "chars": 4564,
+      "tokens": 892,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 7788,
+      "chars": 7788,
+      "tokens": 1489,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/timber_shelving_clutter.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4161,
+      "chars": 4161,
+      "tokens": 790,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 7874,
+      "chars": 7874,
+      "tokens": 1386,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py",
+      "category": "data_factory/gaming_aaa/qwen4_after_verified",
+      "kind": "py",
+      "bytes": 11975,
+      "chars": 10702,
+      "tokens": 2024,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_trapper_cabin.py",
+      "category": "data_factory/gaming_aaa/qwen4_after_verified",
+      "kind": "py",
+      "bytes": 15464,
+      "chars": 15342,
+      "tokens": 2937,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/compact_complete/alpine_cabin_compact.py",
+      "category": "data_factory/gaming_aaa/compact_complete",
+      "kind": "py",
+      "bytes": 8806,
+      "chars": 8806,
+      "tokens": 1868,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/compact_complete/modern_penthouse_compact.py",
+      "category": "data_factory/gaming_aaa/compact_complete",
+      "kind": "py",
+      "bytes": 5351,
+      "chars": 5351,
+      "tokens": 1126,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/academic/textbooks/biology_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 180966,
+      "chars": 180342,
+      "tokens": 28025,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/academic/textbooks/chemistry_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 181863,
+      "chars": 180903,
+      "tokens": 29092,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/academic/textbooks/math_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 180700,
+      "chars": 180244,
+      "tokens": 31360,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/academic/textbooks/physics_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 181021,
+      "chars": 180362,
+      "tokens": 30223,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/academic/train/biology_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 162169,
+      "chars": 162002,
+      "tokens": 21454,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600
+    },
+    {
+      "source": "data_factory/academic/train/biology_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0
+    },
+    {
+      "source": "data_factory/academic/train/biology_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 43204,
+      "chars": 43152,
+      "tokens": 4739,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 175141,
+      "chars": 174032,
+      "tokens": 25625,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 45521,
+      "chars": 45506,
+      "tokens": 5998,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840
+    },
+    {
+      "source": "data_factory/academic/train/math_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 171395,
+      "chars": 171342,
+      "tokens": 25849,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600
+    },
+    {
+      "source": "data_factory/academic/train/math_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0
+    },
+    {
+      "source": "data_factory/academic/train/math_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 53730,
+      "chars": 53700,
+      "tokens": 7651,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840
+    },
+    {
+      "source": "data_factory/academic/train/physics_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 187445,
+      "chars": 187264,
+      "tokens": 27756,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600
+    },
+    {
+      "source": "data_factory/academic/train/physics_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0
+    },
+    {
+      "source": "data_factory/academic/train/physics_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 54373,
+      "chars": 54356,
+      "tokens": 7845,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840
+    },
+    {
+      "source": "data_factory/knowledge/codex_of_valdris_6vol.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 12355,
+      "chars": 12342,
+      "tokens": 1925,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/knowledge/codex_of_valdris_v2_amendment.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 1119,
+      "chars": 1118,
+      "tokens": 184,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/knowledge/king_james_bible.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 4455950,
+      "chars": 4351883,
+      "tokens": 857542,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/knowledge/last_light_architecture_bible.md",
+      "category": "data_factory/knowledge",
+      "kind": "md",
+      "bytes": 85752,
+      "chars": 85690,
+      "tokens": 13662,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/chess_compendium.md",
+      "category": "data_factory/chess",
+      "kind": "md",
+      "bytes": 61950,
+      "chars": 61900,
+      "tokens": 10451,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/neon_chess_critic.jsonl",
+      "category": "data_factory/chess",
+      "kind": "jsonl",
+      "bytes": 43849,
+      "chars": 43847,
+      "tokens": 6927,
+      "structured_field_count": 20,
+      "parse_errors": 0,
+      "n_string_streams": 100
+    },
+    {
+      "source": "data_factory/chess/puzzles_train.json",
+      "category": "data_factory/chess",
+      "kind": "json",
+      "bytes": 62830,
+      "chars": 62830,
+      "tokens": 4219,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 2191
+    },
+    {
+      "source": "data_factory/chess/qwen4_blunders_harvested.jsonl",
+      "category": "data_factory/chess",
+      "kind": "jsonl",
+      "bytes": 86034,
+      "chars": 85618,
+      "tokens": 13908,
+      "structured_field_count": 36,
+      "parse_errors": 0,
+      "n_string_streams": 365
+    },
+    {
+      "source": "data_factory/chess/books/capablanca_chess_fundamentals.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 262949,
+      "chars": 256327,
+      "tokens": 47703,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/books/lasker_chess_strategy.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 572835,
+      "chars": 556980,
+      "tokens": 78714,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/books/staunton_blue_book_of_chess.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 679527,
+      "chars": 664453,
+      "tokens": 110880,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/openings/a.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 67257,
+      "chars": 67176,
+      "tokens": 14220,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/openings/b.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 78137,
+      "chars": 78105,
+      "tokens": 16333,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/openings/c.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 132303,
+      "chars": 132267,
+      "tokens": 29270,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/openings/d.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 73318,
+      "chars": 73222,
+      "tokens": 16471,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "data_factory/chess/openings/e.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 44059,
+      "chars": 44016,
+      "tokens": 10127,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "sample_books/chess_openings_and_tactics_manual.txt",
+      "category": "sample_books",
+      "kind": "txt",
+      "bytes": 3621,
+      "chars": 3619,
+      "tokens": 622,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    },
+    {
+      "source": "sample_books/chronicles_of_aethelgard.txt",
+      "category": "sample_books",
+      "kind": "txt",
+      "bytes": 5181,
+      "chars": 5163,
+      "tokens": 841,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1
+    }
+  ],
+  "source_x_benchmark_matrix": {
+    "data_factory/gaming_aaa/deepseek_props_verified.jsonl": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "len ob data loop triangles print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "len ob data loop triangles print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py": {
+      "experiments/run_qwen4_stage0_diagnostics.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0119",
+            "item_id": null,
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+            "matched_13grams": [
+              "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+            ],
+            "normalized_match_types": [],
+            "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+          }
+        ]
+      }
+    },
+    "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py": {
+      "experiments/eval_qwen4_gaming_aaa.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0108",
+            "item_id": "after_modern_rooftop_studio",
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script to build an enterable Modern Minimalist Rooftop Glass Studio Loft (8.0m x 6.0m) with dark steel frame columns, floor-to-ceiling tinted glass curtain walls, cantilevered timber deck with glass railing, architectural concrete floor, warm recessed ceiling LED cove light, dressed modern interior (low-profile sofa, glass coffee table",
+            "matched_13grams": [
+              "low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf"
+            ],
+            "normalized_match_types": [],
+            "source_context": "architectural concrete floor true warm recessed led cove light true interior objects low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf capsule probe radius m probe r height m probe h door width"
+          }
+        ]
+      },
+      "experiments/train_qwen4_gaming_aaa.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 1,
+        "examples": [
+          {
+            "uid": "q0147",
+            "item_id": "after_modern_rooftop_studio",
+            "question": "Write a complete, deterministic, standalone Blender 5.1 Python script to build an enterable Modern Minimalist Rooftop Glass Studio Loft (8.0m x 6.0m) with dark steel frame columns, floor-to-ceiling tinted glass curtain walls, cantilevered timber deck with glass railing, architectural concrete floor, warm recessed ceiling LED cove light, dressed modern interior (low-profile sofa, glass coffee table",
+            "matched_13grams": [
+              "low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf"
+            ],
+            "normalized_match_types": [],
+            "source_context": "architectural concrete floor true warm recessed led cove light true interior objects low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf capsule probe radius m probe r height m probe h door width"
+          }
+        ]
+      }
+    },
+    "data_factory/knowledge/king_james_bible.txt": {
+      "experiments/study_entire_bible_qwen4.py": {
+        "questions_13gram_overlap": 1,
+        "questions_normalized_question_overlap": 0,
+        "questions_any_overlap": 1,
+        "shared_13gram_count": 2,
+        "examples": [
+          {
+            "uid": "q0125",
+            "item_id": "hist_3_benaiah_snow",
+            "question": "In 2 Samuel 23:20 (KJV), which mighty man from Kabzeel went down and slew a lion in the midst of a pit in time of snow?",
+            "matched_13grams": [
+              "and slew a lion in the midst of a pit in time of",
+              "slew a lion in the midst of a pit in time of snow"
+            ],
+            "normalized_match_types": [],
+            "source_context": "acts he slew two lionlike men of moab he went down also and slew a lion in the midst of a pit in time of snow 23 21 and he slew an egyptian a goodly man and"
+          }
+        ]
+      }
+    }
+  },
+  "per_source_totals": [
+    {
+      "source": "data_factory/critical_thinking/neon_reasoning_gold.jsonl",
+      "category": "data_factory/critical_thinking",
+      "kind": "jsonl",
+      "bytes": 24738,
+      "chars": 24691,
+      "tokens": 4223,
+      "structured_field_count": 10,
+      "parse_errors": 0,
+      "n_string_streams": 60,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props_verified.jsonl",
+      "category": "data_factory/gaming_aaa",
+      "kind": "jsonl",
+      "bytes": 115114,
+      "chars": 114953,
+      "tokens": 20727,
+      "structured_field_count": 7,
+      "parse_errors": 0,
+      "n_string_streams": 77,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_aaa_critic.jsonl",
+      "category": "data_factory/gaming_aaa",
+      "kind": "jsonl",
+      "bytes": 26587,
+      "chars": 26576,
+      "tokens": 3508,
+      "structured_field_count": 20,
+      "parse_errors": 0,
+      "n_string_streams": 118,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/aaa_fx_and_godot_shaders.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 21224,
+      "chars": 21224,
+      "tokens": 3393,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/alpine_timber_cabin.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 76718,
+      "chars": 76716,
+      "tokens": 13439,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/blacksmith_workshop_cottage.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 65101,
+      "chars": 65101,
+      "tokens": 11878,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/human_biomechanics_walk_ik.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 43574,
+      "chars": 43574,
+      "tokens": 7107,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/modern_glass_skyscraper_penthouse.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 37237,
+      "chars": 37231,
+      "tokens": 6598,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/scifi_orbital_command_deck.py",
+      "category": "data_factory/gaming_aaa/neon_gold",
+      "kind": "py",
+      "bytes": 31542,
+      "chars": 31542,
+      "tokens": 5370,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/human_walk_stride.json",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs",
+      "kind": "json",
+      "bytes": 5289,
+      "chars": 5289,
+      "tokens": 3,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 3,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/fire_flipbook_particle.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 2764,
+      "chars": 2764,
+      "tokens": 489,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/hologram_scanline.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 1830,
+      "chars": 1830,
+      "tokens": 320,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/pbr_weathering_grime.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 2795,
+      "chars": 2795,
+      "tokens": 498,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/neon_gold/outputs/shaders/wind_foliage_sway.gdshader",
+      "category": "data_factory/gaming_aaa/neon_gold/outputs/shaders",
+      "kind": "gdshader",
+      "bytes": 1812,
+      "chars": 1812,
+      "tokens": 303,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 6995,
+      "chars": 6995,
+      "tokens": 1352,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 8133,
+      "chars": 8133,
+      "tokens": 1587,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 6213,
+      "chars": 6213,
+      "tokens": 1282,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4908,
+      "chars": 4908,
+      "tokens": 973,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4564,
+      "chars": 4564,
+      "tokens": 892,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 7788,
+      "chars": 7788,
+      "tokens": 1489,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/timber_shelving_clutter.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 4161,
+      "chars": 4161,
+      "tokens": 790,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py",
+      "category": "data_factory/gaming_aaa/deepseek_props",
+      "kind": "py",
+      "bytes": 7874,
+      "chars": 7874,
+      "tokens": 1386,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py",
+      "category": "data_factory/gaming_aaa/qwen4_after_verified",
+      "kind": "py",
+      "bytes": 11975,
+      "chars": 10702,
+      "tokens": 2024,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 2,
+      "unique_questions_overlapped": 2,
+      "unique_questions_13gram_overlapped": 2,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 2
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_trapper_cabin.py",
+      "category": "data_factory/gaming_aaa/qwen4_after_verified",
+      "kind": "py",
+      "bytes": 15464,
+      "chars": 15342,
+      "tokens": 2937,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/compact_complete/alpine_cabin_compact.py",
+      "category": "data_factory/gaming_aaa/compact_complete",
+      "kind": "py",
+      "bytes": 8806,
+      "chars": 8806,
+      "tokens": 1868,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/gaming_aaa/compact_complete/modern_penthouse_compact.py",
+      "category": "data_factory/gaming_aaa/compact_complete",
+      "kind": "py",
+      "bytes": 5351,
+      "chars": 5351,
+      "tokens": 1126,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/textbooks/biology_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 180966,
+      "chars": 180342,
+      "tokens": 28025,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/textbooks/chemistry_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 181863,
+      "chars": 180903,
+      "tokens": 29092,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/textbooks/math_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 180700,
+      "chars": 180244,
+      "tokens": 31360,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/textbooks/physics_openstax.md",
+      "category": "data_factory/academic/textbooks",
+      "kind": "md",
+      "bytes": 181021,
+      "chars": 180362,
+      "tokens": 30223,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/biology_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 162169,
+      "chars": 162002,
+      "tokens": 21454,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/biology_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/biology_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 43204,
+      "chars": 43152,
+      "tokens": 4739,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 175141,
+      "chars": 174032,
+      "tokens": 25625,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/chemistry_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 45521,
+      "chars": 45506,
+      "tokens": 5998,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/math_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 171395,
+      "chars": 171342,
+      "tokens": 25849,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/math_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/math_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 53730,
+      "chars": 53700,
+      "tokens": 7651,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/physics_derivations.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 187445,
+      "chars": 187264,
+      "tokens": 27756,
+      "structured_field_count": 100,
+      "parse_errors": 0,
+      "n_string_streams": 600,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/physics_openthoughts.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 0,
+      "chars": 0,
+      "tokens": 0,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 0,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/academic/train/physics_webinstruct.jsonl",
+      "category": "data_factory/academic/train",
+      "kind": "jsonl",
+      "bytes": 54373,
+      "chars": 54356,
+      "tokens": 7845,
+      "structured_field_count": 120,
+      "parse_errors": 0,
+      "n_string_streams": 840,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/knowledge/codex_of_valdris_6vol.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 12355,
+      "chars": 12342,
+      "tokens": 1925,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/knowledge/codex_of_valdris_v2_amendment.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 1119,
+      "chars": 1118,
+      "tokens": 184,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/knowledge/king_james_bible.txt",
+      "category": "data_factory/knowledge",
+      "kind": "txt",
+      "bytes": 4455950,
+      "chars": 4351883,
+      "tokens": 857542,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 1,
+      "unique_questions_overlapped": 1,
+      "unique_questions_13gram_overlapped": 1,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 1
+    },
+    {
+      "source": "data_factory/knowledge/last_light_architecture_bible.md",
+      "category": "data_factory/knowledge",
+      "kind": "md",
+      "bytes": 85752,
+      "chars": 85690,
+      "tokens": 13662,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/chess_compendium.md",
+      "category": "data_factory/chess",
+      "kind": "md",
+      "bytes": 61950,
+      "chars": 61900,
+      "tokens": 10451,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/neon_chess_critic.jsonl",
+      "category": "data_factory/chess",
+      "kind": "jsonl",
+      "bytes": 43849,
+      "chars": 43847,
+      "tokens": 6927,
+      "structured_field_count": 20,
+      "parse_errors": 0,
+      "n_string_streams": 100,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/puzzles_train.json",
+      "category": "data_factory/chess",
+      "kind": "json",
+      "bytes": 62830,
+      "chars": 62830,
+      "tokens": 4219,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 2191,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/qwen4_blunders_harvested.jsonl",
+      "category": "data_factory/chess",
+      "kind": "jsonl",
+      "bytes": 86034,
+      "chars": 85618,
+      "tokens": 13908,
+      "structured_field_count": 36,
+      "parse_errors": 0,
+      "n_string_streams": 365,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/books/capablanca_chess_fundamentals.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 262949,
+      "chars": 256327,
+      "tokens": 47703,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/books/lasker_chess_strategy.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 572835,
+      "chars": 556980,
+      "tokens": 78714,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/books/staunton_blue_book_of_chess.txt",
+      "category": "data_factory/chess/books",
+      "kind": "txt",
+      "bytes": 679527,
+      "chars": 664453,
+      "tokens": 110880,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/openings/a.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 67257,
+      "chars": 67176,
+      "tokens": 14220,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/openings/b.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 78137,
+      "chars": 78105,
+      "tokens": 16333,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/openings/c.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 132303,
+      "chars": 132267,
+      "tokens": 29270,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/openings/d.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 73318,
+      "chars": 73222,
+      "tokens": 16471,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "data_factory/chess/openings/e.tsv",
+      "category": "data_factory/chess/openings",
+      "kind": "tsv",
+      "bytes": 44059,
+      "chars": 44016,
+      "tokens": 10127,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "sample_books/chess_openings_and_tactics_manual.txt",
+      "category": "sample_books",
+      "kind": "txt",
+      "bytes": 3621,
+      "chars": 3619,
+      "tokens": 622,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    },
+    {
+      "source": "sample_books/chronicles_of_aethelgard.txt",
+      "category": "sample_books",
+      "kind": "txt",
+      "bytes": 5181,
+      "chars": 5163,
+      "tokens": 841,
+      "structured_field_count": 0,
+      "parse_errors": 0,
+      "n_string_streams": 1,
+      "benchmarks_with_overlap": 0,
+      "unique_questions_overlapped": 0,
+      "unique_questions_13gram_overlapped": 0,
+      "unique_questions_normalized_overlapped": 0,
+      "overlap_cells": 0
+    }
+  ],
+  "per_benchmark_totals": [
+    {
+      "benchmark": "benchmarks/bench_agentic_engineering.py",
+      "referenced_by": [
+        "benchmarks/bench_agentic_engineering.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 24,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 24,
+      "questions_with_13grams_defined": 24,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 24,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "TASKS",
+          "extracted_records": 24,
+          "extraction": "ast_reconstructed_build_task_prompt"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_codebase_arch.py",
+      "referenced_by": [
+        "benchmarks/bench_codebase_arch.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 30,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 30,
+      "questions_with_13grams_defined": 29,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 30,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "BENCHMARK",
+          "extracted_records": 30,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_multi_lora_stack.py",
+      "referenced_by": [
+        "benchmarks/bench_multi_lora_stack.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 18,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 18,
+      "questions_with_13grams_defined": 18,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 18,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "TRACK1_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        },
+        {
+          "group": "TRACK2_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        },
+        {
+          "group": "TRACK3_ITEMS",
+          "extracted_records": 6,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_router_500.py",
+      "referenced_by": [
+        "benchmarks/bench_router_500.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 20,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 20,
+      "questions_with_13grams_defined": 0,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 20,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "casual_ood",
+          "extracted_records": 20,
+          "extraction": "ast_string_list_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_router_precision.py",
+      "referenced_by": [
+        "benchmarks/bench_router_precision.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 10,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 10,
+      "questions_with_13grams_defined": 7,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 10,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "DOMAIN_PROBES",
+          "extracted_records": 10,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "benchmarks/bench_v55_hybrid_multilora.py",
+      "referenced_by": [
+        "benchmarks/bench_v55_hybrid_multilora.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 4,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 4,
+      "questions_with_13grams_defined": 4,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 4,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "FREEFORM_4LORA_ITEMS",
+          "extracted_records": 4,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/academic/eval/math_500_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "HuggingFaceH4/MATH-500"
+      ],
+      "extracted_records": 50,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 50,
+      "questions_with_13grams_defined": 47,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 50,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_biology_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "extracted_records": 50,
+      "duplicate_normalized_records_dropped": 1,
+      "total_questions": 49,
+      "questions_with_13grams_defined": 35,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 49,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_chemistry_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "extracted_records": 50,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 50,
+      "questions_with_13grams_defined": 44,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 50,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/academic/eval/mmlu_pro_physics_50.json",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (snapshotted from external HF eval; present in repo)",
+      "source_dataset_names": [
+        "TIGER-Lab/MMLU-Pro"
+      ],
+      "extracted_records": 50,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 50,
+      "questions_with_13grams_defined": 45,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 50,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "eval_json",
+          "count": 50,
+          "extraction": "local_eval_json_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/chess/puzzles_eval_24.json",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py",
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (held-out chess puzzle split)",
+      "source_dataset_names": [
+        "Lichess puzzles (per repo docs)"
+      ],
+      "extracted_records": 24,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 24,
+      "questions_with_13grams_defined": 0,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 24,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "chess_puzzle_fen",
+          "count": 24,
+          "extraction": "local_eval_json_fen_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/chess/puzzles_eval_heldout.json",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py",
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (held-out chess puzzle split)",
+      "source_dataset_names": [
+        "Lichess puzzles (per repo docs)"
+      ],
+      "extracted_records": 60,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 60,
+      "questions_with_13grams_defined": 0,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 60,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "chess_puzzle_fen",
+          "count": 60,
+          "extraction": "local_eval_json_fen_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "data_factory/knowledge/codex_of_valdris_exam.json",
+      "referenced_by": [
+        "experiments/run_massive_book_mastery.py"
+      ],
+      "local_or_external": "local (hand-authored held-out exam stored under data_factory/knowledge; excluded from training scan)",
+      "source_dataset_names": [],
+      "extracted_records": 18,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 18,
+      "questions_with_13grams_defined": 18,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 18,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "single_volume_questions",
+          "count": 12,
+          "extraction": "local_eval_json_question_field"
+        },
+        {
+          "group": "multihop_questions",
+          "count": 4,
+          "extraction": "local_eval_json_question_field"
+        },
+        {
+          "group": "temporal_update_questions",
+          "count": 2,
+          "extraction": "local_eval_json_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/eval_qwen4_gaming_aaa.py",
+      "referenced_by": [
+        "experiments/eval_qwen4_gaming_aaa.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 2,
+      "questions_with_13grams_defined": 2,
+      "questions_with_13gram_overlap": 1,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 1,
+      "clean_questions": 1,
+      "clean_pct": 50.0,
+      "overlapping_sources": [
+        "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py"
+      ],
+      "groups": [
+        {
+          "group": "tests",
+          "extracted_records": 2,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_academic_college_mastery.py",
+      "referenced_by": [
+        "experiments/run_academic_college_mastery.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 10,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 10,
+      "questions_with_13grams_defined": 8,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 10,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "forget_tests",
+          "extracted_records": 5,
+          "extraction": "ast_tuple_prompt_index_rule"
+        },
+        {
+          "group": "route_tests",
+          "extracted_records": 5,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_massive_book_mastery.py",
+      "referenced_by": [
+        "experiments/run_massive_book_mastery.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 2,
+      "questions_with_13grams_defined": 2,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 2,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "aethel_qs",
+          "extracted_records": 2,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "referenced_by": [
+        "experiments/run_qwen4_stage0_diagnostics.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 1,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 1,
+      "questions_with_13grams_defined": 1,
+      "questions_with_13gram_overlap": 1,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 1,
+      "clean_questions": 0,
+      "clean_pct": 0.0,
+      "overlapping_sources": [
+        "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py",
+        "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py",
+        "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py",
+        "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py",
+        "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py",
+        "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py",
+        "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py",
+        "data_factory/gaming_aaa/deepseek_props_verified.jsonl"
+      ],
+      "groups": [
+        {
+          "group": "UNSEEN_CABIN_PROMPT",
+          "extracted_records": 1,
+          "extraction": "ast_prompt_fstring_constant"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/study_entire_bible_qwen4.py",
+      "referenced_by": [
+        "experiments/study_entire_bible_qwen4.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 23,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 23,
+      "questions_with_13grams_defined": 23,
+      "questions_with_13gram_overlap": 1,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 1,
+      "clean_questions": 22,
+      "clean_pct": 95.65,
+      "overlapping_sources": [
+        "data_factory/knowledge/king_james_bible.txt"
+      ],
+      "groups": [
+        {
+          "group": "FUN_FACT_PROMPTS",
+          "extracted_records": 3,
+          "extraction": "ast_tuple_prompt_index_rule"
+        },
+        {
+          "group": "HARD_BIBLE_TRIVIA",
+          "extracted_records": 20,
+          "extraction": "ast_list_of_dicts_question_field"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/train_qwen4_critical_thinking.py",
+      "referenced_by": [
+        "experiments/train_qwen4_critical_thinking.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 3,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 3,
+      "questions_with_13grams_defined": 3,
+      "questions_with_13gram_overlap": 0,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 0,
+      "clean_questions": 3,
+      "clean_pct": 100.0,
+      "overlapping_sources": [],
+      "groups": [
+        {
+          "group": "neuro_symbolic_benchmark",
+          "extracted_records": 3,
+          "extraction": "ast_for_loop_literal_tuple"
+        }
+      ]
+    },
+    {
+      "benchmark": "experiments/train_qwen4_gaming_aaa.py",
+      "referenced_by": [
+        "experiments/train_qwen4_gaming_aaa.py"
+      ],
+      "local_or_external": "local (static prompt literals parsed via AST from repo benchmark/experiment script)",
+      "source_dataset_names": [],
+      "extracted_records": 2,
+      "duplicate_normalized_records_dropped": 0,
+      "total_questions": 2,
+      "questions_with_13grams_defined": 2,
+      "questions_with_13gram_overlap": 1,
+      "questions_with_normalized_question_overlap": 0,
+      "questions_with_any_overlap": 1,
+      "clean_questions": 1,
+      "clean_pct": 50.0,
+      "overlapping_sources": [
+        "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py"
+      ],
+      "groups": [
+        {
+          "group": "tests",
+          "extracted_records": 2,
+          "extraction": "ast_tuple_prompt_index_rule"
+        }
+      ]
+    }
+  ],
+  "grand_totals": {
+    "benchmark_sets_audited_locally": 20,
+    "total_question_records_extracted_sum_across_benchmarks": 450,
+    "unique_normalized_questions_total": 424,
+    "unique_questions_with_13grams_defined": 310,
+    "unique_questions_with_13gram_overlap": 4,
+    "unique_questions_with_normalized_question_overlap": 0,
+    "unique_questions_with_any_overlap": 4,
+    "unique_questions_clean": 420,
+    "unique_questions_clean_pct": 99.06,
+    "total_question_overlap_hit_records": 11,
+    "training_sources_scanned": 60,
+    "training_source_tokens_total": 1575178
+  },
+  "question_overlap_hits": [
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props_verified.jsonl",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "len ob data loop triangles print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/hearth_cauldron_set.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "len ob data loop triangles print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/iron_banded_barrels_crates.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/modern_glass_office_desk.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/oak_trestle_table_bench.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/rustic_box_bed.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/scifi_hologram_console.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/deepseek_props/wrought_iron_lantern_rack.py",
+      "benchmark": "experiments/run_qwen4_stage0_diagnostics.py",
+      "uid": "q0119",
+      "item_id": null,
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script (Last Light AAA workflow) to build an enterable **Two-Storey Lakeside Trapper's Timber Cabin** (7.2m x 5.6m) with:\n- Coursed bevelled fieldstone plinth (0.45m) and stone fireplace/chimney on the gable wall\n- Half-timbered walls (real oak posts, studs, Mann diagonal braces, timber wall plates) and jettied upper loft storey with f",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "tris total tris meshes mesh cnt materials len bpy data materials probe pass"
+      ],
+      "source_context": "false apply unit scale true print lm metric json dumps name name tris total tris meshes mesh cnt materials len bpy data materials probe pass total tris 600"
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py",
+      "benchmark": "experiments/eval_qwen4_gaming_aaa.py",
+      "uid": "q0108",
+      "item_id": "after_modern_rooftop_studio",
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script to build an enterable Modern Minimalist Rooftop Glass Studio Loft (8.0m x 6.0m) with dark steel frame columns, floor-to-ceiling tinted glass curtain walls, cantilevered timber deck with glass railing, architectural concrete floor, warm recessed ceiling LED cove light, dressed modern interior (low-profile sofa, glass coffee table",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf"
+      ],
+      "source_context": "architectural concrete floor true warm recessed led cove light true interior objects low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf capsule probe radius m probe r height m probe h door width"
+    },
+    {
+      "source": "data_factory/gaming_aaa/qwen4_after_verified/after_modern_rooftop_studio.py",
+      "benchmark": "experiments/train_qwen4_gaming_aaa.py",
+      "uid": "q0147",
+      "item_id": "after_modern_rooftop_studio",
+      "question": "Write a complete, deterministic, standalone Blender 5.1 Python script to build an enterable Modern Minimalist Rooftop Glass Studio Loft (8.0m x 6.0m) with dark steel frame columns, floor-to-ceiling tinted glass curtain walls, cantilevered timber deck with glass railing, architectural concrete floor, warm recessed ceiling LED cove light, dressed modern interior (low-profile sofa, glass coffee table",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf"
+      ],
+      "source_context": "architectural concrete floor true warm recessed led cove light true interior objects low profile sofa glass coffee table cantilevered desk with monitor lamp minimalist bookshelf capsule probe radius m probe r height m probe h door width"
+    },
+    {
+      "source": "data_factory/knowledge/king_james_bible.txt",
+      "benchmark": "experiments/study_entire_bible_qwen4.py",
+      "uid": "q0125",
+      "item_id": "hist_3_benaiah_snow",
+      "question": "In 2 Samuel 23:20 (KJV), which mighty man from Kabzeel went down and slew a lion in the midst of a pit in time of snow?",
+      "questions_13gram_overlap": true,
+      "normalized_match_types": [],
+      "matched_13grams": [
+        "and slew a lion in the midst of a pit in time of",
+        "slew a lion in the midst of a pit in time of snow"
+      ],
+      "source_context": "acts he slew two lionlike men of moab he went down also and slew a lion in the midst of a pit in time of snow 23 21 and he slew an egyptian a goodly man and"
+    }
+  ],
+  "extraction_errors": [],
+  "limitations": [
+    "External HuggingFace evaluation datasets (MMLU-Pro test, MATH-500 test, KodCode-Light-RL-10K held-out slices, Math-Shepherd, Skywork-Reward, ZebraLogic, etc.) are streamed at runtime and not stored locally; this audit cannot verify their train/test overlap.",
+    "Benchmark question sets built dynamically at runtime (bench_router_500 generated queries, bench_macro_vs_separate external eval loaders, run_overnight_factory streamed eval slices, run_wave4_star_expansion streamed MMLU-Pro) are not statically extractable; only local literal/static question lists are audited.",
+    "Questions embedded inside living_mind/ (e.g. shadow_forge arena prompts) are outside the requested benchmarks/ + experiments/ scope.",
+    "Only surface-form overlap is measured: exact 13-token n-grams and normalized full-question matches. Semantic paraphrase leakage, fact leakage, answer leakage, or shorter n-gram overlap (e.g. 8-grams) are not measured. A clean question still tests facts from books that may contain the underlying answer passages.",
+    "13-gram overlap is defined only for questions with at least 13 normalized tokens; shorter questions (e.g. 'hi', short math statements, FEN strings) are covered only by normalized-question matching.",
+    "Training json/jsonl records are scanned via all string values; this includes code, answers, reasoning traces, and prompts, which is appropriate for surface-form leakage but means code identifiers/comments can collide with natural-language questions.",
+    "f-string benchmark prompts are normalized with dynamic expression placeholders (e.g. after_exports), so text spanning an interpolation is approximated coherently for both train/eval gaming scripts.",
+    "Chess held-out puzzles are audited using FEN position text as the 'question'; puzzle ID/move-sequence duplication should also be checked separately if desired (note: puzzles_eval_24 is a subset of puzzles_eval_heldout).",
+    "Data_factory/gaming_aaa/qwen4_after_verified/after_*.py are included as local training-ready text decks per the requested data_factory scan, though they may be model outputs from evaluation prompts; their inclusion/exclusion should be reviewed if used for a new training run.",
+    "Local eval snapshots in data_factory/academic/eval are audited as held-out benchmark questions; the experiment script only uses the first 40 of each 50, while this audit checks all 50 in each local file.",
+    "Some local eval files contain duplicate normalized question text with different options/answers (observed: mmlu_pro_biology_50.json has two records whose questions normalize identically); per-benchmark totals dedupe by normalized question and report duplicate_normalized_records_dropped."
+  ],
+  "audit_snapshot_warnings": {
+    "extraction_errors": [],
+    "benchmark_python_files_considered": [
+      "audit_train_test_overlap.py",
+      "bench_agentic_engineering.py",
+      "bench_capacity_curve.py",
+      "bench_codebase_arch.py",
+      "bench_macro_vs_separate.py",
+      "bench_multi_lora_stack.py",
+      "bench_router_500.py",
+      "bench_router_precision.py",
+      "bench_v55_hybrid_multilora.py",
+      "build_deepseek_props.py",
+      "enrich_academic_factory.py",
+      "eval_qwen4_gaming_aaa.py",
+      "fetch_academic_datasets.py",
+      "patch_qwen4_trapper_cabin.py",
+      "run_academic_college_mastery.py",
+      "run_massive_book_mastery.py",
+      "run_overnight_factory.py",
+      "run_qwen4_stage0_diagnostics.py",
+      "run_shadow_forge.py",
+      "run_wave4_star_expansion.py",
+      "setup_fable_5k.py",
+      "study_entire_bible_qwen4.py",
+      "train_agentic_engineering.py",
+      "train_qwen4_critical_thinking.py",
+      "train_qwen4_gaming_aaa.py",
+      "verify_bible_master_and_funfacts.py"
+    ]
+  }
+}
