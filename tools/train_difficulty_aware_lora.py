@@ -495,7 +495,7 @@ def _grade_rollout(subject: str, item: dict[str, Any], pred_text: str) -> tuple[
     if is_math:
         ok, pred, _ = grade_math_answer_with_meta(pred_text, str(item.get("answer") or ""))
         return ok, pred
-    pred, _ = extract_mcq_letter_with_meta(pred_text, len(item.get("options") or []))
+    pred, _, _ = extract_mcq_letter_with_meta(pred_text, len(item.get("options") or []))
     ok = (pred == str(item.get("answer") or "").strip().upper())
     return ok, pred
 

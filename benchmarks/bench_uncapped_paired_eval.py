@@ -504,7 +504,7 @@ def _grade_item(item: dict[str, Any], pred_text: str, is_math: bool) -> tuple[bo
     from living_mind.academic_arena import extract_mcq_letter_with_meta, grade_math_answer_with_meta
     if is_math:
         return grade_math_answer_with_meta(pred_text, str(item.get("answer") or ""))
-    pred, box_fallback = extract_mcq_letter_with_meta(pred_text, len(item.get("options") or []))
+    pred, box_fallback, _amb = extract_mcq_letter_with_meta(pred_text, len(item.get("options") or []))
     ok = (pred == str(item.get("answer") or "").strip().upper())
     return ok, pred, box_fallback
 
