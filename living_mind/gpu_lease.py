@@ -72,26 +72,43 @@ def configure_safe_mlx_memory(cache_limit_gb: float = 2.0) -> None:
         pass
 
 
+def _own_mlx_active_gb() -> float:
+    """Return MLX active + cache memory owned by THIS process in GiB."""
+    try:
+        import mlx.core as mx
+        active = mx.get_active_memory() if hasattr(mx, "get_active_memory") else 0
+        cache = mx.get_cache_memory() if hasattr(mx, "get_cache_memory") else 0
+        return (active + cache) / (1024.0 ** 3)
+    except Exception:
+        return 0.0
+
+
 def wait_for_gpu_memory_clear(max_allocated_gb: float = 6.0, timeout_s: float = 30.0) -> float:
     """
-    Wait until system GPU allocated memory drops below max_allocated_gb so a newly launched
-    model never overlaps with a previously terminating process releasing 30 GB wired Metal pages.
+    Wait until EXTERNAL system GPU allocated memory (excluding this process's own MLX model)
+    drops below max_allocated_gb so a newly launched model never overlaps with another process
+    still holding or releasing 30 GB wired Metal pages.
     """
     deadline = time.time() + max(1.0, timeout_s)
     last_gb = get_system_gpu_allocated_gb()
-    while last_gb is not None and last_gb > max_allocated_gb and time.time() < deadline:
+    while last_gb is not None:
+        own_gb = _own_mlx_active_gb()
+        external_gb = max(0.0, last_gb - own_gb)
+        if external_gb <= max_allocated_gb:
+            return float(external_gb)
+        if time.time() >= deadline:
+            raise RuntimeError(
+                f"[LM-MEM-GUARD] Refusing GPU load: external Metal GPU still has {external_gb:.2f} GB "
+                f"(total={last_gb:.2f} GB, own={own_gb:.2f} GB, limit={max_allocated_gb:.1f} GB) after {timeout_s:.0f}s."
+            )
         print(
-            f"[LM-MEM-GUARD] Waiting for Metal GPU to clear: allocated={last_gb:.2f} GB > {max_allocated_gb:.1f} GB",
+            f"[LM-MEM-GUARD] Waiting for external Metal GPU to clear: external={external_gb:.2f} GB "
+            f"(total={last_gb:.2f} GB, own={own_gb:.2f} GB) > {max_allocated_gb:.1f} GB",
             flush=True,
         )
         time.sleep(1.0)
         last_gb = get_system_gpu_allocated_gb()
-    if last_gb is not None and last_gb > max_allocated_gb:
-        raise RuntimeError(
-            f"[LM-MEM-GUARD] Refusing GPU load: Metal GPU still has {last_gb:.2f} GB allocated "
-            f"(limit {max_allocated_gb:.1f} GB) after {timeout_s:.0f}s — another model may still be loaded."
-        )
-    return float(last_gb or 0.0)
+    return 0.0
 
 
 def check_runtime_memory_guard(
