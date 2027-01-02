@@ -91,11 +91,13 @@ def eval_questions(
 
     for idx, item in enumerate(questions, 1):
         res = brain.generate_text(
-            prompt=item["question"],
-            system_prompt=sys_prompt,
-            weights=weights,
+            messages=[
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": item["question"]},
+            ],
+            lobe_weights=weights,
             max_tokens=max_tokens,
-            temperature=0.0,
+            temp=0.0,
             enable_thinking=False,
             strip_thinking=True,
             max_think_tokens=None,

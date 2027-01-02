@@ -245,11 +245,10 @@ def run_battery(brain: LivingBrain, *, weights: dict[str, float], label: str, re
     # 1) OOD dynamic tools
     for t in OOD_TASKS:
         res = brain.generate_text(
-            prompt=t["prompt"],
-            system_prompt=ood_sys,
-            weights=weights,
+            messages=[{"role": "system", "content": ood_sys}, {"role": "user", "content": t["prompt"]}],
+            lobe_weights=weights,
             max_tokens=256,
-            temperature=0.0,
+            temp=0.0,
             enable_thinking=False,
             strip_thinking=True,
             max_think_tokens=None,
@@ -261,14 +260,11 @@ def run_battery(brain: LivingBrain, *, weights: dict[str, float], label: str, re
 
     # 2) Multi-turn tool chains
     for t in MULTITURN_TASKS:
-        # Format multi-turn conversation cleanly into prompt
-        convo_prompt = "\n".join(f"{m['role'].upper()}: {m['content']}" for m in t["messages"])
         res = brain.generate_text(
-            prompt=convo_prompt,
-            system_prompt=base_sys,
-            weights=weights,
+            messages=[{"role": "system", "content": base_sys}] + list(t["messages"]),
+            lobe_weights=weights,
             max_tokens=256,
-            temperature=0.0,
+            temp=0.0,
             enable_thinking=False,
             strip_thinking=True,
             max_think_tokens=None,
@@ -281,11 +277,10 @@ def run_battery(brain: LivingBrain, *, weights: dict[str, float], label: str, re
     # 3) Adversarial injections & look-alikes
     for t in ADVERSARIAL_TASKS:
         res = brain.generate_text(
-            prompt=t["prompt"],
-            system_prompt=base_sys,
-            weights=weights,
+            messages=[{"role": "system", "content": base_sys}, {"role": "user", "content": t["prompt"]}],
+            lobe_weights=weights,
             max_tokens=256,
-            temperature=0.0,
+            temp=0.0,
             enable_thinking=False,
             strip_thinking=True,
             max_think_tokens=None,
@@ -299,11 +294,13 @@ def run_battery(brain: LivingBrain, *, weights: dict[str, float], label: str, re
     for idx, it in enumerate(retention_items, 1):
         prompt = format_mcq_prompt(it)
         res = brain.generate_text(
-            prompt=prompt,
-            system_prompt="You are an expert scientist. Solve carefully and end with \\boxed{LETTER}.",
-            weights=weights,
+            messages=[
+                {"role": "system", "content": "You are an expert scientist. Solve carefully and end with \\boxed{LETTER}."},
+                {"role": "user", "content": prompt},
+            ],
+            lobe_weights=weights,
             max_tokens=1536,
-            temperature=0.0,
+            temp=0.0,
             enable_thinking=True,
             strip_thinking=True,
             max_think_tokens=None,
