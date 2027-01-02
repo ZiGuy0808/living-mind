@@ -73,6 +73,7 @@ def _inspect_cache_types(cache: Any) -> dict[str, int]:
 def _run_gpu_probe(args: argparse.Namespace) -> dict[str, Any]:
     # Lazy imports (GPU path only)
     import mlx.core as mx
+    import living_mind.brain  # noqa: F401 - registers custom qwen4_moe MLX model class
     from mlx_lm import load
     from mlx_lm.models.cache import load_prompt_cache, make_prompt_cache, save_prompt_cache
 

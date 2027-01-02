@@ -282,7 +282,8 @@ def _require_mlx():
         import mlx.core as mx  # noqa
         import mlx.nn as nn  # noqa
         import mlx.optimizers as optim  # noqa
-        from mlx_lm import load as mlx_load  # noqa
+        import living_mind.brain  # noqa: F401 - registers custom qwen4_moe MLX model class
+    from mlx_lm import load as mlx_load  # noqa
         from mlx_lm import generate as mlx_generate  # noqa
     except Exception as e:
         raise RuntimeError(
@@ -292,6 +293,7 @@ def _require_mlx():
 
 def _load_model_and_tokenizer(model_path: str):
     _require_mlx()
+    import living_mind.brain  # noqa: F401 - registers custom qwen4_moe MLX model class
     from mlx_lm import load as mlx_load
     model, tokenizer = mlx_load(model_path)
     return model, tokenizer
