@@ -14,14 +14,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-# Existing router/gateway tests need the shared read-only data dir when
-# LIVING_MIND_DATA is unset (this worktree has no local data_qwen4 copy).
-_SHARED_QWEN4 = Path(
-    "/Users/ziongreen/.gemini/antigravity/scratch/living-mind/data_qwen4"
-)
-if not os.environ.get("LIVING_MIND_DATA") and (_SHARED_QWEN4 / "lobes").is_dir():
-    os.environ["LIVING_MIND_DATA"] = str(_SHARED_QWEN4)
-
 import pytest
 
 from tools.build_codebase_deck import (
