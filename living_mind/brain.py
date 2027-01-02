@@ -55,6 +55,10 @@ from .execution_trace import classify_lobe
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 
 
+_THINK_OPEN_TAG = chr(60) + "think" + chr(62)
+_THINK_CLOSE_TAG = chr(60) + "/think" + chr(62)
+
+
 def infer_lobe_domain_type(book_id: str, title: str = "", lobes_dir: Path = LOBES_DIR) -> str:
     """Delegate directly to the single canonical `classify_lobe` classifier."""
     return classify_lobe(book_id, title=title, lobes_dir=lobes_dir)
@@ -134,6 +138,24 @@ def clean_model_output(text: str, keep_thinking: bool = False) -> str:
         if "<think>" in text and "</think>" not in text:
             text = text.split("<think>", 1)[0]
     return text.strip()
+
+
+def _count_generated_tokens(tokenizer: Any, text: str) -> int:
+    """Count decoded output tokens, with a conservative char/4 fallback."""
+    if not text:
+        return 0
+    try:
+        encoded = tokenizer.encode(text)
+        return len(encoded) if encoded is not None else 0
+    except Exception:
+        return max(1, len(text) // 4)
+
+
+def _hit_token_budget(tokenizer: Any, text: str, budget: Optional[int]) -> bool:
+    """True when a generation call consumed its entire token budget."""
+    if not budget or budget <= 0:
+        return False
+    return _count_generated_tokens(tokenizer, text) >= budget
 
 
 def _load_adapter_weights_strict(
@@ -437,6 +459,11 @@ class LivingBrain:
         max_think_tokens: Optional[int] = None,
         skip_normalize: bool = False,
     ) -> dict[str, Any]:
+        hit_max_tokens = False
+        think_chopped = False
+        think_closed_near_cap = False
+        unclosed_think = False
+        truncation_reason: Optional[str] = None
         with self._lock:
             model, tokenizer = self.ensure_loaded()
             swap_info = self.activate_lobes(lobe_weights or {}, skip_normalize=skip_normalize)
@@ -447,7 +474,7 @@ class LivingBrain:
             t0 = time.perf_counter()
             if enable_thinking and max_think_tokens is not None and max_think_tokens > 0:
                 # Hard Thinking-Low Budget-Forcing (L1 / CoD 2025-2026):
-                # Cap <think> cleanly at `max_think_tokens`; if still inside <think>, close </think>
+                # Cap the think block at `max_think_tokens`; if still inside reasoning, close it
                 # and resume straight into the final answer (<move> / <tool_call>) with 0 rambling loops!
                 part1 = generate(
                     model,
@@ -458,8 +485,9 @@ class LivingBrain:
                     logits_processors=logits_processors,
                     verbose=False,
                 )
-                if "</think>" not in part1:
-                    forced_prompt = prompt + part1 + "\n</think>\n"
+                if _THINK_CLOSE_TAG not in part1:
+                    think_chopped = True
+                    forced_prompt = prompt + part1 + "\n" + _THINK_CLOSE_TAG + "\n"
                     ans_budget = max(64, max_tokens - max_think_tokens)
                     part2 = generate(
                         model,
@@ -470,16 +498,15 @@ class LivingBrain:
                         logits_processors=logits_processors,
                         verbose=False,
                     )
-                    raw_out = part1 + "\n</think>\n" + part2
+                    hit_max_tokens = _hit_token_budget(tokenizer, part2, ans_budget)
+                    raw_out = part1 + "\n" + _THINK_CLOSE_TAG + "\n" + part2
                 else:
                     # Thought already closed inside part1. If part1 hit/nearly hit the think cap or
                     # was cut off mid-output, continue generating the remaining answer budget cleanly
                     # instead of returning a truncated answer and throwing away max_tokens - max_think_tokens!
-                    try:
-                        used_toks = len(tokenizer.encode(part1)) if part1 else 0
-                    except Exception:
-                        used_toks = max(1, len(part1) // 4) if part1 else 0
+                    used_toks = _count_generated_tokens(tokenizer, part1)
                     near_cap = used_toks >= max(1, int(max_think_tokens * 0.8))
+                    think_closed_near_cap = near_cap
                     if near_cap:
                         # part1 consumed the think budget; resume with the remaining max_tokens - max_think_tokens
                         remaining_budget = max(64, max_tokens - max_think_tokens)
@@ -497,9 +524,11 @@ class LivingBrain:
                             logits_processors=logits_processors,
                             verbose=False,
                         )
+                        hit_max_tokens = _hit_token_budget(tokenizer, part2, remaining_budget)
                         raw_out = part1 + part2
                     else:
                         raw_out = part1
+                        hit_max_tokens = _hit_token_budget(tokenizer, part1, max_tokens)
             else:
                 raw_out = generate(
                     model,
@@ -510,9 +539,29 @@ class LivingBrain:
                     logits_processors=logits_processors,
                     verbose=False,
                 )
+                hit_max_tokens = _hit_token_budget(tokenizer, raw_out, max_tokens)
+
+            unclosed_think = raw_out.count(_THINK_OPEN_TAG) > raw_out.count(_THINK_CLOSE_TAG)
+            if think_chopped:
+                truncation_reason = "max_think_chop"
+            elif hit_max_tokens:
+                truncation_reason = "max_tokens"
+            elif unclosed_think:
+                truncation_reason = "unclosed_think"
+            else:
+                truncation_reason = None
+
             elapsed = max(time.perf_counter() - t0, 1e-4)
             text = clean_model_output(raw_out, keep_thinking=not strip_thinking)
-            approx_toks = len(tokenizer.encode(raw_out)) if raw_out else 0
+            approx_toks = _count_generated_tokens(tokenizer, raw_out)
+            if hit_max_tokens or think_chopped or unclosed_think or think_closed_near_cap:
+                print(
+                    f"[LM-TRUNC] reason={truncation_reason or 'near_cap'} "
+                    f"hit_max_tokens={hit_max_tokens} think_chopped={think_chopped} "
+                    f"think_closed_near_cap={think_closed_near_cap} unclosed_think={unclosed_think} "
+                    f"max_tokens={max_tokens} max_think_tokens={max_think_tokens} out_tokens={approx_toks}",
+                    flush=True,
+                )
             return {
                 "text": text,
                 "elapsed_s": round(elapsed, 2),
@@ -520,6 +569,11 @@ class LivingBrain:
                 "tok_per_s": round(approx_toks / elapsed, 1),
                 "swap_info": swap_info,
                 "xray": self.active_architecture_xray(),
+                "hit_max_tokens": bool(hit_max_tokens),
+                "think_chopped": bool(think_chopped),
+                "think_closed_near_cap": bool(think_closed_near_cap),
+                "unclosed_think": bool(unclosed_think),
+                "truncation_reason": truncation_reason,
             }
 
     def _decompose_freeform_query(

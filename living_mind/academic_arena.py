@@ -69,15 +69,17 @@ def extract_boxed(text: str) -> str:
     return "".join(buf).strip()
 
 
-def extract_mcq_letter(text: str, num_options: int = 10) -> str:
+def extract_mcq_letter_with_meta(text: str, num_options: int = 10) -> tuple[str, bool]:
+    """Extract an MCQ letter and flag whether a non-\\boxed{} fallback was used."""
     valid = set(LETTERS[:num_options])
     boxed = extract_boxed(text)
     if boxed:
         m = re.search(r"\b([A-J])\b", boxed.upper())
         if m and m.group(1) in valid:
-            return m.group(1)
+            return m.group(1), False
         if boxed.upper().strip("() .") in valid:
-            return boxed.upper().strip("() .")
+            return boxed.upper().strip("() ."), False
+    box_fallback = True
     for pat in (
         r"(?:final\s+answer|answer|correct\s+option|option)\s*(?:is|:)\s*\(?([A-J])\)?\b",
         r"\*\*([A-J])\*\*",
@@ -85,14 +87,19 @@ def extract_mcq_letter(text: str, num_options: int = 10) -> str:
     ):
         ms = re.findall(pat, text, re.IGNORECASE)
         if ms and ms[-1].upper() in valid:
-            return ms[-1].upper()
+            return ms[-1].upper(), box_fallback
     # Last resort: last standalone valid letter in last 120 chars
     tail = text[-120:]
     ms = re.findall(r"\b([A-J])\b", tail)
     for c in reversed(ms):
         if c in valid:
-            return c
-    return ""
+            return c, box_fallback
+    return "", False
+
+
+def extract_mcq_letter(text: str, num_options: int = 10) -> str:
+    letter, _ = extract_mcq_letter_with_meta(text, num_options=num_options)
+    return letter
 
 
 def _clean_latex_for_sympy(expr: str) -> str:
@@ -118,20 +125,24 @@ def _clean_latex_for_sympy(expr: str) -> str:
     return s.strip()
 
 
-def grade_math_answer(pred_text: str, truth: str) -> tuple[bool, str]:
-    """Deterministic SymPy + normalized string equivalence grader for MATH-500 & WebInstruct."""
+def grade_math_answer_with_meta(pred_text: str, truth: str) -> tuple[bool, str, bool]:
+    """Grade math answer, returning (ok, pred, box_fallback)."""
     pred = extract_boxed(pred_text)
+    box_fallback = False
     if not pred:
+        box_fallback = True
         m = re.findall(r"(?:final\s+answer|answer)\s*(?:is|:)\s*([^\n]+)", pred_text, re.IGNORECASE)
         lines = [ln.strip() for ln in pred_text.strip().splitlines() if ln.strip()]
         pred = m[-1].strip().rstrip(".") if m else (lines[-1][:80] if lines else "")
+    if not pred.strip():
+        box_fallback = False
     pred = pred.strip().rstrip(".")
     t_raw = truth.strip().rstrip(".")
 
     # 1) Fast exact normalized string match
     norm = lambda x: re.sub(r"[\s\$\\]+", "", x.lower()).replace("{", "").replace("}", "")
     if pred and norm(pred) == norm(t_raw):
-        return True, pred
+        return True, pred, box_fallback
 
     # 2) SymPy symbolic/numeric equivalence (handles 1/2 == 0.5 == \frac{1}{2}, simplified radicals, etc.)
     try:
@@ -142,12 +153,18 @@ def grade_math_answer(pred_text: str, truth: str) -> tuple[bool, str]:
             et = sp.sympify(t_s, locals={"pi": sp.pi, "e": sp.E, "sqrt": sp.sqrt, "oo": sp.oo})
             diff = sp.simplify(ep - et)
             if diff == 0:
-                return True, pred
+                return True, pred, box_fallback
             if abs(complex(ep.evalf()) - complex(et.evalf())) < 1e-4:
-                return True, pred
+                return True, pred, box_fallback
     except Exception:
         pass
-    return False, pred
+    return False, pred, box_fallback
+
+
+def grade_math_answer(pred_text: str, truth: str) -> tuple[bool, str]:
+    """Deterministic SymPy + normalized string equivalence grader for MATH-500 & WebInstruct."""
+    ok, pred, _ = grade_math_answer_with_meta(pred_text, truth)
+    return ok, pred
 
 
 def run_python_sandbox(code: str, timeout_s: float = 4.0) -> tuple[bool, str]:
@@ -192,16 +209,22 @@ def evaluate_academic_subject(
     vault: Optional[ExactVault] = None,
     vault_book_id: Optional[str] = None,
     label: str = "EVAL",
+    baseline_result: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """
     Evaluate Qwen4 on an untouched college benchmark (MMLU-Pro Physics/Chem/Bio or MATH-500).
     Supports BOTH Pure Cartridge mode (`0%` RAG, `0` tools) AND Full Living Mind mode (Cartridge + OpenStax Vault + Python/SymPy)!
+    Tracks and persists truncation / empty-prediction confounds so LoRA-vs-base deltas are never silently corrupted.
     """
     is_math = (subject == "math")
     lw = lobe_weights or {}
     correct = 0
     py_used = 0
     py_ok_cnt = 0
+    empty_pred_count = 0
+    truncated_count = 0
+    think_chopped_count = 0
+    box_fallback_count = 0
     rows = []
     t0 = time.perf_counter()
 
@@ -217,6 +240,7 @@ def evaluate_academic_subject(
                     + "\n\n"
                 )
 
+        gen_outs: list[dict[str, Any]] = []
         if use_python_sandbox:
             sys_p = ACADEMIC_PYTHON_MATH_SYS if is_math else ACADEMIC_PYTHON_MCQ_SYS
             out1 = brain.generate_text(
@@ -227,6 +251,7 @@ def evaluate_academic_subject(
                 enable_thinking=True,
                 max_think_tokens=220,
             )
+            gen_outs.append(out1)
             txt = out1["text"]
             py_blocks = re.findall(r"```python\s*(.*?)```", txt, re.DOTALL | re.IGNORECASE)
             if py_blocks:
@@ -250,6 +275,7 @@ def evaluate_academic_subject(
                     temp=0.05,
                     enable_thinking=False,
                 )
+                gen_outs.append(out2)
                 txt = out2["text"]
         else:
             sys_p = ACADEMIC_MATH_SYS if is_math else ACADEMIC_MCQ_SYS
@@ -261,23 +287,97 @@ def evaluate_academic_subject(
                 enable_thinking=True,
                 max_think_tokens=260 if is_math else 240,
             )
+            gen_outs.append(out1)
             txt = out1["text"]
 
+        item_truncated = False
+        item_think_chopped = False
+        item_truncation_reason: Optional[str] = None
+        for g in gen_outs:
+            if not isinstance(g, dict):
+                continue
+            if g.get("think_chopped"):
+                item_think_chopped = True
+            reason = g.get("truncation_reason")
+            if g.get("hit_max_tokens") or g.get("think_chopped") or g.get("unclosed_think") or reason:
+                item_truncated = True
+            if reason and item_truncation_reason is None:
+                item_truncation_reason = str(reason)
+
         if is_math:
-            ok, pred = grade_math_answer(txt, item["answer"])
+            ok, pred, box_fallback = grade_math_answer_with_meta(txt, item["answer"])
         else:
-            pred = extract_mcq_letter(txt, len(item["options"]))
+            pred, box_fallback = extract_mcq_letter_with_meta(txt, len(item["options"]))
             ok = (pred == item["answer"])
 
+        if box_fallback:
+            box_fallback_count += 1
+        if item_truncated:
+            truncated_count += 1
+        if item_think_chopped:
+            think_chopped_count += 1
+        empty_pred = not (pred is not None and str(pred).strip())
+        if empty_pred:
+            empty_pred_count += 1
         if ok:
             correct += 1
-        rows.append({"id": item["id"], "truth": item["answer"], "pred": pred, "ok": ok})
+        rows.append(
+            {
+                "id": item["id"],
+                "truth": item["answer"],
+                "pred": pred,
+                "ok": ok,
+                "box_fallback": bool(box_fallback),
+                "truncated": bool(item_truncated),
+                "think_chopped": bool(item_think_chopped),
+                "truncation_reason": item_truncation_reason,
+            }
+        )
         if idx % 10 == 0 or idx == len(eval_items):
             print(
                 f"  [{label}] {idx:2d}/{len(eval_items)} | acc={correct}/{idx} ({100.0*correct/idx:.1f}%) | "
                 f"py_ok={py_ok_cnt}/{py_used} | elapsed={time.perf_counter()-t0:.1f}s",
                 flush=True,
             )
+
+    total = len(eval_items)
+    acc_pct = round(100.0 * correct / max(total, 1), 1)
+    answered = max(total - empty_pred_count, 0)
+    cond_acc_pct = round(100.0 * correct / answered, 1) if answered > 0 else 0.0
+    empty_pred_rate = round(empty_pred_count / max(total, 1), 4)
+    truncated_rate = round(truncated_count / max(total, 1), 4)
+    think_chopped_rate = round(think_chopped_count / max(total, 1), 4)
+
+    base_trunc_rate: Optional[float] = None
+    trunc_rate_delta: Optional[float] = None
+    if baseline_result is not None:
+        if baseline_result.get("truncated_rate") is not None:
+            base_trunc_rate = float(baseline_result.get("truncated_rate") or 0.0)
+        elif baseline_result.get("truncated_count") is not None:
+            base_total = max(int(baseline_result.get("total", total) or 1), 1)
+            base_trunc_rate = float(baseline_result.get("truncated_count") or 0) / base_total
+        if base_trunc_rate is not None:
+            trunc_rate_delta = abs(truncated_rate - base_trunc_rate)
+
+    confound_warning = bool(
+        truncated_count > 0
+        or empty_pred_rate > 0.10
+        or (trunc_rate_delta is not None and trunc_rate_delta > 0.0)
+    )
+    if confound_warning:
+        delta_msg = (
+            f" | base_trunc_rate={base_trunc_rate:.3f} |delta|={trunc_rate_delta:.3f}"
+            if trunc_rate_delta is not None and base_trunc_rate is not None
+            else ""
+        )
+        print(
+            f"[CONFOUND WARNING] {label} ({subject}): empty_pred={empty_pred_count}/{total} "
+            f"(empty_pred_rate={empty_pred_rate:.3f}) | truncated={truncated_count}/{total} "
+            f"(truncated_rate={truncated_rate:.3f}) think_chopped={think_chopped_count} "
+            f"box_fallback={box_fallback_count} | acc_pct={acc_pct:.1f} cond_acc_pct={cond_acc_pct:.1f}"
+            + delta_msg,
+            flush=True,
+        )
 
     return {
         "label": label,
@@ -286,8 +386,17 @@ def evaluate_academic_subject(
         "use_python_sandbox": use_python_sandbox,
         "use_vault": bool(vault and vault_book_id),
         "correct": correct,
-        "total": len(eval_items),
-        "acc_pct": round(100.0 * correct / max(len(eval_items), 1), 1),
+        "total": total,
+        "acc_pct": acc_pct,
+        "cond_acc_pct": cond_acc_pct,
+        "empty_pred_count": empty_pred_count,
+        "empty_pred_rate": empty_pred_rate,
+        "truncated_count": truncated_count,
+        "truncated_rate": truncated_rate,
+        "think_chopped_count": think_chopped_count,
+        "think_chopped_rate": think_chopped_rate,
+        "box_fallback_count": box_fallback_count,
+        "confound_warning": confound_warning,
         "python_runs": py_used,
         "python_ok": py_ok_cnt,
         "elapsed_s": round(time.perf_counter() - t0, 1),
