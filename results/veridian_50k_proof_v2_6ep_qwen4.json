@@ -1,0 +1,1842 @@
+{
+  "model": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+  "lobe_id": "veridian_50k_book_v2",
+  "book_word_count": 55154,
+  "n_questions": 60,
+  "n_deck_cards": 400,
+  "rag_pct": 0,
+  "base": {
+    "label": "base",
+    "correct": 0,
+    "total": 60,
+    "acc_pct": 0.0,
+    "by_category": {
+      "forward": {
+        "correct": 0,
+        "total": 20,
+        "acc_pct": 0.0
+      },
+      "multi_hop": {
+        "correct": 0,
+        "total": 20,
+        "acc_pct": 0.0
+      },
+      "reverse": {
+        "correct": 0,
+        "total": 20,
+        "acc_pct": 0.0
+      }
+    },
+    "truncation_count": 0,
+    "empty_pred_count": 0,
+    "avg_tokens": 44.8,
+    "total_elapsed_s": 90.92,
+    "rows": [
+      {
+        "id": "V50K-F01",
+        "category": "forward",
+        "question": "Who was the director in charge of Kestrel Docks during Chapter 1 (The Keel of Kestrel Docks)?",
+        "expected": "Sylra Venn",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have in my training data, so I cannot provide the name of the director in charge of Kestrel Docks during Chapter 1.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 47,
+        "elapsed_s": 2.88,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F02",
+        "category": "forward",
+        "question": "What artifact code was assigned to the Orin Lattice Frame in Chapter 2?",
+        "expected": "OF-2237",
+        "pred": "I do not know. I don't have access to a text called the \"Veridian Orbital Shipyard chronicle\" or its specific details about an artifact code assigned to the Orin Lattice Frame in Chapter 2.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F03",
+        "category": "forward",
+        "question": "Which protocol governed work on the Mira Ledger Core in Mira Archive?",
+        "expected": "Archive-Lock Protocol",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle does not appear to be a widely documented source in my training data, so I cannot provide a direct factual answer about the protocol governing work on the Mira Ledger Core in the Mira Archive.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 51,
+        "elapsed_s": 1.62,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F04",
+        "category": "forward",
+        "question": "What was the defining measured value for the Pela Beacon Array in Chapter 4?",
+        "expected": "63 signal channels",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have information about, so I cannot provide the defining measured value for the Pela Beacon Array in Chapter 4.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 41,
+        "elapsed_s": 1.39,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F05",
+        "category": "forward",
+        "question": "Which event marked the key milestone in Chapter 5 at Hex Foundry?",
+        "expected": "Molten Seal Ceremony",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have in my training data, so I cannot identify the specific event that marked the key milestone in Chapter 5 at Hex Foundry.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F06",
+        "category": "forward",
+        "question": "What primary material was used to build the Juno Rail Carriage in Juno Rail Depot?",
+        "expected": "carbon-runner rails",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have specific information about the primary material used to build the Juno Rail Carriage in the Juno Rail Depot.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 48,
+        "elapsed_s": 1.57,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F07",
+        "category": "forward",
+        "question": "Which tool did the crew rely on when handling the Luma Lens Assembly at Luma Spire?",
+        "expected": "Polish Gimbal",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source in my training data, so I cannot provide a direct factual answer about the tool used when handling the Luma Lens Assembly at Luma Spire.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 50,
+        "elapsed_s": 1.62,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F08",
+        "category": "forward",
+        "question": "In which sector of the Veridian Orbital Shipyard is Varo Engine Bay located?",
+        "expected": "Aft Chamber",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle does not appear to be a widely documented source, and I cannot confirm which sector Varo Engine Bay is located in within its lore.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 41,
+        "elapsed_s": 1.4,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F09",
+        "category": "forward",
+        "question": "Who directed operations for the Thalen Hydroponic Array recorded as code TD-9903?",
+        "expected": "Mirae Sol",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have specific information about the operations director for the Thalen Hydroponic Array recorded as code TD-9903.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 50,
+        "elapsed_s": 1.63,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F10",
+        "category": "forward",
+        "question": "What artifact was central to Chapter 10 (The Armory of Drek Hold)?",
+        "expected": "Drek Plate Rack",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have information about, so I cannot identify the artifact central to Chapter 10 (The Armory of Drek Hold).",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.47,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F11",
+        "category": "forward",
+        "question": "What code identifies the Nyx Containment Shell overseen by Selene Arct in Chapter 11?",
+        "expected": "NC-1138",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have in my training data, so I cannot provide the code identifying the Nyx Containment Shell overseen by Selene Arct in Chapter 11.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 51,
+        "elapsed_s": 1.65,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F12",
+        "category": "forward",
+        "question": "Which protocol was followed during the Wind-Shear Stress Trial in Chapter 12?",
+        "expected": "Span-Load Protocol",
+        "pred": "I do not know. I don't have access to a specific text called the \"Veridian Orbital Shipyard chronicle\" or its Chapter 12 details regarding a Wind-Shear Stress Trial protocol.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 42,
+        "elapsed_s": 1.41,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F13",
+        "category": "forward",
+        "question": "What location is the setting for Chapter 13 of the Veridian Archives?",
+        "expected": "Fenn Harbor",
+        "pred": "I do not know. The \"Veridian Orbital Shipyard chronicle\" (or \"Veridian Archives\") does not appear to be a widely recognized published work in my training data, so I cannot confirm the setting of its Chapter 13.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 51,
+        "elapsed_s": 1.64,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F14",
+        "category": "forward",
+        "question": "What metric was recorded for the Quill Sample Centrifuge under Director Emric Dane?",
+        "expected": "640 sample-vials capacity",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have specific information about the metric recorded for the Quill Sample Centrifuge under Director Emric Dane.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.52,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F15",
+        "category": "forward",
+        "question": "Which tool was paired with the Watch-Alert Protocol in Chapter 15 at Riven Watch Tower?",
+        "expected": "Signal Hammer",
+        "pred": "I do not know. I don't have access to the specific details of the Veridian Orbital Shipyard chronicle, including Chapter 15 and the events at Riven Watch Tower.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.36,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F16",
+        "category": "forward",
+        "question": "What material was specified for the Soren Charter Stone bearing code SA-1661?",
+        "expected": "marble-steel composite",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have specific information about the material specified for the Soren Charter Stone bearing code SA-1661.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 47,
+        "elapsed_s": 1.55,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F17",
+        "category": "forward",
+        "question": "Who was responsible for the Seam-Seven Breakthrough at Olt Deep Mine in Chapter 17?",
+        "expected": "Garrin Holt",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not part of my training data, so I cannot provide a factual answer about the Seam-Seven Breakthrough at Olt Deep Mine in Chapter 17.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 47,
+        "elapsed_s": 1.55,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F18",
+        "category": "forward",
+        "question": "What event is associated with code PC-1844 in the Veridian chronicle?",
+        "expected": "Harvest-Supper Service",
+        "pred": "I do not know. The \"Veridian Orbital Shipyard chronicle\" and code PC-1844 are not part of any widely documented real-world or established fictional reference that I can identify with certainty.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.48,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F19",
+        "category": "forward",
+        "question": "Which sector housed the Tyra Coin Die during Chapter 19?",
+        "expected": "Ledger Court",
+        "pred": "I do not know. I don't have access to specific information about the Veridian Orbital Shipyard chronicle or its Chapter 19 details regarding the Tyra Coin Die's location.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.35,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F20",
+        "category": "forward",
+        "question": "What was the official code for the artifact central to The Gate of Wren Portal?",
+        "expected": "WP-2001",
+        "pred": "I do not know. I don't have information about \"The Gate of Wren Portal\" or its associated artifact code from the Veridian Orbital Shipyard chronicle.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 35,
+        "elapsed_s": 1.26,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R01",
+        "category": "reverse",
+        "question": "Which chapter of the Veridian Archives features Director Sylra Venn as the station lead?",
+        "expected": "Chapter 1: The Keel of Kestrel Docks",
+        "pred": "I do not know. I don't have information about a \"Veridian Orbital Shipyard chronicle\" or its chapters featuring Director Sylra Venn, as this does not appear to be from a widely documented published work in my training data.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 50,
+        "elapsed_s": 1.62,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R02",
+        "category": "reverse",
+        "question": "The code OF-2237 belongs to which artifact in the Veridian Orbital Shipyard?",
+        "expected": "Orin Lattice Frame",
+        "pred": "I do not know. The \"Veridian Orbital Shipyard chronicle\" does not correspond to a widely documented real-world or fictional source in my training data, so I cannot identify the artifact associated with code OF-2237.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 49,
+        "elapsed_s": 1.61,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R03",
+        "category": "reverse",
+        "question": "Which location used the Archive-Lock Protocol as its governing procedure?",
+        "expected": "Mira Archive",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have specific information about which location used the Archive-Lock Protocol as its governing procedure.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 42,
+        "elapsed_s": 1.41,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R04",
+        "category": "reverse",
+        "question": "The measurement of 63 signal channels is recorded for which artifact?",
+        "expected": "Pela Beacon Array",
+        "pred": "I do not know. This detail does not appear to correspond to a widely documented fact about the Veridian Orbital Shipyard chronicle, and I cannot identify which artifact is associated with the measurement of 63 signal channels.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R05",
+        "category": "reverse",
+        "question": "The Molten Seal Ceremony took place at which Veridian location?",
+        "expected": "Hex Foundry",
+        "pred": "I do not know — the \"Veridian Orbital Shipyard chronicle\" does not appear to be a widely documented real-world source, so I cannot confirm which Veridian location hosted the Molten Seal Ceremony.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 43,
+        "elapsed_s": 1.43,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R06",
+        "category": "reverse",
+        "question": "Which station's primary build material was carbon-runner rails?",
+        "expected": "Juno Rail Depot",
+        "pred": "I do not know. I don't have specific information about the Veridian Orbital Shipyard chronicle or which station used carbon-runner rails as its primary build material.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 34,
+        "elapsed_s": 1.22,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R07",
+        "category": "reverse",
+        "question": "The Polish Gimbal was the trusted implement at which location?",
+        "expected": "Luma Spire",
+        "pred": "I do not know. This detail does not appear to be part of widely established historical or technical records, and I cannot confirm the specific location associated with \"the Polish Gimbal\" as a trusted implement in the Veridian Orbital Shipyard chronicle.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 51,
+        "elapsed_s": 1.63,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R08",
+        "category": "reverse",
+        "question": "Which chapter is set in the Aft Chamber of Veridian Orbital Shipyard?",
+        "expected": "Chapter 8: The Engine of Varo Bay",
+        "pred": "I do not know. I don't have specific information about a \"Veridian Orbital Shipyard chronicle\" or its chapter settings, including which chapter is set in the Aft Chamber.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.35,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R09",
+        "category": "reverse",
+        "question": "Director Mirae Sol appears in which chapter number of the Veridian Archives?",
+        "expected": 9,
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have detailed information about, so I cannot confirm which chapter Director Mirae Sol appears in within the Veridian Archives.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 42,
+        "elapsed_s": 1.42,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R10",
+        "category": "reverse",
+        "question": "The Drek Plate Rack is the central object of which chapter title?",
+        "expected": "The Armory of Drek Hold",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle does not appear to be a widely documented work in my training data, so I cannot confirm which chapter title features the Drek Plate Rack as its central object.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R11",
+        "category": "reverse",
+        "question": "Which director oversaw the station that used code NC-1138?",
+        "expected": "Selene Arct",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not part of my available knowledge base, so I cannot identify the director who oversaw the station associated with code NC-1138.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.47,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R12",
+        "category": "reverse",
+        "question": "The Span-Load Protocol was the named procedure in which chapter?",
+        "expected": "Chapter 12: The Bridge of Cassin Span",
+        "pred": "I do not know. I am not familiar with a work called the *Veridian Orbital Shipyard chronicle* or its reference to a \"Span-Load Protocol.\"",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 35,
+        "elapsed_s": 1.24,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R13",
+        "category": "reverse",
+        "question": "Which artifact was located at Fenn Harbor in the chronicle?",
+        "expected": "Fenn Mooring Clamp",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have reliable information about an artifact located at Fenn Harbor within it.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.34,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R14",
+        "category": "reverse",
+        "question": "The reading of 640 sample-vials capacity was overseen by which director?",
+        "expected": "Emric Dane",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have specific information about the director who oversaw the reading of 640 sample-vials capacity.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.52,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R15",
+        "category": "reverse",
+        "question": "Which artifact required the Signal Hammer during its handling?",
+        "expected": "Riven Warning Bell",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source in my training data, so I cannot provide a direct factual answer about which artifact required the Signal Hammer during its handling.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.45,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R16",
+        "category": "reverse",
+        "question": "Code SA-1661 corresponds to which Veridian location?",
+        "expected": "Soren Assembly Hall",
+        "pred": "I do not know. The \"Veridian Orbital Shipyard chronicle\" and the code SA-1661 are not part of any widely documented source I can reference with confidence.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.34,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R17",
+        "category": "reverse",
+        "question": "The Seam-Seven Breakthrough is recorded in which chapter number?",
+        "expected": 17,
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle does not appear to be a widely documented work, and I cannot confirm the chapter number in which the Seam-Seven Breakthrough is recorded.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 42,
+        "elapsed_s": 1.41,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R18",
+        "category": "reverse",
+        "question": "Which director was responsible for the station in the Commons Row?",
+        "expected": "Yara Finch",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I cannot confirm which director was responsible for the station in the Commons Row without additional context.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 40,
+        "elapsed_s": 1.36,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R19",
+        "category": "reverse",
+        "question": "The Tyra Coin Die was built primarily from which material?",
+        "expected": "silver-nickel blanks",
+        "pred": "I do not know. This detail does not appear to be part of the standard Veridian Orbital Shipyard chronicle references I have access to.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 30,
+        "elapsed_s": 1.12,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R20",
+        "category": "reverse",
+        "question": "Which protocol name is tied to code WP-2001 in the records?",
+        "expected": "Portal-Seal Protocol",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not part of my available knowledge, so I cannot identify the protocol name tied to code WP-2001.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 39,
+        "elapsed_s": 1.35,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M01",
+        "category": "multi_hop",
+        "question": "Which director oversaw the station whose code is KV-1019, and which director oversaw the station whose code is OF-2237?",
+        "expected": "Sylra Venn (code KV-1019) and Tomas Brill (code OF-2237)",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have access to the specific director assignments for station codes KV-1019 or OF-2237.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 49,
+        "elapsed_s": 1.66,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M02",
+        "category": "multi_hop",
+        "question": "What are the two artifact codes recorded in Chapter 3 (The Vault of Mira Archive) and Chapter 4 (The Signal of Pela Beacon)?",
+        "expected": "MA-3391 and PB-4410",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have in my training data, so I cannot provide the artifact codes from Chapter 3 (The Vault of Mira Archive) or Chapter 4 (The Signal of Pela Beacon).",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 54,
+        "elapsed_s": 1.75,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M03",
+        "category": "multi_hop",
+        "question": "Which protocol governed the Hex Crucible Basin and which protocol governed the Juno Rail Carriage?",
+        "expected": "Crucible-Purge Protocol for the Hex Crucible Basin; Rail-Brake Protocol for the Juno Rail Carriage",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source in my training data, so I cannot provide the specific protocols governing the Hex Crucible Basin or the Juno Rail Carriage.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.53,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M04",
+        "category": "multi_hop",
+        "question": "Name the locations where the Starlight Calibration Night and the Cold-Start Ignition Trial took place.",
+        "expected": "Luma Spire and Varo Engine Bay",
+        "pred": "I do not know — these events are not part of the standard historical record I can reference for the Veridian Orbital Shipyard chronicle.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 29,
+        "elapsed_s": 1.12,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M05",
+        "category": "multi_hop",
+        "question": "Which directors were in charge during Chapter 9 and Chapter 10 respectively?",
+        "expected": "Chapter 9: Mirae Sol; Chapter 10: Bren Talik",
+        "pred": "I do not know — I don't have specific information about the directors in charge during Chapters 9 and 10 of the Veridian Orbital Shipyard chronicle.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 35,
+        "elapsed_s": 1.26,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M06",
+        "category": "multi_hop",
+        "question": "What measured values were recorded for the Nyx Containment Shell and the Cassin Span Truss?",
+        "expected": "Nyx Containment Shell: 512 coolant-liters capacity; Cassin Span Truss: 38 support pylons",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have detailed information about, so I cannot provide the measured values recorded for the Nyx Containment Shell or the Cassin Span Truss.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 47,
+        "elapsed_s": 1.55,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M07",
+        "category": "multi_hop",
+        "question": "Which tools were used at Fenn Harbor and Quill Annex Lab?",
+        "expected": "Fenn Harbor: Latch-Torque Driver; Quill Annex Lab: Centrifuge Key",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have reliable information about the specific tools used at Fenn Harbor or Quill Annex Lab within its narrative.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M08",
+        "category": "multi_hop",
+        "question": "What materials were used for the Riven Warning Bell (code RW-1522) and the Soren Charter Stone (code SA-1661)?",
+        "expected": "Riven Warning Bell: bronze-cast bell; Soren Charter Stone: marble-steel composite",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have access to the specific material details for the Riven Warning Bell (code RW-1522) or the Soren Charter Stone (code SA-1661).",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 62,
+        "elapsed_s": 1.98,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M09",
+        "category": "multi_hop",
+        "question": "Which events occurred in Chapter 17 and Chapter 18, and who directed each?",
+        "expected": "Chapter 17: Seam-Seven Breakthrough (Director Garrin Holt); Chapter 18: Harvest-Supper Service (Director Yara Finch)",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have information about, so I cannot tell you which events occurred in Chapters 17 and 18 or who directed them.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 45,
+        "elapsed_s": 1.5,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M10",
+        "category": "multi_hop",
+        "question": "What sectors contain Tyra Mint Press and Wren Portal Gate?",
+        "expected": "Tyra Mint Press: Ledger Court; Wren Portal Gate: Boundary Arch",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have information about the specific sectors containing Tyra Mint Press or Wren Portal Gate within it.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.46,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M11",
+        "category": "multi_hop",
+        "question": "Compare the codes of the Kestrel Keel-Plate and the Nyx Containment Shell: which code belongs to which artifact?",
+        "expected": "Kestrel Keel-Plate uses KV-1019; Nyx Containment Shell uses NC-1138",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have access to the specific codes associated with the Kestrel Keel-Plate or the Nyx Containment Shell.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 49,
+        "elapsed_s": 1.61,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M12",
+        "category": "multi_hop",
+        "question": "Which director led Orin Forge and which director led Cassin Span?",
+        "expected": "Orin Forge: Tomas Brill; Cassin Span: Doran Pike",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have reliable information about the directors of Orin Forge or Cassin Span within it.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 42,
+        "elapsed_s": 1.41,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M13",
+        "category": "multi_hop",
+        "question": "What are the defining events in Chapter 3 and Chapter 13?",
+        "expected": "Chapter 3: Silent Index Census; Chapter 13: Twin-Comet Arrival",
+        "pred": "I do not know. I am not familiar with a specific text called the \"Veridian Orbital Shipyard chronicle\" or its chapter-by-chapter events, and I have no reliable information about what occurs in Chapter 3 or Chapter 13 of it.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 54,
+        "elapsed_s": 1.7,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M14",
+        "category": "multi_hop",
+        "question": "Which protocols were used at Pela Beacon Tower and at Quill Annex Lab?",
+        "expected": "Pela Beacon Tower: Beacon-Sync Protocol; Quill Annex Lab: Sample-Spin Protocol",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I do not have reliable information about the specific protocols used at Pela Beacon Tower or Quill Annex Lab within its narrative.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 46,
+        "elapsed_s": 1.51,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M15",
+        "category": "multi_hop",
+        "question": "Name the artifacts associated with code HF-5572 and code RW-1522.",
+        "expected": "HF-5572: Hex Crucible Basin; RW-1522: Riven Warning Bell",
+        "pred": "I do not know — \"Veridian Orbital Shipyard\" is not a recognized real-world or widely documented fictional chronicle, so I cannot identify the artifacts associated with code HF-5572 or code RW-1522.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 50,
+        "elapsed_s": 1.62,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M16",
+        "category": "multi_hop",
+        "question": "What are the recorded metric values for Chapter 6 and Chapter 16?",
+        "expected": "Chapter 6: 54 kilometers of track; Chapter 16: 96 charter clauses",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have in my training data, so I cannot provide the recorded metric values for Chapter 6 and Chapter 16.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 43,
+        "elapsed_s": 1.44,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M17",
+        "category": "multi_hop",
+        "question": "Which chapter featured the Starlight Calibration Night and which featured the Seam-Seven Breakthrough?",
+        "expected": "Starlight Calibration Night: Chapter 7; Seam-Seven Breakthrough: Chapter 17",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have detailed information about, so I cannot confirm which chapters featured the Starlight Calibration Night or the Seam-Seven Breakthrough.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 44,
+        "elapsed_s": 1.47,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M18",
+        "category": "multi_hop",
+        "question": "Who directed the Varo Thrust Core in Varo Engine Bay, and who directed the Pimm Ration Kettle in Pimm Canteen?",
+        "expected": "Varo Thrust Core: Petra Voss; Pimm Ration Kettle: Yara Finch",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a work I have detailed information about, so I cannot identify who directed the Varo Thrust Core in the Varo Engine Bay or who directed the Pimm Ration Kettle in the Pimm Canteen.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 60,
+        "elapsed_s": 1.92,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M19",
+        "category": "multi_hop",
+        "question": "Which materials were specified for code TD-9903 and code TM-1955?",
+        "expected": "TD-9903 (Thalen Hydroponic Array): aerogel planters; TM-1955 (Tyra Coin Die): silver-nickel blanks",
+        "pred": "I do not know. The Veridian Orbital Shipyard chronicle is not a widely documented source, and I don't have access to the specific material specifications for code TD-9903 or code TM-1955.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 49,
+        "elapsed_s": 1.6,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M20",
+        "category": "multi_hop",
+        "question": "Across Chapter 10 and Chapter 1, which two sectors are named and which two directors are responsible?",
+        "expected": "Chapter 10 (Guard Quarter): Bren Talik; Chapter 1 (North Ring): Sylra Venn",
+        "pred": "I do not know — I don't have access to the specific text of the Veridian Orbital Shipyard chronicle, so I cannot identify which two sectors are named or which two directors are responsible across Chapter 10 and Chapter 1.",
+        "correct": false,
+        "missing": [
+          "refusal"
+        ],
+        "tokens": 50,
+        "elapsed_s": 1.64,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      }
+    ]
+  },
+  "lora": {
+    "label": "veridian_50k_book_v2",
+    "correct": 26,
+    "total": 60,
+    "acc_pct": 43.33,
+    "by_category": {
+      "forward": {
+        "correct": 10,
+        "total": 20,
+        "acc_pct": 50.0
+      },
+      "multi_hop": {
+        "correct": 5,
+        "total": 20,
+        "acc_pct": 25.0
+      },
+      "reverse": {
+        "correct": 11,
+        "total": 20,
+        "acc_pct": 55.0
+      }
+    },
+    "truncation_count": 0,
+    "empty_pred_count": 2,
+    "avg_tokens": 23.5,
+    "total_elapsed_s": 61.4,
+    "rows": [
+      {
+        "id": "V50K-F01",
+        "category": "forward",
+        "question": "Who was the director in charge of Kestrel Docks during Chapter 1 (The Keel of Kestrel Docks)?",
+        "expected": "Sylra Venn",
+        "pred": "Director Sylra Venn.",
+        "correct": true,
+        "missing": [],
+        "tokens": 6,
+        "elapsed_s": 0.65,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F02",
+        "category": "forward",
+        "question": "What artifact code was assigned to the Orin Lattice Frame in Chapter 2?",
+        "expected": "OF-2237",
+        "pred": "The Orin Lattice Frame was assigned code OF-2237.",
+        "correct": true,
+        "missing": [],
+        "tokens": 16,
+        "elapsed_s": 0.84,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F03",
+        "category": "forward",
+        "question": "Which protocol governed work on the Mira Ledger Core in Mira Archive?",
+        "expected": "Archive-Lock Protocol",
+        "pred": "The Mira Ledger Core was governed by the Archive-Lock Protocol.",
+        "correct": true,
+        "missing": [],
+        "tokens": 13,
+        "elapsed_s": 0.73,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F04",
+        "category": "forward",
+        "question": "What was the defining measured value for the Pela Beacon Array in Chapter 4?",
+        "expected": "63 signal channels",
+        "pred": "The Pela Beacon Array was built from quartz resonators, governed by the Beacon-Sync Protocol.",
+        "correct": false,
+        "missing": [
+          "63 signal channels"
+        ],
+        "tokens": 19,
+        "elapsed_s": 0.9,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F05",
+        "category": "forward",
+        "question": "Which event marked the key milestone in Chapter 5 at Hex Foundry?",
+        "expected": "Molten Seal Ceremony",
+        "pred": "The Hex Foundry (Chapter 5) used Hex Crucible Basin at Hex Foundry.",
+        "correct": false,
+        "missing": [
+          "molten seal ceremony"
+        ],
+        "tokens": 19,
+        "elapsed_s": 0.9,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F06",
+        "category": "forward",
+        "question": "What primary material was used to build the Juno Rail Carriage in Juno Rail Depot?",
+        "expected": "carbon-runner rails",
+        "pred": "The Juno Rail Carriage was built from carbon-runner rails.",
+        "correct": true,
+        "missing": [],
+        "tokens": 13,
+        "elapsed_s": 0.77,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F07",
+        "category": "forward",
+        "question": "Which tool did the crew rely on when handling the Luma Lens Assembly at Luma Spire?",
+        "expected": "Polish Gimbal",
+        "pred": "The Luma Lens Assembly was built from beryl-glass lenses and handled with the Polish Gimbal.",
+        "correct": true,
+        "missing": [],
+        "tokens": 21,
+        "elapsed_s": 0.96,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F08",
+        "category": "forward",
+        "question": "In which sector of the Veridian Orbital Shipyard is Varo Engine Bay located?",
+        "expected": "Aft Chamber",
+        "pred": "Varo Engine Bay is in the Aft Chamber (Chapter 8).",
+        "correct": true,
+        "missing": [],
+        "tokens": 15,
+        "elapsed_s": 0.81,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F09",
+        "category": "forward",
+        "question": "Who directed operations for the Thalen Hydroponic Array recorded as code TD-9903?",
+        "expected": "Mirae Sol",
+        "pred": "The Thalen Hydroponic Array recorded as code TD-9903 appears in the Thalen Hydroponic Array.",
+        "correct": false,
+        "missing": [
+          "mirae sol"
+        ],
+        "tokens": 26,
+        "elapsed_s": 1.09,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F10",
+        "category": "forward",
+        "question": "What artifact was central to Chapter 10 (The Armory of Drek Hold)?",
+        "expected": "Drek Plate Rack",
+        "pred": "Chapter 10 (The Armory of Drek Hold) takes place at Drek Hold in the Guard Quarter, led by Director Bren Talik.",
+        "correct": false,
+        "missing": [
+          "drek plate rack"
+        ],
+        "tokens": 31,
+        "elapsed_s": 1.21,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F11",
+        "category": "forward",
+        "question": "What code identifies the Nyx Containment Shell overseen by Selene Arct in Chapter 11?",
+        "expected": "NC-1138",
+        "pred": "The Nyx Containment Shell was built from lead shielding, serviced with the Flush-Valve Key.",
+        "correct": false,
+        "missing": [
+          "nc-1138"
+        ],
+        "tokens": 21,
+        "elapsed_s": 0.97,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F12",
+        "category": "forward",
+        "question": "Which protocol was followed during the Wind-Shear Stress Trial in Chapter 12?",
+        "expected": "Span-Load Protocol",
+        "pred": "The Wind-Shear Stress Trial was governed by the Deep-Vent Protocol.",
+        "correct": false,
+        "missing": [
+          "span-load protocol"
+        ],
+        "tokens": 15,
+        "elapsed_s": 0.81,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F13",
+        "category": "forward",
+        "question": "What location is the setting for Chapter 13 of the Veridian Archives?",
+        "expected": "Fenn Harbor",
+        "pred": "Chapter 13 (The Hall of Fenn Harbor) takes place at Fenn Harbor, setting of Chapter 13 (The Dock of Fenn Harbor).",
+        "correct": true,
+        "missing": [],
+        "tokens": 33,
+        "elapsed_s": 1.26,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F14",
+        "category": "forward",
+        "question": "What metric was recorded for the Quill Sample Centrifuge under Director Emric Dane?",
+        "expected": "640 sample-vials capacity",
+        "pred": "The Quill Sample Centrifuge recorded 640 sample-vials capacity.",
+        "correct": true,
+        "missing": [],
+        "tokens": 17,
+        "elapsed_s": 0.86,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F15",
+        "category": "forward",
+        "question": "Which tool was paired with the Watch-Alert Protocol in Chapter 15 at Riven Watch Tower?",
+        "expected": "Signal Hammer",
+        "pred": "The Watch-Alert Protocol was built from the Riven Warning Bell (code RW-1522) for the Riven Watch Tower.",
+        "correct": false,
+        "missing": [
+          "signal hammer"
+        ],
+        "tokens": 29,
+        "elapsed_s": 1.17,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F16",
+        "category": "forward",
+        "question": "What material was specified for the Soren Charter Stone bearing code SA-1661?",
+        "expected": "marble-steel composite",
+        "pred": "The Soren Charter Stone was built from marble.",
+        "correct": false,
+        "missing": [
+          "marble-steel composite"
+        ],
+        "tokens": 10,
+        "elapsed_s": 0.67,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F17",
+        "category": "forward",
+        "question": "Who was responsible for the Seam-Seven Breakthrough at Olt Deep Mine in Chapter 17?",
+        "expected": "Garrin Holt",
+        "pred": "The Seam-Seven Breakthrough was governed by the Olt Deep Mine itself.",
+        "correct": false,
+        "missing": [
+          "garrin holt"
+        ],
+        "tokens": 16,
+        "elapsed_s": 0.84,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F18",
+        "category": "forward",
+        "question": "What event is associated with code PC-1844 in the Veridian chronicle?",
+        "expected": "Harvest-Supper Service",
+        "pred": "Code PC-1844 identifies the Pimm Ration Kettle at Pimm Canteen.",
+        "correct": false,
+        "missing": [
+          "harvest-supper service"
+        ],
+        "tokens": 22,
+        "elapsed_s": 0.99,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F19",
+        "category": "forward",
+        "question": "Which sector housed the Tyra Coin Die during Chapter 19?",
+        "expected": "Ledger Court",
+        "pred": "The Tyra Coin Die was in the Ledger Court (Chapter 19).",
+        "correct": true,
+        "missing": [],
+        "tokens": 16,
+        "elapsed_s": 0.8,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-F20",
+        "category": "forward",
+        "question": "What was the official code for the artifact central to The Gate of Wren Portal?",
+        "expected": "WP-2001",
+        "pred": "The Gate of Wren Portal is the first (code WP-2001) for the Wren Gate Wheel.",
+        "correct": true,
+        "missing": [],
+        "tokens": 25,
+        "elapsed_s": 1.07,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R01",
+        "category": "reverse",
+        "question": "Which chapter of the Veridian Archives features Director Sylra Venn as the station lead?",
+        "expected": "Chapter 1: The Keel of Kestrel Docks",
+        "pred": "Director Sylra Venn appears in the Chapter 1 (The Keel of Kestrel Docks).",
+        "correct": true,
+        "missing": [],
+        "tokens": 22,
+        "elapsed_s": 0.98,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R02",
+        "category": "reverse",
+        "question": "The code OF-2237 belongs to which artifact in the Veridian Orbital Shipyard?",
+        "expected": "Orin Lattice Frame",
+        "pred": "The Orin Lattice Frame at Orin Forge (code OF-2237) used the Orin Lattice Frame.",
+        "correct": true,
+        "missing": [],
+        "tokens": 27,
+        "elapsed_s": 1.13,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R03",
+        "category": "reverse",
+        "question": "Which location used the Archive-Lock Protocol as its governing procedure?",
+        "expected": "Mira Archive",
+        "pred": "The Archive-Lock Protocol was governed by the Library of Mira Archive (Chapter 3) for the Mira Ledger Core.",
+        "correct": true,
+        "missing": [],
+        "tokens": 24,
+        "elapsed_s": 1.02,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R04",
+        "category": "reverse",
+        "question": "The measurement of 63 signal channels is recorded for which artifact?",
+        "expected": "Pela Beacon Array",
+        "pred": "The Pela Beacon Array at Pela Beacon Tower (code PB-4410) recorded 63 signal channels.",
+        "correct": true,
+        "missing": [],
+        "tokens": 24,
+        "elapsed_s": 1.01,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R05",
+        "category": "reverse",
+        "question": "The Molten Seal Ceremony took place at which Veridian location?",
+        "expected": "Hex Foundry",
+        "pred": "The Molten Seal Ceremony was in the Ledger Court.",
+        "correct": false,
+        "missing": [
+          "hex foundry"
+        ],
+        "tokens": 11,
+        "elapsed_s": 0.69,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R06",
+        "category": "reverse",
+        "question": "Which station's primary build material was carbon-runner rails?",
+        "expected": "Juno Rail Depot",
+        "pred": "Cassin Span in Chapter 12 (The Bridge of Cassin Span).",
+        "correct": false,
+        "missing": [
+          "juno rail depot"
+        ],
+        "tokens": 16,
+        "elapsed_s": 0.82,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R07",
+        "category": "reverse",
+        "question": "The Polish Gimbal was the trusted implement at which location?",
+        "expected": "Luma Spire",
+        "pred": "The Polish Gimbal was the trusted implement at Luma Spire (Chapter 7).",
+        "correct": true,
+        "missing": [],
+        "tokens": 18,
+        "elapsed_s": 0.86,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R08",
+        "category": "reverse",
+        "question": "Which chapter is set in the Aft Chamber of Veridian Orbital Shipyard?",
+        "expected": "Chapter 8: The Engine of Varo Bay",
+        "pred": "The Aft Chamber is in Chapter 14 (The Hall of Soren Assembly).",
+        "correct": false,
+        "missing": [
+          "chapter 8 the engine of varo bay"
+        ],
+        "tokens": 18,
+        "elapsed_s": 0.88,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R09",
+        "category": "reverse",
+        "question": "Director Mirae Sol appears in which chapter number of the Veridian Archives?",
+        "expected": 9,
+        "pred": "Director Mirae Sol is in the Chapter 9 (The Garden of Thalen Dome).",
+        "correct": true,
+        "missing": [],
+        "tokens": 18,
+        "elapsed_s": 0.87,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R10",
+        "category": "reverse",
+        "question": "The Drek Plate Rack is the central object of which chapter title?",
+        "expected": "The Armory of Drek Hold",
+        "pred": "The Drek Plate Rack is in the Hold.",
+        "correct": false,
+        "missing": [
+          "the armory of drek hold"
+        ],
+        "tokens": 10,
+        "elapsed_s": 0.65,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R11",
+        "category": "reverse",
+        "question": "Which director oversaw the station that used code NC-1138?",
+        "expected": "Selene Arct",
+        "pred": "Director Selene Arct led the Nyx Core Reactor in Chapter 11.",
+        "correct": true,
+        "missing": [],
+        "tokens": 18,
+        "elapsed_s": 0.88,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R12",
+        "category": "reverse",
+        "question": "The Span-Load Protocol was the named procedure in which chapter?",
+        "expected": "Chapter 12: The Bridge of Cassin Span",
+        "pred": "The Span-Load Protocol was the Span-Load Protocol.",
+        "correct": false,
+        "missing": [
+          "chapter 12 the bridge of cassin span"
+        ],
+        "tokens": 12,
+        "elapsed_s": 0.71,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R13",
+        "category": "reverse",
+        "question": "Which artifact was located at Fenn Harbor in the chronicle?",
+        "expected": "Fenn Mooring Clamp",
+        "pred": "The Fenn Mooring Clamp (Chapter 13) used Fenn Harbor.",
+        "correct": true,
+        "missing": [],
+        "tokens": 17,
+        "elapsed_s": 0.85,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R14",
+        "category": "reverse",
+        "question": "The reading of 640 sample-vials capacity was overseen by which director?",
+        "expected": "Emric Dane",
+        "pred": "The reading of 640 sample-vials capacity was oversaw by Director Garrin Holt.",
+        "correct": false,
+        "missing": [
+          "emric dane"
+        ],
+        "tokens": 20,
+        "elapsed_s": 0.93,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R15",
+        "category": "reverse",
+        "question": "Which artifact required the Signal Hammer during its handling?",
+        "expected": "Riven Warning Bell",
+        "pred": "The Riven Warning Bell at Riven Watch Tower (Chapter 15) used Signal Hammer.",
+        "correct": true,
+        "missing": [],
+        "tokens": 20,
+        "elapsed_s": 0.93,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R16",
+        "category": "reverse",
+        "question": "Code SA-1661 corresponds to which Veridian location?",
+        "expected": "Soren Assembly Hall",
+        "pred": "The Soren Charter Stone is in the Civic Plaza, setting of Chapter 16 (The Hall of Soren Assembly).",
+        "correct": false,
+        "missing": [
+          "soren assembly hall"
+        ],
+        "tokens": 25,
+        "elapsed_s": 1.03,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R17",
+        "category": "reverse",
+        "question": "The Seam-Seven Breakthrough is recorded in which chapter number?",
+        "expected": 17,
+        "pred": "The Seam-Seven Breakthrough is recorded in Chapter 17 (The Mine of Olt Deep).",
+        "correct": true,
+        "missing": [],
+        "tokens": 21,
+        "elapsed_s": 0.93,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R18",
+        "category": "reverse",
+        "question": "Which director was responsible for the station in the Commons Row?",
+        "expected": "Yara Finch",
+        "pred": "Director Yara Finch oversaw the Commons Row, setting of the Commons Row.",
+        "correct": true,
+        "missing": [],
+        "tokens": 16,
+        "elapsed_s": 0.82,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R19",
+        "category": "reverse",
+        "question": "The Tyra Coin Die was built primarily from which material?",
+        "expected": "silver-nickel blanks",
+        "pred": "The Tyra Coin Die was built from silver.",
+        "correct": false,
+        "missing": [
+          "silver-nickel blanks"
+        ],
+        "tokens": 10,
+        "elapsed_s": 0.66,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-R20",
+        "category": "reverse",
+        "question": "Which protocol name is tied to code WP-2001 in the records?",
+        "expected": "Portal-Seal Protocol",
+        "pred": "Code WP-2001 is tied to the Portal Gate (Chapter 20).",
+        "correct": false,
+        "missing": [
+          "portal-seal protocol"
+        ],
+        "tokens": 19,
+        "elapsed_s": 0.91,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M01",
+        "category": "multi_hop",
+        "question": "Which director oversaw the station whose code is KV-1019, and which director oversaw the station whose code is OF-2237?",
+        "expected": "Sylra Venn (code KV-1019) and Tomas Brill (code OF-2237)",
+        "pred": "The KV-1019 and OF-2237 — the Kestrel Keel-Plate.",
+        "correct": false,
+        "missing": [
+          "sylra venn",
+          "tomas brill"
+        ],
+        "tokens": 24,
+        "elapsed_s": 1.11,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M02",
+        "category": "multi_hop",
+        "question": "What are the two artifact codes recorded in Chapter 3 (The Vault of Mira Archive) and Chapter 4 (The Signal of Pela Beacon)?",
+        "expected": "MA-3391 and PB-4410",
+        "pred": "Chapter 3 (The Vault of Mira Archive) recorded 1207 code MA-3391. Chapter 4 (Pela Beacon Array) recorded 6520 code PB-4410.",
+        "correct": true,
+        "missing": [],
+        "tokens": 47,
+        "elapsed_s": 1.7,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M03",
+        "category": "multi_hop",
+        "question": "Which protocol governed the Hex Crucible Basin and which protocol governed the Juno Rail Carriage?",
+        "expected": "Crucible-Purge Protocol for the Hex Crucible Basin; Rail-Brake Protocol for the Juno Rail Carriage",
+        "pred": "The Hex Crucible Basin (Chapter 5) used Crucible-Purge Protocol. Juno Rail Carriage (Chapter 6) used Rail-Brake Protocol.",
+        "correct": true,
+        "missing": [],
+        "tokens": 34,
+        "elapsed_s": 1.3,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M04",
+        "category": "multi_hop",
+        "question": "Name the locations where the Starlight Calibration Night and the Cold-Start Ignition Trial took place.",
+        "expected": "Luma Spire and Varo Engine Bay",
+        "pred": "The Starlight Calibration Night and the Cold-Start Ignition Trial occurred at Luma Spire in Chapter 7 (The Observatory of Luma Spire).",
+        "correct": false,
+        "missing": [
+          "varo engine"
+        ],
+        "tokens": 32,
+        "elapsed_s": 1.26,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M05",
+        "category": "multi_hop",
+        "question": "Which directors were in charge during Chapter 9 and Chapter 10 respectively?",
+        "expected": "Chapter 9: Mirae Sol; Chapter 10: Bren Talik",
+        "pred": "Chapter 9 (The Press of Tyra Mint): Director Joss Ember. Chapter 10 (Misty Mint Press): Director Joss Ember.",
+        "correct": false,
+        "missing": [
+          "mirae sol",
+          "bren talik"
+        ],
+        "tokens": 31,
+        "elapsed_s": 1.2,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M06",
+        "category": "multi_hop",
+        "question": "What measured values were recorded for the Nyx Containment Shell and the Cassin Span Truss?",
+        "expected": "Nyx Containment Shell: 512 coolant-liters capacity; Cassin Span Truss: 38 support pylons",
+        "pred": "The Nyx Containment Shell was recorded at 1237 limit cycles.",
+        "correct": false,
+        "missing": [
+          "cassin span"
+        ],
+        "tokens": 17,
+        "elapsed_s": 0.86,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M07",
+        "category": "multi_hop",
+        "question": "Which tools were used at Fenn Harbor and Quill Annex Lab?",
+        "expected": "Fenn Harbor: Latch-Torque Driver; Quill Annex Lab: Centrifuge Key",
+        "pred": "",
+        "correct": false,
+        "missing": [
+          "empty_prediction"
+        ],
+        "tokens": 0,
+        "elapsed_s": 0.4,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M08",
+        "category": "multi_hop",
+        "question": "What materials were used for the Riven Warning Bell (code RW-1522) and the Soren Charter Stone (code SA-1661)?",
+        "expected": "Riven Warning Bell: bronze-cast bell; Soren Charter Stone: marble-steel composite",
+        "pred": "The Riven Warning Bell was built from bronze-cast bell and the Soren Charter Stone is built from marble.",
+        "correct": true,
+        "missing": [],
+        "tokens": 23,
+        "elapsed_s": 1.07,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M09",
+        "category": "multi_hop",
+        "question": "Which events occurred in Chapter 17 and Chapter 18, and who directed each?",
+        "expected": "Chapter 17: Seam-Seven Breakthrough (Director Garrin Holt); Chapter 18: Harvest-Supper Service (Director Yara Finch)",
+        "pred": "Chapter 17 (The Mine of Olt Deep): Director Garrin Holt. Chapter 18 (The Mine of Olt Deep): Director Holt, led by Director Garrin Holt; Chapter 18 (The Mine of Olt Deep): Director Garrin Holt, directed by Olt Deep Mine (Chapter 18).",
+        "correct": false,
+        "missing": [
+          "seven breakthrough",
+          "supper service",
+          "director yara"
+        ],
+        "tokens": 68,
+        "elapsed_s": 2.16,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M10",
+        "category": "multi_hop",
+        "question": "What sectors contain Tyra Mint Press and Wren Portal Gate?",
+        "expected": "Tyra Mint Press: Ledger Court; Wren Portal Gate: Boundary Arch",
+        "pred": "Tyra Mint Press (Chapter 19) used Mint-Stamp Protocol; Wren Portal Gate (Chapter 20) used Portal-Seal Protocol.",
+        "correct": false,
+        "missing": [
+          "ledger court",
+          "boundary arch"
+        ],
+        "tokens": 32,
+        "elapsed_s": 1.22,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M11",
+        "category": "multi_hop",
+        "question": "Compare the codes of the Kestrel Keel-Plate and the Nyx Containment Shell: which code belongs to which artifact?",
+        "expected": "Kestrel Keel-Plate uses KV-1019; Nyx Containment Shell uses NC-1138",
+        "pred": "The Kestrel Keel-Plate is in the North Ring (Chapter 1). Nyx Containment Shell is in the Inner Vault (Chapter 11).",
+        "correct": false,
+        "missing": [
+          "kv-1019",
+          "nc-1138"
+        ],
+        "tokens": 34,
+        "elapsed_s": 1.31,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M12",
+        "category": "multi_hop",
+        "question": "Which director led Orin Forge and which director led Cassin Span?",
+        "expected": "Orin Forge: Tomas Brill; Cassin Span: Doran Pike",
+        "pred": "Director Tomas Brill led Orin Forge (Chapter 2). Cassin Span is Director Doran Pike.",
+        "correct": true,
+        "missing": [],
+        "tokens": 21,
+        "elapsed_s": 0.94,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M13",
+        "category": "multi_hop",
+        "question": "What are the defining events in Chapter 3 and Chapter 13?",
+        "expected": "Chapter 3: Silent Index Census; Chapter 13: Twin-Comet Arrival",
+        "pred": "Chapter 13 (The Dock of Fenn Harbor): Fenn Mooring Clamp at Fenn Harbor, used for the Fenn Mooring Clamp (code FH-1316). Fenn Mooring Clamp was built from salt-cured bronze, serviced with the Latch-Torque Driver, governed by the Twin-Comet Arrival Test.",
+        "correct": false,
+        "missing": [
+          "silent index"
+        ],
+        "tokens": 71,
+        "elapsed_s": 2.22,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M14",
+        "category": "multi_hop",
+        "question": "Which protocols were used at Pela Beacon Tower and at Quill Annex Lab?",
+        "expected": "Pela Beacon Tower: Beacon-Sync Protocol; Quill Annex Lab: Sample-Spin Protocol",
+        "pred": "",
+        "correct": false,
+        "missing": [
+          "empty_prediction"
+        ],
+        "tokens": 0,
+        "elapsed_s": 0.41,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M15",
+        "category": "multi_hop",
+        "question": "Name the artifacts associated with code HF-5572 and code RW-1522.",
+        "expected": "HF-5572: Hex Crucible Basin; RW-1522: Riven Warning Bell",
+        "pred": "Code HF-5572 (Chapter 5) used HF-1522 and code RW-5572 (Chapter 15) used RW-1522.",
+        "correct": false,
+        "missing": [
+          "hex crucible",
+          "riven warning"
+        ],
+        "tokens": 41,
+        "elapsed_s": 1.47,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M16",
+        "category": "multi_hop",
+        "question": "What are the recorded metric values for Chapter 6 and Chapter 16?",
+        "expected": "Chapter 6: 54 kilometers of track; Chapter 16: 96 charter clauses",
+        "pred": "The Chapter 16 records 1084 kilometers per day. Chapter 16 is recorded as 1084 kilometers per day.",
+        "correct": false,
+        "missing": [
+          "track"
+        ],
+        "tokens": 31,
+        "elapsed_s": 1.2,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M17",
+        "category": "multi_hop",
+        "question": "Which chapter featured the Starlight Calibration Night and which featured the Seam-Seven Breakthrough?",
+        "expected": "Starlight Calibration Night: Chapter 7; Seam-Seven Breakthrough: Chapter 17",
+        "pred": "The Starlight Calibration Night (Chapter 19) used the Seam-Seven Breakthrough (Chapter 17).",
+        "correct": true,
+        "missing": [],
+        "tokens": 24,
+        "elapsed_s": 1.03,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M18",
+        "category": "multi_hop",
+        "question": "Who directed the Varo Thrust Core in Varo Engine Bay, and who directed the Pimm Ration Kettle in Pimm Canteen?",
+        "expected": "Varo Thrust Core: Petra Voss; Pimm Ration Kettle: Yara Finch",
+        "pred": "Director Yara Finch led the Pimm Ration Kettle (Chapter 18).",
+        "correct": false,
+        "missing": [
+          "varo thrust",
+          "petra voss"
+        ],
+        "tokens": 18,
+        "elapsed_s": 0.9,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M19",
+        "category": "multi_hop",
+        "question": "Which materials were specified for code TD-9903 and code TM-1955?",
+        "expected": "TD-9903 (Thalen Hydroponic Array): aerogel planters; TM-1955 (Tyra Coin Die): silver-nickel blanks",
+        "pred": "Code TD-1955 (Chapter 9): Tyra Coin Die at Tyra Mint Press. Code TM-1955 (Chapter 19): Tyra Coin Die at Tyra Mint Press.",
+        "correct": false,
+        "missing": [
+          "td-9903",
+          "thalen hydroponic"
+        ],
+        "tokens": 45,
+        "elapsed_s": 1.58,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      },
+      {
+        "id": "V50K-M20",
+        "category": "multi_hop",
+        "question": "Across Chapter 10 and Chapter 1, which two sectors are named and which two directors are responsible?",
+        "expected": "Chapter 10 (Guard Quarter): Bren Talik; Chapter 1 (North Ring): Sylra Venn",
+        "pred": "Chapter 10 (Wren Portal Gate): Wren Portal Wheel at Wren Portal Gate (Chapter 10) used Wren Portal Gate, directed by Veya Marsh. Chapter 1 (Mira Archive): Mira Ledger Core (code MA-1391) used by Mira Archive, directed by Naleen Quorst.",
+        "correct": false,
+        "missing": [
+          "guard quarter",
+          "bren talik",
+          "north ring",
+          "sylra venn"
+        ],
+        "tokens": 70,
+        "elapsed_s": 2.2,
+        "hit_max_tokens": false,
+        "truncation_reason": null
+      }
+    ]
+  },
+  "delta_pp": 43.33,
+  "train_summary": {
+    "lobe_id": "veridian_50k_book_v2",
+    "display_name": "The Archives of Veridian Orbital Shipyard (55K Unseen Book)",
+    "domain": "books",
+    "subdomain": "veridian_50k_unseen",
+    "size_mb": 5.03,
+    "rank": 24,
+    "format": "int8_per_channel",
+    "dataset_size": 406,
+    "hard_mined_orpo": 0,
+    "start_loss": 4.677,
+    "end_loss": 0.5364,
+    "train_elapsed_s": 1790.1
+  },
+  "elapsed_total_s": 1947.63
+}
