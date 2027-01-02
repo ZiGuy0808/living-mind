@@ -1,0 +1,118 @@
+{
+  "protocol": "Fair uncapped MMLU-Pro verification (max_tokens=2048, max_think_tokens=None, temp=0.0, 0% RAG)",
+  "model_id": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+  "subjects": {
+    "biology": {
+      "lobe_id": "academic_biology",
+      "n": 20,
+      "base": {
+        "label": "BASE-biology",
+        "correct": 18,
+        "total": 20,
+        "acc_pct": 90.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 90.0,
+        "avg_tokens": 513.7,
+        "elapsed_s": 278.6
+      },
+      "lora": {
+        "label": "LORA-academic_biology",
+        "correct": 17,
+        "total": 20,
+        "acc_pct": 85.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 85.0,
+        "avg_tokens": 381.4,
+        "elapsed_s": 215.7
+      },
+      "delta_acc_pct": -5.0,
+      "delta_cond_acc_pct": -5.0,
+      "token_speedup_x": 1.35,
+      "wall_speedup_x": 1.29
+    },
+    "economics": {
+      "lobe_id": "economics_star",
+      "n": 20,
+      "base": {
+        "label": "BASE-economics",
+        "correct": 17,
+        "total": 20,
+        "acc_pct": 85.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 85.0,
+        "avg_tokens": 507.0,
+        "elapsed_s": 270.7
+      },
+      "lora": {
+        "label": "LORA-economics_star",
+        "correct": 18,
+        "total": 20,
+        "acc_pct": 90.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 90.0,
+        "avg_tokens": 175.1,
+        "elapsed_s": 106.5
+      },
+      "delta_acc_pct": 5.0,
+      "delta_cond_acc_pct": 5.0,
+      "token_speedup_x": 2.9,
+      "wall_speedup_x": 2.54
+    },
+    "physics": {
+      "lobe_id": "academic_physics",
+      "n": 20,
+      "base": {
+        "label": "BASE-physics",
+        "correct": 19,
+        "total": 20,
+        "acc_pct": 95.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 95.0,
+        "avg_tokens": 526.5,
+        "elapsed_s": 280.5
+      },
+      "lora": {
+        "label": "LORA-academic_physics",
+        "correct": 19,
+        "total": 20,
+        "acc_pct": 95.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 95.0,
+        "avg_tokens": 416.8,
+        "elapsed_s": 239.4
+      },
+      "delta_acc_pct": 0.0,
+      "delta_cond_acc_pct": 0.0,
+      "token_speedup_x": 1.26,
+      "wall_speedup_x": 1.17
+    },
+    "chemistry": {
+      "lobe_id": "academic_chemistry",
+      "n": 20,
+      "base": {
+        "label": "BASE-chemistry",
+        "correct": 16,
+        "total": 20,
+        "acc_pct": 80.0,
+        "empty_pred": 0,
+        "cond_acc_pct": 80.0,
+        "avg_tokens": 551.2,
+        "elapsed_s": 291.5
+      },
+      "lora": {
+        "label": "LORA-academic_chemistry",
+        "correct": 12,
+        "total": 20,
+        "acc_pct": 60.0,
+        "empty_pred": 1,
+        "cond_acc_pct": 63.2,
+        "avg_tokens": 375.6,
+        "elapsed_s": 216.0
+      },
+      "delta_acc_pct": -20.0,
+      "delta_cond_acc_pct": -16.8,
+      "token_speedup_x": 1.47,
+      "wall_speedup_x": 1.35
+    }
+  }
+}

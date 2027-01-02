@@ -116,7 +116,23 @@ An optional native **DeepSeek Harness** plugin (live LoRA Hub sidebar, passive a
 
 ## Technical Deep Dive & Verified Benchmarks
 
-All benchmarks below were measured locally on one **Apple M1 Max (64 GB)** running **Qwen 4 35B-A3B (4-bit MLX)** with **`0` cloud calls at inference**, **`0%` RAG**, **`0` tools**, and strict **13-gram deduplication** against untouched held-out exams.
+> [!IMPORTANT]
+> **Critical Honesty Update — Uncapped Re-Evaluation (`max_tokens=2048`, `max_think_tokens=None`, Jan 2027):**
+> An internal adversarial audit uncovered a **`240`-token thinking cap** (`max_think_tokens=240`) plus an `else:` truncation bug in our earlier `academic_arena.py` / `brain.py` evaluations that prematurely cut off Base Qwen 4 35B mid-thought (~`507–551` avg tokens needed). Both bugs are now **fixed** and guarded by automatic `[LM-TRUNC]` + `[CONFOUND WARNING]` telemetry.
+>
+> Re-running **4 MMLU-Pro subjects (`n=20` each, `80` Qs total, `0` chop, `0%` RAG)** completely uncapped ([`results/uncapped_fair_eval_qwen4.json`](results/uncapped_fair_eval_qwen4.json)):
+>
+> | Subject (`n=20` uncapped) | Frozen Base | LoRA Adapter | Accuracy Δ | Avg Tokens | Wall-Clock Speedup |
+> | :--- | :---: | :---: | :---: | :---: | :---: |
+> | **`economics_star`** (`3.44 MB` INT8) | `17/20` (`85.0%`) | **`18/20` (`90.0%`)** | **`+5.0 pts`** | **`507.0 → 175.1` (`-65%`)** | **`2.54×` faster** |
+> | **`academic_physics`** (`12.76 MB` FP16) | `19/20` (`95.0%`) | `19/20` (`95.0%`) | `0.0 pts` | `526.5 → 416.8` (`-21%`) | **`1.17×` faster** |
+> | **`academic_biology`** (`12.76 MB` FP16) | **`18/20` (`90.0%`)** | `17/20` (`85.0%`) | `-5.0 pts` | `513.7 → 381.4` (`-26%`) | **`1.29×` faster** |
+> | **`academic_chemistry`** (`12.76 MB` FP16) | **`16/20` (`80.0%`)** | `12/20` (`60.0%`) | **`-20.0 pts` (regressed)** | `551.2 → 375.6` (`-32%`) | `1.35×` faster |
+> | **4-Subject Average (`n=80`)** | **`70/80` (`87.5%`)** | `66/80` (`82.5%`) | **`-5.0 pts`** | **`524.6 → 337.2` (`-36%`)** | **`1.44×` faster** |
+>
+> **Key takeaway:** Uncapped Qwen 4 35B is *already* `87.5%` on MMLU-Pro Bio/Econ/Phys/Chem. The legacy tables below reflect **tight `240`-token thinking-budget performance** (where concise LoRAs avoided truncation), **not** new textbook knowledge added over uncapped Base. Moving forward, our Mastery Gate evaluates uncapped, `academic_chemistry` is flagged as regressed when uncapped, and our focus shifts to **thinking-efficiency compression** (like `economics_star`: `2.54×` faster, `+5.0 pts`), **genuinely unseen long books**, and **custom tool/workflow adapters**.
+
+All legacy tables below were measured locally on one **Apple M1 Max (64 GB)** running **Qwen 4 35B-A3B (4-bit MLX)** with **`0` cloud calls at inference**, **`0%` RAG**, **`0` tools**, and strict **13-gram deduplication** against untouched held-out exams (under the legacy `240`-token thinking cap noted above).
 
 ### 1. Wave 4 STaR Self-Play + Rationalized ORPO (`5 × 3.44 MB` INT8 · `175` Untouched `MMLU-Pro` Qs)
 Trained via on-policy STaR self-play + rationalized `<think>` ORPO (`pack_sequences=False`, `5–7 min` per adapter on M1 Max) — **5/5 verified wins, zero regressions**:

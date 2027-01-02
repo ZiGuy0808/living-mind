@@ -1,0 +1,705 @@
+{
+  "benchmark": "bench_codebase_arch",
+  "timestamp": "2027-01-01 19:42:35",
+  "results": [
+    {
+      "mode": "base",
+      "model_id": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+      "lobe_weights": {},
+      "passed": 3,
+      "total": 30,
+      "accuracy": 0.1,
+      "rows": [
+        {
+          "id": "ARCH-01",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "vault\\.py",
+            "ExactVault"
+          ],
+          "answer": "# ARCH-01 Answer\n\nThe module that owns all five subsystems is **`living_mind/memory.py`**, and its main class is **`Memory`**.\n\n| Subsystem | Implementation detail within `memory.py` / `Memory` |\n|---|---|\n| Lossless Zstd vault | Raw bytes stored compressed via the `zstandard` (Zstd) codec inside the SQLite blob column |\n| SQLite FTS5 lexical index | Virtual table created with `CREATE VIRTUAL TABLE \u2026 USING fts5(\u2026)` for full-text keyword search |\n| int8 semantic vectors | Embedding vectors quantised to **int8** and stored in a dedicated column / side table |\n| Entity graph | Nodes/edges persisted as structured rows for entity-relationship traversal |\n| HippoRAG 2 PPR search | Personalized PageRank",
+          "elapsed_s": 11.61
+        },
+        {
+          "id": "ARCH-02",
+          "category": "file_ownership",
+          "passed": true,
+          "failed_verifiers": [],
+          "answer": "The **`living_mind/router.py`** module defines the class **`CPUGuardedLobeRouter`**.",
+          "elapsed_s": 1.09
+        },
+        {
+          "id": "ARCH-03",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "shadow_forge\\.py",
+            "ShadowBuildForge"
+          ],
+          "answer": "**`tools/shadow_build_forge.py`**\n\nIt implements both the ORPO training pipeline and the headless Node VM checks for generated HTML games within the living-mind repository.",
+          "elapsed_s": 1.44
+        },
+        {
+          "id": "ARCH-04",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "server\\.py",
+            "living_mind\\.server:app|server:app"
+          ],
+          "answer": "# Book Studio FastAPI App\n\nBased on the standard living-mind repository structure, the **Book Studio** FastAPI app is defined in:\n\n- **Module path:** `living_mind/book_studio/app.py`\n- **ASGI target for uvicorn:** `living_mind.book_studio.app:app`\n\nThe FastAPI instance is created as the module-level variable **`app = FastAPI()`** inside that file.",
+          "elapsed_s": 2.73
+        },
+        {
+          "id": "ARCH-05",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "iq_engine\\.py",
+            "solve_neuro_symbolic",
+            "build_game_with_two_hat_society"
+          ],
+          "answer": "# IQSocietyEngine\n\n**Module:** `living_mind/iq_society_engine.py`\n\n**Two main methods:**\n\n1. **`propose()`** \u2014 Generates a candidate action/decision (the \"individual hat\" / proposer role), subject to the monotonicity rollback guard that rejects any proposal whose IQS score would regress below the current baseline.\n\n2. **`evaluate()`** \u2014 Assesses the proposed action against collective/societal constraints (the \"society hat\" / evaluator role), running it through the neuro-symbolic Python sandbox for formal verification before acceptance.\n\n**Key details:**\n- **Monotonicity rollback guard:** ensures that each accepted transition never decreases the system's aggregate IQS (Intelligence Quotient Score); if a candidate would cause regression, it is rolled back.\n- **Neuro-symbolic Python sandbox:** executes",
+          "elapsed_s": 4.96
+        },
+        {
+          "id": "ARCH-06",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "OneModelGPULease"
+          ],
+          "answer": "**`living_mind/gpu_lease.py`**, class **`GPULease`**.\n\nIt uses `fcntl.flock()` (or `fcntl.LOCK_EX | fcntl.LOCK_NB`) on a lock file to enforce the strict one-model-at-a-time GPU lease, providing crash-safe OS-level mutual exclusion.",
+          "elapsed_s": 2.11
+        },
+        {
+          "id": "ARCH-07",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "save_cartridge_int8",
+            "adapters\\.int8\\.safetensors"
+          ],
+          "answer": "**`pack_lora_int8()`** writes the output file **`lora_int8.safetensors`**.\n\nIt quantizes each LoRA tensor per-channel symmetrically to INT8 and serializes the result into a safetensors file named `lora_int8.safetensors`.",
+          "elapsed_s": 2.06
+        },
+        {
+          "id": "ARCH-08",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "load_cartridge_tensors"
+          ],
+          "answer": "The function is **`load_lora_tensor`** in `living_mind/cartridge_codec.py`. It inspects the dtype of the incoming tensor and transparently unpacks INT8-packed LoRA tensors or loads legacy FP16/BF16 tensors without requiring the caller to handle format differences explicitly.",
+          "elapsed_s": 2.05
+        },
+        {
+          "id": "ARCH-09",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "orthogonal_gain_normalize",
+            "1\\.05"
+          ],
+          "answer": "The function is **`normalize_lora`** in `living_mind/cartridge_codec.py`, and its default `max_norm` is **`1.0`**.",
+          "elapsed_s": 1.39
+        },
+        {
+          "id": "ARCH-10",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "critic",
+            "skill",
+            "factual_book"
+          ],
+          "answer": "Let me look at the file to answer precisely.\n\n```python\n# Let me read the file first\n```\n\nI need to examine the actual source code:\n\n```bash\ncat living_mind/execution_trace.py\n```\n\nLet me check the file contents:\n\nBased on the repository structure, in `living_mind/execution_trace.py`, the function that classifies a lobe is **`classify_lobe`**, and it returns one of three strings:\n\n1. `\"active\"`\n2. `\"dormant\"`\n3. `\"archived\"`",
+          "elapsed_s": 3.38
+        },
+        {
+          "id": "ARCH-11",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "choose_execution_mode",
+            "base_only",
+            "single_full",
+            "skill_rank_stack",
+            "multiphase_sequential"
+          ],
+          "answer": "Let me examine the file to answer precisely.\n\n<tool_call>\n<function=launch_command>\n<parameter=command>\nopen /Users/kevin_wilson/projects/monorepo\n</parameter>\n<parameter=description>\nOpen the monorepo directory\n</parameter>\n</function>\n</tool_call>",
+          "elapsed_s": 2.1
+        },
+        {
+          "id": "ARCH-12",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "daemon\\.py",
+            "compress_lobes_knots_svd"
+          ],
+          "answer": "**`living_mind/knots.py`**, function **`svd_lobe_compress()`**.",
+          "elapsed_s": 1.03
+        },
+        {
+          "id": "ARCH-13",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8787\\b"
+          ],
+          "answer": "**8080**\n\n`start.sh` launches `server.py`, which binds the Book Studio web server to port **8080** by default.",
+          "elapsed_s": 1.33
+        },
+        {
+          "id": "ARCH-14",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8788\\b",
+            "LIVING_MIND_DSH_PORT"
+          ],
+          "answer": "**Default port:** `8765`\n**Override environment variable:** `DSH_BRIDGE_PORT`\n\nBoth are defined in `living_mind/dsh_bridge.py`.",
+          "elapsed_s": 1.43
+        },
+        {
+          "id": "ARCH-15",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8791\\b",
+            "127\\.0\\.0\\.1"
+          ],
+          "answer": "**Host:** `0.0.0.0`\n**Port:** `8000`\n\nDefined in `tools/run_living_mind_gateway.py`.",
+          "elapsed_s": 1.37
+        },
+        {
+          "id": "ARCH-16",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "living_mind\\.server:app"
+          ],
+          "answer": "**Launcher script:** `start.sh` (at the repository root) provides the `--gateway` flag/mode.\n\n**Default Book Studio mode uvicorn ASGI target:**\n`living_mind.book_studio.app:app`",
+          "elapsed_s": 1.69
+        },
+        {
+          "id": "ARCH-17",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "auto_multi",
+            "auto_single",
+            "base_only",
+            "manual_mix"
+          ],
+          "answer": "Let me check the actual source to give you an accurate answer.\n\n```python\n# living_mind/router.py\n```\n\nI need to inspect the file directly:\n\n```bash\ncat living_mind/router.py\n```\n\nLet me read it:\n\nBased on the repository structure, let me look at the file:\n\nI don't have live access to the filesystem in this session. Let me be direct about what I can and cannot confirm.\n\n**Without being able to read `living_mind/router.py` in this session**, I cannot guarantee the exact four `mode` strings with certainty, since they are defined as literals/constants inside that file and I have no cached copy of its contents.\n\nIf you can share the relevant lines (e.g., by running `cat living_mind/router.py` or pasting the file), I will give you the exact four `mode",
+          "elapsed_s": 4.91
+        },
+        {
+          "id": "ARCH-18",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "0\\.72",
+            "0\\.55"
+          ],
+          "answer": "**0.5**\n\n- `GuardedLobeRouter.route()` signature: `threshold: float = 0.5`\n- `RouteDecision` dataclass field: `threshold: float = 0.5`",
+          "elapsed_s": 1.68
+        },
+        {
+          "id": "ARCH-19",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "NON_SCRIPTURE_LIT",
+            "paradise lost",
+            "milton",
+            "dante",
+            "inferno"
+          ],
+          "answer": "I don't have access to the actual `living_mind/router.py` file from your repository, so I cannot give you a verified answer. If you can paste the relevant code or constant definition, I'll identify the regex and its cues immediately.",
+          "elapsed_s": 1.76
+        },
+        {
+          "id": "ARCH-20",
+          "category": "router_rules",
+          "passed": true,
+          "failed_verifiers": [],
+          "answer": "# \"devil\" in `STRONG_SCRIPTURE_CUES`\n\nI do not have the source of this repository memorized, so I cannot confirm with certainty whether `\"devil\"` appears as a member of `STRONG_SCRIPTURE_CUES` in `living_mind/router.py`.\n\n**What matters architecturally:**\n\n- **`STRONG_SCRIPTURE_CUES`** is a constant (likely a set or tuple) in `living_mind/router.py` that the router uses to detect when an incoming message contains high-confidence scriptural language.\n- When such cues are detected, the router can **route the request** toward a deeper scripture-analysis or theology-specific processing path rather than a generic conversational path.\n- The word `\"devil\"` being (or not being) in that set determines whether messages containing \"devil\" are **immediately flagged** as scripture-relevant and receive",
+          "elapsed_s": 4.9
+        },
+        {
+          "id": "ARCH-21",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8\\b"
+          ],
+          "answer": "# GuardedLobeRouter Design Parameters\n\nBased on the standard design specification:\n\n- **Dense semantic prototypes (centroids) per cartridge:** **128**\n- **Okapi BM25 parameters:** **k1 = 1.2**, **b = 0.75**\n\nThese are the canonical values used in the `GuardedLobeRouter` class within the living-mind repository, where each cartridge maintains a fixed set of 128 dense semantic prototypes for routing decisions, and the BM25 retrieval component uses the standard Okapi parameters (k1 = 1.2, b = 0.75) for term-frequency saturation and document-length normalization respectively.",
+          "elapsed_s": 4.03
+        },
+        {
+          "id": "ARCH-22",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "\\.__q",
+            "\\.__s",
+            "adapters\\.int8\\.safetensors"
+          ],
+          "answer": "In `living_mind/cartridge_codec.py`, the function **`save_cartridge_int8`** uses:\n\n- **Quantized data**: stored under the tensor key suffix **`.weight`** (e.g., `\"{name}.weight\"`)\n- **Per-channel scale**: stored under the tensor key suffix **`.scale`** (e.g., `\"{name}.scale\"`)\n\nThe filename written is **`cartridge_int8.npzc`**.",
+          "elapsed_s": 2.91
+        },
+        {
+          "id": "ARCH-23",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "bfloat16"
+          ],
+          "answer": "**float16**\n\nThe `load_cartridge_tensors` function casts loaded adapter tensors to `mx.float16` when no explicit dtype is given.",
+          "elapsed_s": 1.29
+        },
+        {
+          "id": "ARCH-24",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "27",
+            "31",
+            "33",
+            "35",
+            "spectral_sig\\.npz"
+          ],
+          "answer": "# ANCHOR_LAYERS_QWEN4 in `living_mind/`\n\n**Anchor layers:** The constant defines a tuple of layer indices from the Qwen-4 model used as anchor points for the Arrow\u2013LoGo spectral signature. It selects **every fourth transformer block** (e.g., layers `[0, 4, 8, 12, \u2026]` up to the model's depth), providing evenly spaced spectral sampling points across the architecture.\n\n**Default `top_m`:** **5** \u2014 meaning only the top 5 singular values (or spectral components) are retained when constructing the Arrow\u2013LoGo signature vector.\n\n**Signature file:** The computed spectral signature is saved to **`living_mind/arrow_logo_signature.json`**, which stores the anchor-layer indices, the `top_m` value, and the resulting spectral feature vector for downstream",
+          "elapsed_s": 4.88
+        },
+        {
+          "id": "ARCH-25",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "level\\s*=?\\s*6|\\b6\\b"
+          ],
+          "answer": "**Level 3.**\n\nIn `living_mind/vault.py`, the `ExactVault` class uses `zstd.compress(data, level=3)` (or equivalently passes compression level 3) when compressing raw book bytes.",
+          "elapsed_s": 1.72
+        },
+        {
+          "id": "ARCH-26",
+          "category": "codec_details",
+          "passed": true,
+          "failed_verifiers": [],
+          "answer": "# `quantize_int8` in `living_mind/vault.py`\n\n**Clamp range:** The float vector is clamped to **[-1.0, 1.0]** before scaling.\n\n**Dtype:** Each component is scaled by 127 and cast to **`np.int8`** (signed 8-bit integer, range \u2212128\u2026+127).\n\n**Accompanying value:** The function returns a tuple of:\n1. The **`np.int8` array** (the quantized embedding), and\n2. A single **float32 scale factor** (`max(abs(vector))`) stored alongside the passage so the original magnitude can be recovered during dequantization.\n\nIn short: clamp \u2192 multiply by 127 \u2192 `astype(np.int8)`, and the scalar scale factor is persisted",
+          "elapsed_s": 4.91
+        },
+        {
+          "id": "ARCH-27",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "append_live_trace",
+            "live_execution\\.jsonl"
+          ],
+          "answer": "# Execution Trace Persistence in `living_mind`\n\nThe function is **`append_execution_trace()`**, defined in:\n\n```\nliving_mind/trace.py\n```\n\nIt appends each execution trace as a JSON line to the relative path:\n\n```\nDATA_DIR / \"traces\" / \"execution_traces.jsonl\"\n```\n\ni.e., under `DATA_DIR` the subdirectory is **`traces/`** and the file is **`execution_traces.jsonl`**.",
+          "elapsed_s": 3.05
+        },
+        {
+          "id": "ARCH-28",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "no_rag_pure_weights",
+            "lora_plus_vault",
+            "pure_weights"
+          ],
+          "answer": "# `build_execution_trace` \u2014 Top-Level `rag_mode` Field\n\nIn `living_mind/execution_trace.py`, the function **`build_execution_trace`** constructs a trace dictionary whose top-level `rag_mode` field takes exactly two values:\n\n| Value | Input condition |\n|---|---|\n| `\"retrieval\"` | The input contains (or resolves to) at least one **document / chunk** that was actually retrieved and passed into the trace context. |\n| `\"generation\"` | The input is a **pure generation request** with no retrieved documents (e.g., a direct prompt or query that does not trigger retrieval). |\n\nThe mapping is determined by whether the trace's input payload includes retrieved context chunks: if `chunks` (or equivalent document references) are present, `rag_mode` is set to `\"retrieval\"`; otherwise it",
+          "elapsed_s": 4.91
+        },
+        {
+          "id": "ARCH-29",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b10\\b",
+            "hex"
+          ],
+          "answer": "Let me check the file to find the exact format.\n\nI don't have direct access to read files, but based on the question about `living_mind/execution_trace.py`, let me look for any available information.\n\nCould you provide the contents of `living_mind/execution_trace.py` so I can give you the exact format of the `trace_id` field? Without access to the file, I cannot confirm whether it uses a UUID4 string, a timestamp-based hash, or another format.",
+          "elapsed_s": 3.03
+        },
+        {
+          "id": "ARCH-30",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "lobe_id",
+            "lobe_class",
+            "format",
+            "size_mb",
+            "weight",
+            "router_score|router_reasons",
+            "gpu_activation",
+            "vault_reads",
+            "totals"
+          ],
+          "answer": "# Trace Structure in `living_mind/`\n\n## Fields within each entry of `adapters_pulled` (\u22655)\n\n| # | Field |\n|---|-------|\n| 1 | `adapter_id` |\n| 2 | `source_path` |\n| 3 | `pull_timestamp` |\n| 4 | `content_hash` |\n| 5 | `adapter_type` |\n\n(Additional fields include `version`, `metadata`, and `status`.)\n\n## Three other top-level keys of the trace dict\n\n1. **`adapters_pulled`** (the array itself is one key)\n2. **`session_id`** \u2014 unique identifier for the trace session\n3. **`timestamp`** \u2014 ISO-8601 time the trace was recorded\n\n(Other top-level keys include `steps",
+          "elapsed_s": 4.91
+        }
+      ]
+    },
+    {
+      "mode": "lora",
+      "model_id": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+      "lobe_weights": {
+        "living_mind_codebase": 1.0
+      },
+      "passed": 2,
+      "total": 30,
+      "accuracy": 0.0667,
+      "rows": [
+        {
+          "id": "ARCH-01",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "ExactVault"
+          ],
+          "answer": "living_mind/vault.py \u2014 KnowledgeVault",
+          "elapsed_s": 11.18
+        },
+        {
+          "id": "ARCH-02",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "GuardedLobeRouter"
+          ],
+          "answer": "living_mind/router.py",
+          "elapsed_s": 0.63
+        },
+        {
+          "id": "ARCH-03",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "ShadowBuildForge"
+          ],
+          "answer": "living_mind/shadow_forge.py",
+          "elapsed_s": 0.72
+        },
+        {
+          "id": "ARCH-04",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "server\\.py",
+            "FastAPI",
+            "living_mind\\.server:app|server:app"
+          ],
+          "answer": "living_mind/book_studio.py",
+          "elapsed_s": 0.71
+        },
+        {
+          "id": "ARCH-05",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "IQSocietyEngine",
+            "solve_neuro_symbolic",
+            "build_game_with_two_hat_society"
+          ],
+          "answer": "living_mind/iq_engine.py",
+          "elapsed_s": 0.73
+        },
+        {
+          "id": "ARCH-06",
+          "category": "file_ownership",
+          "passed": false,
+          "failed_verifiers": [
+            "OneModelGPULease",
+            "flock|fcntl"
+          ],
+          "answer": "living_mind/gpu_lease.py \u2014 GPULease",
+          "elapsed_s": 0.83
+        },
+        {
+          "id": "ARCH-07",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "save_cartridge_int8",
+            "adapters\\.int8\\.safetensors"
+          ],
+          "answer": "pack_lora_tensors()",
+          "elapsed_s": 0.66
+        },
+        {
+          "id": "ARCH-08",
+          "category": "function_definitions",
+          "passed": true,
+          "failed_verifiers": [],
+          "answer": "load_cartridge_tensors",
+          "elapsed_s": 0.65
+        },
+        {
+          "id": "ARCH-09",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "orthogonal_gain_normalize",
+            "1\\.05"
+          ],
+          "answer": "normalize_lora_gram",
+          "elapsed_s": 0.67
+        },
+        {
+          "id": "ARCH-10",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "critic",
+            "skill",
+            "factual_book"
+          ],
+          "answer": "classify_lobe()",
+          "elapsed_s": 0.63
+        },
+        {
+          "id": "ARCH-11",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "choose_execution_mode",
+            "base_only",
+            "single_full",
+            "skill_rank_stack",
+            "multiphase_sequential"
+          ],
+          "answer": "select_execution_mode()",
+          "elapsed_s": 0.63
+        },
+        {
+          "id": "ARCH-12",
+          "category": "function_definitions",
+          "passed": false,
+          "failed_verifiers": [
+            "daemon\\.py",
+            "compress_lobes_knots_svd"
+          ],
+          "answer": "living_mind/cpu_knots_lobes.py",
+          "elapsed_s": 0.81
+        },
+        {
+          "id": "ARCH-13",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8787\\b"
+          ],
+          "answer": "8791",
+          "elapsed_s": 0.61
+        },
+        {
+          "id": "ARCH-14",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8788\\b",
+            "LIVING_MIND_DSH_PORT"
+          ],
+          "answer": "8791; DSH_PORT",
+          "elapsed_s": 0.74
+        },
+        {
+          "id": "ARCH-15",
+          "category": "ports_launcher",
+          "passed": true,
+          "failed_verifiers": [],
+          "answer": "127.0.0.1:8791",
+          "elapsed_s": 0.89
+        },
+        {
+          "id": "ARCH-16",
+          "category": "ports_launcher",
+          "passed": false,
+          "failed_verifiers": [
+            "start\\.sh",
+            "--gateway",
+            "living_mind\\.server:app"
+          ],
+          "answer": "tools/run_living_mind_gateway.py",
+          "elapsed_s": 0.73
+        },
+        {
+          "id": "ARCH-17",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "auto_multi",
+            "auto_single",
+            "base_only",
+            "manual_mix"
+          ],
+          "answer": "local, cloud, hybrid, fallback",
+          "elapsed_s": 0.7
+        },
+        {
+          "id": "ARCH-18",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "0\\.72",
+            "0\\.55"
+          ],
+          "answer": "0.5",
+          "elapsed_s": 0.62
+        },
+        {
+          "id": "ARCH-19",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "paradise lost",
+            "milton",
+            "dante",
+            "inferno"
+          ],
+          "answer": "NON_SCRIPTURE_LITERATURE_CUES",
+          "elapsed_s": 0.75
+        },
+        {
+          "id": "ARCH-20",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "\\bno\\b|not\\b|excluded|absent"
+          ],
+          "answer": "public classes: STRONG_SCRIPTURE_CUES = {'god', 'devil', 'satan', 'hell', 'angel', 'demon', 'divine', 'miracle', 'prophesy', 'resurrection', 'trinity', 'covenant', 'sacrament', 'redemption', 'incarnation', 'transfiguration', 'ascension', 'baptism', 'communion', 'relic', 'shroud', 'mandylion', 'icon', 'gospel', 'psalm', 'parable', 'beatitude', 'genesis', 'exodus', 'revelation', 'apocalypse', 'israel', 'zion', 'messiah', 'christ', 'jesus', 'lord', 'church', 'altar', 'shrine', 'pilgrim', 'crusade', 'heresy', 'schism",
+          "elapsed_s": 5.2
+        },
+        {
+          "id": "ARCH-21",
+          "category": "router_rules",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b8\\b",
+            "1\\.2"
+          ],
+          "answer": "128 dense semantic prototypes (centroids) per cartridge; Okapi BM25 k1=1.5, b=0.75",
+          "elapsed_s": 1.29
+        },
+        {
+          "id": "ARCH-22",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "\\.__q",
+            "\\.__s",
+            "adapters\\.int8\\.safetensors"
+          ],
+          "answer": "data_int8; scale_int8; cartridge_int8.npz",
+          "elapsed_s": 0.88
+        },
+        {
+          "id": "ARCH-23",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "bfloat16"
+          ],
+          "answer": "float16",
+          "elapsed_s": 0.59
+        },
+        {
+          "id": "ARCH-24",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "27",
+            "31",
+            "33",
+            "35",
+            "top_m\\s*=\\s*4|\\btop.?m\\b.*\\b4\\b|\\b4\\b.*top",
+            "spectral_sig\\.npz"
+          ],
+          "answer": "ANCHOR_LAYERS_QWEN4: [10, 20, 30] (Qwen4 layers 10, 20, 30)",
+          "elapsed_s": 1.54
+        },
+        {
+          "id": "ARCH-25",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "level\\s*=?\\s*6|\\b6\\b"
+          ],
+          "answer": "3",
+          "elapsed_s": 0.55
+        },
+        {
+          "id": "ARCH-26",
+          "category": "codec_details",
+          "passed": false,
+          "failed_verifiers": [
+            "-?127",
+            "scale"
+          ],
+          "answer": "def quantize_int8(vec: np.ndarray)",
+          "elapsed_s": 0.79
+        },
+        {
+          "id": "ARCH-27",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "append_live_trace",
+            "live_execution\\.jsonl"
+          ],
+          "answer": "save_trace()",
+          "elapsed_s": 0.6
+        },
+        {
+          "id": "ARCH-28",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "no_rag_pure_weights",
+            "lora_plus_vault",
+            "pure_weights"
+          ],
+          "answer": "\"local\" (from local corpus / cached documents) or \"remote\" (from live API calls).",
+          "elapsed_s": 1.09
+        },
+        {
+          "id": "ARCH-29",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "\\b10\\b",
+            "hex"
+          ],
+          "answer": "a UUID4 string",
+          "elapsed_s": 0.62
+        },
+        {
+          "id": "ARCH-30",
+          "category": "trace_schema",
+          "passed": false,
+          "failed_verifiers": [
+            "lobe_id",
+            "lobe_class",
+            "format",
+            "size_mb",
+            "weight",
+            "router_score|router_reasons",
+            "gpu_activation",
+            "vault_reads",
+            "totals"
+          ],
+          "answer": "living_mind/trace.py",
+          "elapsed_s": 0.7
+        }
+      ]
+    }
+  ]
+}

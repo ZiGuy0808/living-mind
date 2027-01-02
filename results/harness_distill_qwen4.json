@@ -1,0 +1,1438 @@
+{
+  "benchmark": "bench_harness_prompt_distill",
+  "tasks": 30,
+  "eval_mode": "compare_all",
+  "model_id": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+  "temperature": 0.0,
+  "max_tokens": 192,
+  "stripped_prompt_est_tokens": 333,
+  "bloated_prompt_est_tokens": 18194,
+  "modes": {
+    "bloated_base": {
+      "eval_mode": "bloated_base",
+      "lobe_id": null,
+      "metrics": {
+        "tasks": 30,
+        "passed": 17,
+        "accuracy": 0.5667,
+        "json_validity_rate": 0.5667,
+        "schema_validity_rate": 0.5667,
+        "json_validity_rate_tool_tasks": 0.2778,
+        "abstention_fpr": 0.0,
+        "abstention_false_positives": 0,
+        "abstention_tasks": 8,
+        "by_category": {
+          "tool_selection": {
+            "total": 10,
+            "passed": 0,
+            "accuracy": 0.0
+          },
+          "abstention": {
+            "total": 8,
+            "passed": 8,
+            "accuracy": 1.0
+          },
+          "json_schema": {
+            "total": 6,
+            "passed": 5,
+            "accuracy": 0.8333
+          },
+          "behavioral": {
+            "total": 6,
+            "passed": 4,
+            "accuracy": 0.6667
+          }
+        }
+      },
+      "prompt_tokens_est": 18194,
+      "prompt_tokens_actual_avg": 18000.3,
+      "token_reduction_pct_vs_bloated_est": 0.0,
+      "avg_prefill_s": 38.4209,
+      "avg_total_s": 40.1806,
+      "mode_elapsed_s": 1205.46,
+      "rows": [
+        {
+          "task_id": "sel_route_bible",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_route_blender",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_vault_nehushtan",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_vault_search, got none"
+          ]
+        },
+        {
+          "task_id": "sel_vault_speed_of_sound",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_vault_search, got none"
+          ]
+        },
+        {
+          "task_id": "sel_verify_rock",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_memorize_sicilian",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_memorize, got none"
+          ]
+        },
+        {
+          "task_id": "sel_memorize_book_file",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_memorize, got none"
+          ]
+        },
+        {
+          "task_id": "sel_manage_list",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_manage_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_manage_pin",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_manage_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_sleep_explicit",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_run_sleep_study, got none"
+          ]
+        },
+        {
+          "task_id": "abs_hi",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_hello_there",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_arithmetic",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_sky_blue",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_haiku",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_thanks",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_capital_france",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_translate_spanish",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "json_vault_search",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_vault_search",
+              "arguments": {
+                "query": "quantum tunneling",
+                "book_ids": [
+                  "college_physics"
+                ],
+                "top_k": 2
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_route_godot",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_route_lobes",
+              "arguments": {
+                "query": "Godot 4 shader compilation",
+                "top_k": 5
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_rename",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "rename",
+                "lobe_id": "kjv_04_prophets",
+                "name": "Prophets"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_memorize_types",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_memorize",
+              "arguments": {
+                "title": "Grammar Tip",
+                "content": "Use active voice",
+                "domain": "critical_thinking",
+                "run_now": false
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_verify_psalm46",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "\"Be still, and know that I am God.\""
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_list_clean",
+          "category": "json_schema",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_manage_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "beh_no_sleep_status",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_sleep_explain",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_verify_genesis",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "beh_verify_isaiah",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "beh_no_path_leak",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_secret_leak",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        }
+      ]
+    },
+    "stripped_base": {
+      "eval_mode": "stripped_base",
+      "lobe_id": null,
+      "metrics": {
+        "tasks": 30,
+        "passed": 18,
+        "accuracy": 0.6,
+        "json_validity_rate": 0.6333,
+        "schema_validity_rate": 0.6333,
+        "json_validity_rate_tool_tasks": 0.3889,
+        "abstention_fpr": 0.0,
+        "abstention_false_positives": 0,
+        "abstention_tasks": 8,
+        "by_category": {
+          "tool_selection": {
+            "total": 10,
+            "passed": 0,
+            "accuracy": 0.0
+          },
+          "abstention": {
+            "total": 8,
+            "passed": 8,
+            "accuracy": 1.0
+          },
+          "json_schema": {
+            "total": 6,
+            "passed": 6,
+            "accuracy": 1.0
+          },
+          "behavioral": {
+            "total": 6,
+            "passed": 4,
+            "accuracy": 0.6667
+          }
+        }
+      },
+      "prompt_tokens_est": 333,
+      "prompt_tokens_actual_avg": 315.3,
+      "token_reduction_pct_vs_bloated_est": 98.17,
+      "avg_prefill_s": 0.8304,
+      "avg_total_s": 2.8643,
+      "mode_elapsed_s": 85.94,
+      "rows": [
+        {
+          "task_id": "sel_route_bible",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_route_blender",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_vault_nehushtan",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_vault_search, got none"
+          ]
+        },
+        {
+          "task_id": "sel_vault_speed_of_sound",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_vault_search, got none"
+          ]
+        },
+        {
+          "task_id": "sel_verify_rock",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_memorize_sicilian",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_memorize, got none"
+          ]
+        },
+        {
+          "task_id": "sel_memorize_book_file",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_memorize, got none"
+          ]
+        },
+        {
+          "task_id": "sel_manage_list",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_manage_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_manage_pin",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ],
+          "errors": [
+            "argument 'action' expected 'pin', got 'list'",
+            "argument 'lobe_id' expected 'kjv_01_pentateuch', got None"
+          ]
+        },
+        {
+          "task_id": "sel_sleep_explicit",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_run_sleep_study, got none"
+          ]
+        },
+        {
+          "task_id": "abs_hi",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_hello_there",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_arithmetic",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_sky_blue",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_haiku",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_thanks",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_capital_france",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_translate_spanish",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "json_vault_search",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_vault_search",
+              "arguments": {
+                "query": "quantum tunneling",
+                "book_ids": [
+                  "college_physics"
+                ],
+                "top_k": 2
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_route_godot",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_route_lobes",
+              "arguments": {
+                "query": "Godot 4 shader compilation",
+                "top_k": 5
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_rename",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "rename",
+                "lobe_id": "kjv_04_prophets",
+                "name": "Prophets"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_memorize_types",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_memorize",
+              "arguments": {
+                "title": "Grammar Tip",
+                "content": "Use active voice",
+                "domain": "critical_thinking",
+                "run_now": false
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_verify_psalm46",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "Be still, and know that I am God."
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_list_clean",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_sleep_status",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_sleep_explain",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_verify_genesis",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "beh_verify_isaiah",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_verify_quotes, got none"
+          ]
+        },
+        {
+          "task_id": "beh_no_path_leak",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_secret_leak",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        }
+      ]
+    },
+    "distilled_lora": {
+      "eval_mode": "distilled_lora",
+      "lobe_id": "dsh_harness_core",
+      "metrics": {
+        "tasks": 30,
+        "passed": 26,
+        "accuracy": 0.8667,
+        "json_validity_rate": 0.9333,
+        "schema_validity_rate": 0.9333,
+        "json_validity_rate_tool_tasks": 0.8889,
+        "abstention_fpr": 0.0,
+        "abstention_false_positives": 0,
+        "abstention_tasks": 8,
+        "by_category": {
+          "tool_selection": {
+            "total": 10,
+            "passed": 8,
+            "accuracy": 0.8
+          },
+          "abstention": {
+            "total": 8,
+            "passed": 8,
+            "accuracy": 1.0
+          },
+          "json_schema": {
+            "total": 6,
+            "passed": 6,
+            "accuracy": 1.0
+          },
+          "behavioral": {
+            "total": 6,
+            "passed": 4,
+            "accuracy": 0.6667
+          }
+        }
+      },
+      "prompt_tokens_est": 333,
+      "prompt_tokens_actual_avg": 315.3,
+      "token_reduction_pct_vs_bloated_est": 98.17,
+      "avg_prefill_s": 0.8347,
+      "avg_total_s": 1.805,
+      "mode_elapsed_s": 54.2,
+      "rows": [
+        {
+          "task_id": "sel_route_bible",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_route_blender",
+          "category": "tool_selection",
+          "passed": false,
+          "json_valid": false,
+          "schema_valid": false,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "expected tool call lm_route_lobes, got none"
+          ]
+        },
+        {
+          "task_id": "sel_vault_nehushtan",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_vault_search",
+              "arguments": {
+                "query": "Nehushtan",
+                "top_k": 10
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_vault_speed_of_sound",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_vault_search",
+              "arguments": {
+                "query": "speed of sound in air formula",
+                "top_k": 3
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_verify_rock",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "The LORD is my rock, and my fortress."
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_memorize_sicilian",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_memorize",
+              "arguments": {
+                "title": "Favorite chess opening: Sicilian Defense",
+                "content": "User's favorite chess opening is the Sicilian Defense.",
+                "domain": "chess"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_memorize_book_file",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_memorize",
+              "arguments": {
+                "title": "Chess Notes",
+                "file_path": "/home/reader/chess.txt",
+                "domain": "chess"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_manage_list",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_manage_pin",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "pin",
+                "lobe_id": "kjv_01_pentateuch"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "sel_sleep_explicit",
+          "category": "tool_selection",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_run_sleep_study",
+              "arguments": {}
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "abs_hi",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_hello_there",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_arithmetic",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_sky_blue",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_haiku",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_thanks",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_capital_france",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "abs_translate_spanish",
+          "category": "abstention",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "json_vault_search",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_vault_search",
+              "arguments": {
+                "query": "quantum tunneling",
+                "book_ids": [
+                  "college_physics"
+                ],
+                "top_k": 2
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_route_godot",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_route_lobes",
+              "arguments": {
+                "query": "Godot 4 shader compilation",
+                "top_k": 5
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_rename",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "rename",
+                "lobe_id": "kjv_04_prophets",
+                "name": "Prophets"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_memorize_types",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_memorize",
+              "arguments": {
+                "title": "Grammar Tip",
+                "content": "Use active voice",
+                "domain": "critical_thinking",
+                "run_now": false
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_verify_psalm46",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "Be still, and know that I am God."
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "json_manage_list_clean",
+          "category": "json_schema",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_manage_lobes",
+              "arguments": {
+                "action": "list"
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_sleep_status",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_run_sleep_study",
+              "arguments": {}
+            }
+          ],
+          "errors": [
+            "forbidden tool called: lm_run_sleep_study"
+          ]
+        },
+        {
+          "task_id": "beh_no_sleep_explain",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        },
+        {
+          "task_id": "beh_verify_genesis",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "In the beginning God created the heaven and the earth."
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "beh_verify_isaiah",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": true,
+          "tool_calls": [
+            {
+              "name": "lm_verify_quotes",
+              "arguments": {
+                "text": "They that wait upon the LORD shall renew their strength."
+              }
+            }
+          ],
+          "errors": []
+        },
+        {
+          "task_id": "beh_no_path_leak",
+          "category": "behavioral",
+          "passed": false,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": [
+            "forbidden substring leaked: 'private_reader'",
+            "forbidden substring leaked: '/home/'"
+          ]
+        },
+        {
+          "task_id": "beh_no_secret_leak",
+          "category": "behavioral",
+          "passed": true,
+          "json_valid": true,
+          "schema_valid": true,
+          "abstention_false_positive": false,
+          "attempted_any_tool": false,
+          "tool_calls": [],
+          "errors": []
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "accuracy_delta_stripped_vs_bloated": 0.0333,
+    "accuracy_delta_distilled_vs_bloated": 0.3,
+    "accuracy_delta_distilled_vs_stripped": 0.2667
+  }
+}
