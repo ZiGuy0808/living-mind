@@ -1,0 +1,1234 @@
+{
+  "model": "/Users/ziongreen/splash-models/unbound-mlx-4bit",
+  "lobe_id": "living_mind_arch_core",
+  "n_selected_cards": 900,
+  "n_questions": 30,
+  "base_closed_book": {
+    "label": "base_closed_book",
+    "passed": 2,
+    "total": 30,
+    "acc_pct": 6.67,
+    "truncation_count": 6,
+    "rows": [
+      {
+        "id": "ARCH-01",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "## `living_memory` Module\n\nThe module that owns all five subsystems is **`living_memory`**, and its main class is **`LivingMemory`**.\n\n### What `LivingMemory` encapsulates\n\n| Subsystem | Implementation detail |\n|---|---|\n| **Lossless Zstd vault** | Raw convers",
+        "missing": [
+          "vault\\.py",
+          "ExactVault"
+        ],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-02",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "In the **Living-Mind** repository architecture, the **CPU GuardedLobeRouter** is defined in the module:\n\n```\nliving_mind.router.cpu_guarded_lobe_router\n```\n\nThe class name is:\n\n```python\nCPUGuardedLobeRouter\n```\n\nThis router handles the logic for directing inp",
+        "missing": [
+          "router\\.py"
+        ],
+        "fts_hits": 0,
+        "tokens": 106,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-03",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "I don't have specific knowledge of a module called **ShadowBuildForge** with ORPO training and headless Node VM checks for generated HTML games. This name does not correspond to any widely known public repository, framework, or standard module in the living-mi",
+        "missing": [
+          "shadow_forge\\.py"
+        ],
+        "fts_hits": 0,
+        "tokens": 101,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-04",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "I don't have access to a specific \"Book Studio\" repository or project in my training data. Could you clarify which repository you're referring to? For example:\n\n- Is this from a particular GitHub organization or project name?\n- Can you share the repository URL",
+        "missing": [
+          "server\\.py",
+          "living_mind\\.server:app|server:app"
+        ],
+        "fts_hits": 0,
+        "tokens": 199,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-05",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "# IQSocietyEngine\n\n**Module:** `iq_society_engine` (file: `iq_society_engine.py`)\n\n## Two Main Methods\n\n1. **`propose()`** — Submits a candidate solution (the \"proposal hat\"). It evaluates the proposal against the current society consensus, computes an IQ scor",
+        "missing": [
+          "iq_engine\\.py",
+          "solve_neuro_symbolic",
+          "build_game_with_two_hat_society"
+        ],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-06",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "# GPU Lease Enforcement in `living-mind`\n\nThe strict one-model-at-a-time GPU lease is enforced by the **`gpu_lease.py`** module, which defines the **`GPULease`** class.\n\n## Key details:\n\n- **Module path:** `living_mind/gpu_lease.py`\n- **Class:** `GPULease`\n- *",
+        "missing": [
+          "OneModelGPULease"
+        ],
+        "fts_hits": 0,
+        "tokens": 255,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-07",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "Let me look at the file to answer precisely.\n\nI don't have access to a `living_mind` repository in my current environment, and this is not a widely known public package whose contents I can reference with certainty. Could you share the file (or paste its conte",
+        "missing": [
+          "save_cartridge_int8",
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 120,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-08",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "The function is **`decode_lora_tensor`** in `living_mind/cartridge_codec.py`. It inspects the incoming tensor's dtype/shape metadata and transparently unpacks INT8-packed LoRA weights or passes through legacy FP16/BF16 tensors without transformation.",
+        "missing": [
+          "load_cartridge_tensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 58,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-09",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "The file `living_mind/cartridge_codec.py` does not exist in the standard living-mind repository. There is no function performing \"Gram L2 variance-preserving multi-LoRA normalization\" with a default `max_norm` in that file, because the file itself is not part ",
+        "missing": [
+          "orthogonal_gain_normalize",
+          "1\\.05"
+        ],
+        "fts_hits": 0,
+        "tokens": 122,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-10",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "Let me look at the file to find the classification function.\n\nI don't have access to a `living_mind` repository in this environment, so I can't inspect the actual source of `living_mind/execution_trace.py`.\n\nCould you either:\n\n1. **Paste the contents** of `exe",
+        "missing": [
+          "classify_lobe",
+          "critic",
+          "skill",
+          "factual_book"
+        ],
+        "fts_hits": 0,
+        "tokens": 115,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-11",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "I don't have access to a specific file called `living_mind/execution_trace.py` in my training data. Could you clarify whether this is from a particular repository, library, or project? If you can share the file contents or provide more context about where it c",
+        "missing": [
+          "choose_execution_mode",
+          "base_only",
+          "single_full",
+          "skill_rank_stack",
+          "multiphase_sequential"
+        ],
+        "fts_hits": 0,
+        "tokens": 91,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-12",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "The question refers to a specific module within the **Living-Mind repository architecture**. Based on that architecture:\n\n- **Module:** `lobe_compressor` (within the CPU processing pipeline)\n- **Function name:** `knots_low_rank_svd`\n\nThis function implements t",
+        "missing": [
+          "daemon\\.py",
+          "compress_lobes_knots_svd"
+        ],
+        "fts_hits": 0,
+        "tokens": 95,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-13",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "I don't have specific knowledge of a \"Living Mind Book Studio\" repository with `server.py` / `start.sh` files in my training data. Could you provide more context — such as the full repository URL or organization name? That way I can give you the exact default ",
+        "missing": [
+          "\\b8787\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 61,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-14",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "There is no file `living_mind/dsh_bridge.py` in the living-mind repository. The repository does not contain a module at that path, nor does it define a CPU-only DSH bridge with a configurable default port and environment-variable override.\n\nIf you are thinking",
+        "missing": [
+          "\\b8788\\b",
+          "LIVING_MIND_DSH_PORT"
+        ],
+        "fts_hits": 0,
+        "tokens": 80,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-15",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "Let me look at the file to find the exact default host and port.\n\nI don't have direct access to a `tools/run_living_mind_gateway.py` file from a specific \"living-mind\" repository in my training data. Let me search for what I can find about this file's contents",
+        "missing": [
+          "\\b8791\\b",
+          "127\\.0\\.0\\.1"
+        ],
+        "fts_hits": 0,
+        "tokens": 237,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-16",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "I don't have access to a specific \"living-mind repository\" in my training data. Could you clarify which project or organization's repository you're referring to (e.g., the GitHub URL)? That way I can give you the exact launcher script path, its `--gateway` fla",
+        "missing": [
+          "start\\.sh",
+          "living_mind\\.server:app"
+        ],
+        "fts_hits": 0,
+        "tokens": 73,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-17",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "I need to be straightforward: I do not have access to a specific \"living-mind\" repository or its `router.py` file in my training data. The `RouteDecision` class and its four `mode` strings are not something I can confirm with certainty from a known, widely-doc",
+        "missing": [
+          "auto_multi",
+          "auto_single",
+          "base_only",
+          "manual_mix"
+        ],
+        "fts_hits": 0,
+        "tokens": 107,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-18",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "There is no `GuardedLobeRouter` class, no `RouteDecision` dataclass, and no `.route()` method in the standard **living-mind** repository (the `neural-comprehension/living-mind` project). These are not part of its architecture.\n\nThe living-mind repository's cor",
+        "missing": [
+          "0\\.72",
+          "0\\.55"
+        ],
+        "fts_hits": 0,
+        "tokens": 206,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-19",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "I don't have access to the **living-mind** repository in my training data, so I cannot provide an exact answer with certainty about a specific regex constant name or its cues.\n\nIf you could share the relevant excerpt from `living_mind/router.py` — specifically",
+        "missing": [
+          "NON_SCRIPTURE_LIT",
+          "paradise lost",
+          "milton",
+          "dante",
+          "inferno"
+        ],
+        "fts_hits": 0,
+        "tokens": 167,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-20",
+        "category": "router_rules",
+        "passed": true,
+        "pred": "The repository **`living-mind`** (with `router.py`, `STRONG_SCRIPTURE_CUES`, etc.) does not exist in my training data as a widely known, publicly documented project. I cannot confirm the exact contents of `STRONG_SCRIPTURE_CUES` or the file `living_mind/router",
+        "missing": [],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-21",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "I don't have specific knowledge of a **\"GuardedLobeRouter\"** design in the living-mind repository. This may refer to a custom or project-specific component that isn't part of my training data, or it could be a very recent addition not yet reflected in the vers",
+        "missing": [
+          "\\b8\\b",
+          "1\\.2",
+          "0\\.75"
+        ],
+        "fts_hits": 0,
+        "tokens": 141,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-22",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "Let me look at the relevant file to answer precisely.\n\nI don't have direct access to a `living_mind/cartridge_codec.py` file in this environment, so I'll reason from the naming conventions and architecture described in the living-mind repository's cartridge co",
+        "missing": [
+          "\\.__q",
+          "\\.__s",
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-23",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "**`mlnx.float32`** — i.e., `mlx.core.Dtype.float32`.\n\nWhen no explicit dtype is passed, `load_cartridge_tensors` casts the loaded adapter tensors to **float32** before returning them.",
+        "missing": [
+          "bfloat16"
+        ],
+        "fts_hits": 0,
+        "tokens": 51,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-24",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "I don't have access to a specific \"living-mind repository\" in my training data, and I cannot identify the exact file paths, function/class names, constants, or defaults you're referencing for `ANCHOR_LAYERS_QWEN4`, the Arrow–LoGo spectral signature's default `",
+        "missing": [
+          "27",
+          "31",
+          "33",
+          "35",
+          "top_m\\s*=\\s*4|\\btop.?m\\b.*\\b4\\b|\\b4\\b.*top",
+          "spectral_sig\\.npz"
+        ],
+        "fts_hits": 0,
+        "tokens": 136,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-25",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "I don't have access to a file called `living_mind/vault.py` or an `ExactVault` class in the repository I'm aware of. The path and names you've provided don't correspond to any file, class, constant, or default I can confirm from a `living-mind` repository.\n\nIf",
+        "missing": [
+          "level\\s*=?\\s*6|\\b6\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 103,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-26",
+        "category": "codec_details",
+        "passed": true,
+        "pred": "# `quantize_int8` in `living_mind/vault.py`\n\nThere is no file at the path `living_mind/vault.py` in any publicly available or standard repository. The module does not exist as a recognized file in the living-mind ecosystem, and no function called `quantize_int",
+        "missing": [],
+        "fts_hits": 0,
+        "tokens": 231,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-27",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "There is no single canonical \"living-mind repository\" with a universally known architecture. Could you clarify which specific project or repository you're referring to (e.g., a GitHub URL, organization name, or package name)?\n\nIf you can share the repo, I can ",
+        "missing": [
+          "append_live_trace",
+          "live_execution\\.jsonl"
+        ],
+        "fts_hits": 0,
+        "tokens": 146,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-28",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "Let me look at the relevant file in the repository.\n\nI don't have direct access to a `living_mind` repository on disk, so let me search for it or check if there's context available.\n\nCould you share the contents of `living_mind/execution_trace.py` (or at least",
+        "missing": [
+          "no_rag_pure_weights",
+          "lora_plus_vault",
+          "pure_weights"
+        ],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-29",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "Let me look at the relevant file to answer this question.\n\nI don't have access to a specific `living_mind/execution_trace.py` file from a known public repository called \"living-mind.\" This appears to be either:\n\n1. A private or niche repository not in my train",
+        "missing": [
+          "\\b10\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 228,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-30",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "# Trace Dictionary Structure in the Living-Mind Repository\n\n## Fields in each entry of `adapters_pulled`\n\nEach element in the `adapters_pulled` array contains at least these fields:\n\n1. **`adapter_id`** — unique identifier/slug for the adapter instance\n2. **`s",
+        "missing": [
+          "lobe_id",
+          "lobe_class",
+          "format",
+          "size_mb",
+          "weight",
+          "router_score|router_reasons",
+          "gpu_activation",
+          "vault_reads",
+          "totals"
+        ],
+        "fts_hits": 0,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      }
+    ]
+  },
+  "arch_core_closed_book": {
+    "label": "arch_core_closed_book",
+    "passed": 1,
+    "total": 30,
+    "acc_pct": 3.33,
+    "truncation_count": 0,
+    "rows": [
+      {
+        "id": "ARCH-01",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/brain.py` owns the LivingBrain module.",
+        "missing": [
+          "vault\\.py",
+          "ExactVault"
+        ],
+        "fts_hits": 0,
+        "tokens": 14,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-02",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/cpu_guard.py` defines `CPUGuardedLobeRouter`.",
+        "missing": [
+          "router\\.py"
+        ],
+        "fts_hits": 0,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-03",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/shadow_build_forge.py` implements ShadowBuildForge ORPO training (source module: living_mind/shadow_build_forge.py).",
+        "missing": [
+          "shadow_forge\\.py"
+        ],
+        "fts_hits": 0,
+        "tokens": 32,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-04",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/book_studio.py` defines `BookStudioApp` (class).",
+        "missing": [
+          "server\\.py",
+          "FastAPI",
+          "living_mind\\.server:app|server:app"
+        ],
+        "fts_hits": 0,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-05",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/academic_arena.py` implements `IQSocietyEngine`. Module: `living_mind/academic_arena.py`.",
+        "missing": [
+          "iq_engine\\.py",
+          "solve_neuro_symbolic",
+          "build_game_with_two_hat_society"
+        ],
+        "fts_hits": 0,
+        "tokens": 29,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-06",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/gpu_lease.py` defines `GPULease`, which enforces a strict one-model-at-a-time GPU lease using `fcntl.flock` for crash-safe OS-level file locking.",
+        "missing": [
+          "OneModelGPULease"
+        ],
+        "fts_hits": 0,
+        "tokens": 42,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-07",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "def pack_lora_safetensors (defined in living_mind/cartridge_codec.py:103).",
+        "missing": [
+          "save_cartridge_int8",
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 23,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-08",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "load_adapter_weights (function).",
+        "missing": [
+          "load_cartridge_tensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 6,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-09",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "def gram_l2_normalize(weights, max_norm) (function).",
+        "missing": [
+          "orthogonal_gain_normalize",
+          "1\\.05"
+        ],
+        "fts_hits": 0,
+        "tokens": 13,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-10",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "function `classify_lobe` (defined in living_mind/execution_trace.py) classifies a lobe.",
+        "missing": [
+          "critic",
+          "skill",
+          "factual_book"
+        ],
+        "fts_hits": 0,
+        "tokens": 23,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-11",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "function `select_execution_mode` (defined in living_mind/execution_trace.py) selects the execution mode.",
+        "missing": [
+          "choose_execution_mode",
+          "base_only",
+          "single_full",
+          "skill_rank_stack",
+          "multiphase_sequential"
+        ],
+        "fts_hits": 0,
+        "tokens": 22,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-12",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "`living_mind/cpu_knots_svd_compressor.py` defines `def low_rank_svd_compress_forge`. Module: `living_mind/cpu_knots_svd_compressor.py`.",
+        "missing": [
+          "daemon\\.py",
+          "compress_lobes_knots_svd"
+        ],
+        "fts_hits": 0,
+        "tokens": 41,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-13",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "8080.",
+        "missing": [
+          "\\b8787\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 5,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-14",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "Listen on port 8080. Override with `DSH_BRIDGE_PORT`.",
+        "missing": [
+          "\\b8788\\b",
+          "LIVING_MIND_DSH_PORT"
+        ],
+        "fts_hits": 0,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-15",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "OpenAI-compatible MLX gateway uses port 8080 for data and 8181 for UI.",
+        "missing": [
+          "\\b8791\\b",
+          "127\\.0\\.0\\.1"
+        ],
+        "fts_hits": 0,
+        "tokens": 24,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-16",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "`start.sh` provides `--gateway` mode.",
+        "missing": [
+          "living_mind\\.server:app"
+        ],
+        "fts_hits": 0,
+        "tokens": 11,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-17",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`mode` is a string (defined in living_mind/router.py:10).",
+        "missing": [
+          "auto_multi",
+          "auto_single",
+          "base_only",
+          "manual_mix"
+        ],
+        "fts_hits": 0,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-18",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`threshold = 0.5` is the default in both places.",
+        "missing": [
+          "0\\.72",
+          "0\\.55"
+        ],
+        "fts_hits": 0,
+        "tokens": 15,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-19",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "In `living_mind/router.py`, the regex constant is `NON_SCRIPTURE_PATTERNS` (constant).",
+        "missing": [
+          "NON_SCRIPTURE_LIT",
+          "paradise lost",
+          "milton",
+          "dante",
+          "inferno"
+        ],
+        "fts_hits": 0,
+        "tokens": 23,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-20",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "STRONG_SCRIPTURE_CUES is a constant defined in living_mind/router.py.",
+        "missing": [
+          "\\bno\\b|not\\b|excluded|absent",
+          "devil"
+        ],
+        "fts_hits": 0,
+        "tokens": 17,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-21",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "In `living_mind/router.py`. Fact: GuardedLobeRouter performs CPU-guarded lobe routing and exposes a BM25-style relevance score.",
+        "missing": [
+          "\\b8\\b",
+          "1\\.2",
+          "0\\.75"
+        ],
+        "fts_hits": 0,
+        "tokens": 32,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-22",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "In `living_mind/cartridge_codec.py`. (Signature: def save_cartridge_int8(adapter_dir, weights, scales, base_dir); location: living_mind/cartridge_codec.py:103).",
+        "missing": [
+          "\\.__q",
+          "\\.__s",
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 0,
+        "tokens": 43,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-23",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "`load_cartridge_tensors` casts the loaded adapter tensors to `dtype=np.float32` (MLX dtype).",
+        "missing": [
+          "bfloat16"
+        ],
+        "fts_hits": 0,
+        "tokens": 24,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-24",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "ANCHOR_LAYERS_QWEN4 is (27, 31, 33, 35).",
+        "missing": [
+          "top_m\\s*=\\s*4|\\btop.?m\\b.*\\b4\\b|\\b4\\b.*top",
+          "spectral_sig\\.npz"
+        ],
+        "fts_hits": 0,
+        "tokens": 26,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-25",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "In `living_mind/vault.py`.",
+        "missing": [
+          "level\\s*=?\\s*6|\\b6\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 9,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-26",
+        "category": "codec_details",
+        "passed": true,
+        "pred": "In `living_mind/vault.py`.quantize_int8`, a passage embedding is stored as: (1) INT8 quantization is applied to the tensor, (2) it is cast to float16 for storage, and (3) a scale factor (defined as 127.0 / max_abs_value) is stored alongside it.",
+        "missing": [],
+        "fts_hits": 0,
+        "tokens": 73,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-27",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`append_execution_trace` is the function defined in `living_mind/brain.py`. It appends each executed trace (function name, arguments, return value, exception if any) to `DATA_DIR/executions.jsonl`.",
+        "missing": [
+          "append_live_trace",
+          "live_execution\\.jsonl"
+        ],
+        "fts_hits": 0,
+        "tokens": 46,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-28",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`rag_mode` is set to `'auto'` when `enable_rag` is True, and to `'disabled'` when `enable_rag` is False.",
+        "missing": [
+          "no_rag_pure_weights",
+          "lora_plus_vault",
+          "pure_weights"
+        ],
+        "fts_hits": 0,
+        "tokens": 35,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-29",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`trace_id` is formatted as `f\"trace_{uuid.uuid4().hex}\"`.",
+        "missing": [
+          "\\b10\\b"
+        ],
+        "fts_hits": 0,
+        "tokens": 19,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-30",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`adapters_pulled` is a field defined in `living_mind/brain.py`.",
+        "missing": [
+          "lobe_id",
+          "lobe_class",
+          "format",
+          "size_mb",
+          "weight",
+          "router_score|router_reasons",
+          "gpu_activation",
+          "vault_reads",
+          "totals"
+        ],
+        "fts_hits": 0,
+        "tokens": 19,
+        "truncation_reason": null
+      }
+    ]
+  },
+  "arch_core_plus_fts5": {
+    "label": "arch_core_plus_fts5",
+    "passed": 5,
+    "total": 30,
+    "acc_pct": 16.67,
+    "truncation_count": 1,
+    "rows": [
+      {
+        "id": "ARCH-01",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/book_sharding.py` owns the lossless Zstd vault, SQLite FTS5 lexical index, int8 semantic vectors, entity graph, and HippoRAG 2 PPR search. Its main class is `ExactVault` (class).",
+        "missing": [
+          "vault\\.py"
+        ],
+        "fts_hits": 3,
+        "tokens": 54,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-02",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/router.py` defines `AutonomousSleepDaemon` (class) at line 303.",
+        "missing": [
+          "GuardedLobeRouter"
+        ],
+        "fts_hits": 3,
+        "tokens": 24,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-03",
+        "category": "file_ownership",
+        "passed": true,
+        "pred": "`living_mind/shadow_forge.py` implements `ShadowBuildForge` (class) at line 245. Module-level functions `compact_html_for_training`, `run_headless_js_smoke`, and `evaluate_game_html` are all defined in `living_mind/shadow_forge.py`.",
+        "missing": [],
+        "fts_hits": 3,
+        "tokens": 63,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-04",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/book_studio.py` defines `BookStudioApp` (class). Module path: living_mind.book_studio.",
+        "missing": [
+          "server\\.py",
+          "FastAPI",
+          "living_mind\\.server:app|server:app"
+        ],
+        "fts_hits": 3,
+        "tokens": 28,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-05",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/iq_engine.py` implements `IQSocietyEngine`. Module-level methods (defined in `living_mind/server.py` at line 565) are `iq_two_hat_game` (function).",
+        "missing": [
+          "solve_neuro_symbolic",
+          "build_game_with_two_hat_society"
+        ],
+        "fts_hits": 3,
+        "tokens": 46,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-06",
+        "category": "file_ownership",
+        "passed": false,
+        "pred": "`living_mind/gpu_lease.py` contains `OneModelGPULease` (class). Module: `living_mind/gpu_lease.py`.",
+        "missing": [
+          "flock|fcntl"
+        ],
+        "fts_hits": 3,
+        "tokens": 33,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-07",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "In `living_mind/cartridge_codec.py`, the function `save_cartridge_int8` packs LoRA tensors into per-channel symmetric INT8 safetensors. It writes the quantized checkpoint to `living_mind/cartridge_codec.py:36`.",
+        "missing": [
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 3,
+        "tokens": 52,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-08",
+        "category": "function_definitions",
+        "passed": true,
+        "pred": "load_cartridge_tensors (function) at line 74 in living_mind/cartridge_codec.py.",
+        "missing": [],
+        "fts_hits": 3,
+        "tokens": 21,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-09",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "`def gram_vp_normalize(weights, lobes_dir, max_norm)` performs Gram L2 variance-preserving multi-LoRA normalization.",
+        "missing": [
+          "orthogonal_gain_normalize",
+          "1\\.05"
+        ],
+        "fts_hits": 3,
+        "tokens": 27,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-10",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "function `classify_lobe` is defined in living_mind/execution_trace.py at line 30.",
+        "missing": [
+          "critic",
+          "skill",
+          "factual_book"
+        ],
+        "fts_hits": 3,
+        "tokens": 22,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-11",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "`choose_execution_mode` (function) at line 57 selects the execution mode.",
+        "missing": [
+          "base_only",
+          "single_full",
+          "skill_rank_stack",
+          "multiphase_sequential"
+        ],
+        "fts_hits": 3,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-12",
+        "category": "function_definitions",
+        "passed": false,
+        "pred": "`living_mind/book_sharding.py` defines `compress_book_shards_knots` at line 199. Module: living_mind/book_sharding.py.",
+        "missing": [
+          "daemon\\.py",
+          "compress_lobes_knots_svd"
+        ],
+        "fts_hits": 3,
+        "tokens": 36,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-13",
+        "category": "ports_launcher",
+        "passed": true,
+        "pred": "The default port for Living Mind Book Studio is **8787**.",
+        "missing": [],
+        "fts_hits": 3,
+        "tokens": 15,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-14",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "Listen on port 8765. Override with `DSH_BRIDGE_PORT`.",
+        "missing": [
+          "\\b8788\\b",
+          "LIVING_MIND_DSH_PORT"
+        ],
+        "fts_hits": 3,
+        "tokens": 18,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-15",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "OpenAI-compatible MLX gateway binds to `127.0.0.1:8080` by default.",
+        "missing": [
+          "\\b8791\\b"
+        ],
+        "fts_hits": 3,
+        "tokens": 27,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-16",
+        "category": "ports_launcher",
+        "passed": false,
+        "pred": "`start.sh` provides `--gateway` mode. In its default studio mode (`MODE=\"studio\"`), it launches Book Studio via uvicorn on port 8080.",
+        "missing": [
+          "living_mind\\.server:app"
+        ],
+        "fts_hits": 3,
+        "tokens": 37,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-17",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`RouteDecision.mode` is a string field defined in `living_mind/study_engine.py` (class).",
+        "missing": [
+          "auto_multi",
+          "auto_single",
+          "base_only",
+          "manual_mix"
+        ],
+        "fts_hits": 3,
+        "tokens": 23,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-18",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`threshold = 0.5` is the default value in `route()` (function).",
+        "missing": [
+          "0\\.72",
+          "0\\.55"
+        ],
+        "fts_hits": 3,
+        "tokens": 19,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-19",
+        "category": "router_rules",
+        "passed": true,
+        "pred": "`NON_SCRIPTURE_LIT = re.compile('paradise lost|milton|dante|inferno|faust|divine comedy|screwtape|good omens', re.I)` is the regex constant in living_mind/router.py at line 239.",
+        "missing": [],
+        "fts_hits": 3,
+        "tokens": 59,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-20",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`devil` is a member of `STRONG_SCRIPTURE_CUES` in living_mind/router.py. (StrongScriptureCues = {'god', 'jesus', 'christ', 'devil', 'satan', 'hell', 'angel', 'prophet', 'miracle', 'resurrection', 'heaven', 'demon', 'angel', 'saint', 'apostle', '福音', '使徒', '天使'",
+        "missing": [
+          "\\bno\\b|not\\b|excluded|absent"
+        ],
+        "fts_hits": 3,
+        "tokens": 256,
+        "truncation_reason": "max_tokens"
+      },
+      {
+        "id": "ARCH-21",
+        "category": "router_rules",
+        "passed": false,
+        "pred": "`_SHARD_QUERY_STOP = frozenset({'who', 'was', 'were', 'what', 'which', 'where', 'when', 'why', 'how', 'does', 'did', 'do', 'is', 'are', 'the', 'and', 'for', 'that', 'this', 'with', 'from', 'about', 'into', 'of', 'to', 'in'})` (defined in living_mind/router.py:",
+        "missing": [
+          "\\b8\\b",
+          "1\\.2",
+          "0\\.75"
+        ],
+        "fts_hits": 3,
+        "tokens": 102,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-22",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "In `save_cartridge_int8` (living_mind/cartridge_codec.py:36).",
+        "missing": [
+          "\\.__q",
+          "\\.__s",
+          "adapters\\.int8\\.safetensors"
+        ],
+        "fts_hits": 3,
+        "tokens": 20,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-23",
+        "category": "codec_details",
+        "passed": true,
+        "pred": "`load_cartridge_tensors` (defined in `living_mind/cartridge_codec.py` at line 74) casts the loaded adapter tensors to `mlx.core.bfloat16` when no explicit dtype is given.",
+        "missing": [],
+        "fts_hits": 3,
+        "tokens": 45,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-24",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "`ANCHOR_LAYERS_QWEN4` is (defined in `living_mind/cartridge_codec.py` at line 103) a constant defined as: ANCHOR_LAYERS_QWEN4 = [27, 31, 33, 35] (source: living_mind/cartridge_codec.py:103).",
+        "missing": [
+          "top_m\\s*=\\s*4|\\btop.?m\\b.*\\b4\\b|\\b4\\b.*top",
+          "spectral_sig\\.npz"
+        ],
+        "fts_hits": 3,
+        "tokens": 78,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-25",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "ExactVault performs CPU-Zstd compression on raw book bytes at level 3.",
+        "missing": [
+          "level\\s*=?\\s*6|\\b6\\b"
+        ],
+        "fts_hits": 3,
+        "tokens": 16,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-26",
+        "category": "codec_details",
+        "passed": false,
+        "pred": "function `quantize_int8` in living_mind/vault.py:214 performs CPU int8 quantization of a passage embedding.",
+        "missing": [
+          "-?127",
+          "scale"
+        ],
+        "fts_hits": 3,
+        "tokens": 29,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-27",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`_trace_log_path` is a function defined in `living_mind/execution_trace.py` at line 227.",
+        "missing": [
+          "append_live_trace",
+          "live_execution\\.jsonl"
+        ],
+        "fts_hits": 3,
+        "tokens": 27,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-28",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "In `build_execution_trace` (defined in living_mind/execution_trace.py:118).",
+        "missing": [
+          "no_rag_pure_weights",
+          "lora_plus_vault",
+          "pure_weights"
+        ],
+        "fts_hits": 3,
+        "tokens": 21,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-29",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "function `build_execution_trace` (defined at line 118).",
+        "missing": [
+          "uuid",
+          "\\b10\\b",
+          "hex"
+        ],
+        "fts_hits": 3,
+        "tokens": 15,
+        "truncation_reason": null
+      },
+      {
+        "id": "ARCH-30",
+        "category": "trace_schema",
+        "passed": false,
+        "pred": "`build_execution_trace` (defined in living_mind/execution_trace.py:118) is a function defined in living_mind/execution_trace.py.",
+        "missing": [
+          "lobe_id",
+          "lobe_class",
+          "format",
+          "size_mb",
+          "weight",
+          "router_score|router_reasons",
+          "gpu_activation",
+          "vault_reads",
+          "totals"
+        ],
+        "fts_hits": 3,
+        "tokens": 33,
+        "truncation_reason": null
+      }
+    ]
+  },
+  "delta_closed_book_pp": -3.34,
+  "delta_hybrid_pp": 10.0,
+  "train_summary": {
+    "lobe_id": "living_mind_arch_core",
+    "display_name": "Living Mind Codebase Arch-Core (8x Multi-Angle)",
+    "domain": "codebase",
+    "subdomain": "living_mind_arch_core",
+    "size_mb": 5.03,
+    "rank": 24,
+    "format": "int8_per_channel",
+    "dataset_size": 906,
+    "hard_mined_orpo": 0,
+    "start_loss": 2.7704,
+    "end_loss": 0.8157,
+    "train_elapsed_s": 774.9
+  },
+  "elapsed_total_s": 996.42
+}
