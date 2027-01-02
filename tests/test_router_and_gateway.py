@@ -3,6 +3,14 @@ full structured turn logging, and claim verification). 0.0 GB GPU."""
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
+
+# Auto-select ./data_qwen4 when LIVING_MIND_DATA is unset so bare `pytest tests/` passes cleanly.
+if not os.environ.get("LIVING_MIND_DATA"):
+    _qwen4 = Path(__file__).resolve().parent.parent / "data_qwen4"
+    if (_qwen4 / "lobes").is_dir():
+        os.environ["LIVING_MIND_DATA"] = str(_qwen4)
 
 import pytest
 

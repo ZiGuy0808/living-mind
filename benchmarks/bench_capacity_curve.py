@@ -269,6 +269,62 @@ def build_tier_slices(
             len(_ngram_set(norm_tokens, it["word_start"], it["word_end"], 12) & train_ngrams)
             for it in items
         )
+        # Build capacity-measuring IN-TIER probes (facts inside [0, tier) that the tier adapter actually studied):
+        #   1. `anchor_items`: fixed probes from [0, min(tiers)) to measure dilution as tier grows 10K -> 800K.
+        #   2. `coverage_items`: evenly spaced probes across [0, tier) to measure full-span recall.
+        #   3. `items` (retained as `negative_control_items`): disjoint tail passages after max(tiers)+gap to measure OOD drift.
+        min_tier = min(tiers)
+        target_len = words_per_item - prompt_words
+        anchor_items: list[dict[str, Any]] = []
+        anchor_stride = max(words_per_item, min_tier // max(items_per_tier, 1))
+        for idx in range(items_per_tier):
+            a_start = min(idx * anchor_stride + 64, max(0, min_tier - words_per_item))
+            a_ctx_end = a_start + prompt_words
+            a_end = a_start + words_per_item
+            a_ctx = " ".join(words[a_start:a_ctx_end])
+            a_tgt = " ".join(words[a_ctx_end:a_end])
+            anchor_items.append(
+                {
+                    "id": f"t{tier}_anchor_{idx:02d}",
+                    "probe_kind": "in_tier_anchor",
+                    "word_start": a_start,
+                    "word_end": a_end,
+                    "context_word_count": prompt_words,
+                    "target_word_count": target_len,
+                    "context": a_ctx,
+                    "target": a_tgt,
+                    "prompt": (
+                        f"Closed-book recall from '{book_title}' (no RAG). "
+                        f"Continue the next {target_len} words following this passage, no commentary:\n\n{a_ctx}"
+                    ),
+                }
+            )
+
+        coverage_items: list[dict[str, Any]] = []
+        cov_stride = max(words_per_item, tier // max(items_per_tier, 1))
+        for idx in range(items_per_tier):
+            c_start = min(idx * cov_stride + 32, max(0, tier - words_per_item))
+            c_ctx_end = c_start + prompt_words
+            c_end = c_start + words_per_item
+            c_ctx = " ".join(words[c_start:c_ctx_end])
+            c_tgt = " ".join(words[c_ctx_end:c_end])
+            coverage_items.append(
+                {
+                    "id": f"t{tier}_cov_{idx:02d}",
+                    "probe_kind": "in_tier_coverage",
+                    "word_start": c_start,
+                    "word_end": c_end,
+                    "context_word_count": prompt_words,
+                    "target_word_count": target_len,
+                    "context": c_ctx,
+                    "target": c_tgt,
+                    "prompt": (
+                        f"Closed-book recall from '{book_title}' (no RAG). "
+                        f"Continue the next {target_len} words following this passage, no commentary:\n\n{c_ctx}"
+                    ),
+                }
+            )
+
         slices.append(
             {
                 "tier_words": tier,
@@ -284,7 +340,9 @@ def build_tier_slices(
                 "holdout_blocks_selected": len(selected_blocks),
                 "blocks_skipped_lexical_overlap": skipped_overlap,
                 "lexical_overlap_12grams_with_train": lexical_overlap_items,
-                "items": items,
+                "anchor_items": anchor_items,
+                "coverage_items": coverage_items,
+                "items": items,  # Disjoint tail negative-control items (unseen text drift check)
                 "evaluation": None,
                 "train_text": train_text,
             }
@@ -592,7 +650,13 @@ def run_evaluation(
     args: argparse.Namespace,
     book_title: str,
 ) -> dict[str, dict[str, Any]]:
-    """GPU evaluation path: imports MLX-backed modules lazily and holds OneModelGPULease."""
+    """GPU evaluation path: imports MLX-backed modules lazily and holds the SHARED OneModelGPULease."""
+    # Capture the original shared DATA_DIR BEFORE overriding to work_dir so GPU locking
+    # coordinates with any running Living Mind gateway/server (never a throwaway temp lock!).
+    shared_data_dir = Path(os.environ.get("LIVING_MIND_DATA", "./data")).expanduser().resolve()
+    shared_lock_path = shared_data_dir / "gpu_lease.lock"
+    shared_state_path = shared_data_dir / "gpu_lease_state.json"
+
     work_dir = (
         Path(args.work_dir).expanduser().resolve()
         if args.work_dir
@@ -610,7 +674,7 @@ def run_evaluation(
     vault = ExactVault(db_path=work_dir / "vault.db")
     brain = LivingBrain()
     engine = StudyEngine(vault, brain)
-    lease = OneModelGPULease()
+    lease = OneModelGPULease(lock_path=shared_lock_path, state_path=shared_state_path)
     results: dict[str, dict[str, Any]] = {}
 
     with lease.acquire(f"capacity_curve_{args.eval_mode}", brain.model_id):
@@ -648,11 +712,20 @@ def run_evaluation(
                 }
 
             tier_eval: dict[str, Any] = {}
+            in_tier_probes = list(tier.get("anchor_items", [])) + list(tier.get("coverage_items", []))
             if args.eval_mode in ("base", "compare"):
-                tier_eval["base"] = evaluate_split(brain, tier["items"], None, args)
+                tier_eval["base"] = evaluate_split(brain, in_tier_probes, None, args)
+                tier_eval["base_anchor"] = evaluate_split(brain, tier.get("anchor_items", []), None, args)
+                tier_eval["base_negative_control"] = evaluate_split(brain, tier["items"], None, args)
                 brain.reset_to_base()
             if args.eval_mode in ("lora", "compare"):
                 tier_eval["lora"] = evaluate_split(
+                    brain, in_tier_probes, {book_id: 1.0}, args
+                )
+                tier_eval["lora_anchor"] = evaluate_split(
+                    brain, tier.get("anchor_items", []), {book_id: 1.0}, args
+                )
+                tier_eval["lora_negative_control"] = evaluate_split(
                     brain, tier["items"], {book_id: 1.0}, args
                 )
                 brain.reset_to_base()

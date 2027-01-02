@@ -902,11 +902,15 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
             # Tool/agent clients can't use the multi-phase DAG. Blending several factual books at 0.5/0.5
             # collapses recall (16.7% vs 100% at 1.0), so keep ONLY the single best factual book at full weight
             # (plus any non-book skill adapters), chosen with vault-guided FTS5 hit counts when available.
+            _, disabled_hub = _load_hub_pins_and_disabled()
+            enabled_trained_ids = [
+                tid for tid in router.available_trained_lobes().keys() if tid not in disabled_hub
+            ]
             collapsed_weights, best = _collapse_tool_path_factual_books(
                 weights,
                 query,
                 vault=vault,
-                trained_ids=list(router.available_trained_lobes().keys()),
+                trained_ids=enabled_trained_ids,
             )
             if best:
                 weights = collapsed_weights

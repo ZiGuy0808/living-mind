@@ -26,7 +26,7 @@
 ## Track W103 — Publishable 13-Gram Train/Test Overlap Audit
 - Files created: `benchmarks/audit_train_test_overlap.py`, `results/overlap_audit.json`, `results/OVERLAP_AUDIT.md`.
 - Audited 60 local training sources / 1,575,178 tokens against 20 local benchmark question sets / 424 unique normalized questions. Excluded `data_factory/frontier_logs/` by resolved path (`frontier_logs files read: 0`).
-- Result: 4/424 questions with any 13-gram overlap; 0 normalized-question overlaps; 420/424 clean (99.06%); 6 external HuggingFace eval sets noted as not present locally.
+- Result: 4/424 total questions with any 13-gram overlap (`4/310 = 1.29%` among questions with >=13 tokens); 0 normalized-question overlaps; 420/424 clean (99.06%); 6 external HuggingFace eval sets noted as not present locally.
 - Verified: `PYTHONPATH=. .venv/bin/python benchmarks/audit_train_test_overlap.py --dry-run` → exit 0, JSON/Markdown validated.
 
 ## Track W104 — Codebase Architecture Benchmark Harness
