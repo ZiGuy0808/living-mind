@@ -121,7 +121,6 @@ def _lora_config() -> dict[str, Any]:
                 "self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
                 "self_attn.gate_proj",
                 "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj",
-                "mlp.switch_mlp.gate_proj", "mlp.switch_mlp.up_proj", "mlp.switch_mlp.down_proj",
                 "mlp.shared_expert.gate_proj", "mlp.shared_expert.up_proj", "mlp.shared_expert.down_proj",
             ],
         },
