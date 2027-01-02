@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from benchmarks.bench_codebase_arch import QUESTIONS, grade_answer
+from benchmarks.bench_codebase_arch import BENCHMARK as QUESTIONS, verify_answer
 from living_mind.brain import LivingBrain
 from living_mind.config import DEFAULT_MODEL_ID, LOBES_DIR
 from living_mind.factory_trainer import train_int8_cartridge
@@ -63,18 +63,16 @@ def eval_arch_questions(
             max_think_tokens=None,
         )
         txt = str(res.get("text") or "").strip()
-        graded = grade_answer(txt, q)
-        ok = bool(graded.get("passed"))
+        ok, missing = verify_answer(q, txt)
         if res.get("hit_max_tokens"):
             trunc_count += 1
         rows.append(
             {
                 "id": q["id"],
                 "category": q["category"],
-                "passed": ok,
+                "passed": bool(ok),
                 "pred": txt[:260],
-                "matched": graded.get("matched"),
-                "missing": graded.get("missing"),
+                "missing": missing,
                 "fts_hits": fts_hits,
                 "tokens": res.get("tokens"),
                 "truncation_reason": res.get("truncation_reason"),
