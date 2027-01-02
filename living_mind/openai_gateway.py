@@ -831,10 +831,29 @@ def create_openai_app(model_id: Optional[str] = None) -> FastAPI:
                 kv_state["cache"] = p_cache
 
                 elapsed = max(time.perf_counter() - t0, 1e-4)
+                tok_per_s = round(tok_count / elapsed, 1)
                 print(
-                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_count/elapsed:.1f} tok/s) | tool_calls={emitted_tools} ({tool_call_index})",
+                    f"[LM-GATEWAY DONE] {tok_count} toks in {elapsed:.1f}s ({tok_per_s:.1f} tok/s) | tool_calls={emitted_tools} ({tool_call_index})",
                     flush=True,
                 )
+                try:
+                    stream_routed = [
+                        {"book_id": bid, "title": router.available_trained_lobes().get(bid, {}).get("title", bid), "weight": w}
+                        for bid, w in weights.items()
+                    ]
+                    stream_mode = "base_only" if not weights else ("single_full" if len(weights) == 1 else "skill_rank_stack")
+                    build_execution_trace(
+                        query=query[:220] or "(continuation)",
+                        rag_mode="no_rag_pure_weights" if vault_hits_used == 0 else "weights_plus_vault",
+                        route_dict={**route_meta, "active_lobes": stream_routed, "execution_mode": stream_mode, "mode_reason": f"Live stream ({tok_count} toks, {tok_per_s} tok/s, kv_hit={kv_hit})"},
+                        execution_mode=stream_mode,
+                        mode_reason=f"Live stream ({tok_count} toks, {tok_per_s} tok/s, kv_hit={kv_hit})",
+                        learned_out={"swap_info": swap_info, "tokens": tok_count, "elapsed_s": round(elapsed, 2), "tok_per_s": tok_per_s},
+                        citations=[],
+                        vault_ms=0.0,
+                    )
+                except Exception:
+                    pass
                 finish_reason = "tool_calls" if emitted_tools else ("length" if tok_count >= max_tokens else "stop")
                 done_chunk = {
                     "id": comp_id,

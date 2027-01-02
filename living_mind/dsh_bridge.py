@@ -352,6 +352,7 @@ def get_hub():
         "sleep_jobs": jobs[:12],
         "recent_tools": list(_tool_events)[:25],
         "benchmarks": {
+            "recent_traces": read_recent_traces(limit=25),
             "bible": {
                 "before_pct": bible_sum["before_base_qwen4"]["pass_pct"],
                 "after_shards_pct": bible_sum["after_6_shards_closed_book"]["pass_pct"],

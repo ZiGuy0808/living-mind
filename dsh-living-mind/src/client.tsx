@@ -154,6 +154,37 @@ function LivingMindSidebarIcon({ hubStore }: { hubStore: SnapshotStore<LivingMin
   )
 }
 
+interface LiveTraceSummary {
+  trace_id?: string
+  timestamp?: string
+  query?: string
+  rag_mode?: string
+  router?: {
+    route_ms?: number
+    execution_mode?: string
+    mode_reason?: string
+  }
+  adapters_pulled?: Array<{
+    lobe_id?: string
+    title?: string
+    weight?: number
+    size_mb?: number
+    format?: string
+  }>
+  gpu_swap?: {
+    swap_ms?: number
+  }
+  vault_audit?: {
+    passages_read?: number
+    status?: string
+  }
+  generation?: {
+    tokens?: number
+    tok_per_s?: number
+    elapsed_s?: number
+  }
+}
+
 /* ─── 2. Full Living Mind Hub Page (`main`, key `living-mind`) ───────────── */
 function LivingMindHubPage({
   hubStore,
@@ -163,11 +194,15 @@ function LivingMindHubPage({
   actions: LivingMindUIActions
 }): ReactElement {
   const hub = useStore(hubStore)
+  const [activeTab, setActiveTab] = useState<'recent' | 'summaries' | 'adapters'>('recent')
+  const [expandedTraceId, setExpandedTraceId] = useState<string | null>(null)
   const [domainFilter, setDomainFilter] = useState<string>('all')
   const [queryFilter, setQueryFilter] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [busyMsg, setBusyMsg] = useState<string | null>(null)
+  const [showMemorize, setShowMemorize] = useState(false)
+  const [showVaultSearch, setShowVaultSearch] = useState(false)
 
   // Instant Memorizer state
   const [memTitle, setMemTitle] = useState('')
@@ -196,6 +231,7 @@ function LivingMindHubPage({
 
   let benchmarks: Record<string, unknown> = {}
   try { benchmarks = JSON.parse(hub?.benchmarksJson || '{}') } catch { benchmarks = {} }
+  const recentTraces = Array.isArray(benchmarks.recent_traces) ? (benchmarks.recent_traces as LiveTraceSummary[]) : []
   const bibleBench = benchmarks.bible as { before_pct?: number; after_shards_pct?: number; after_master_pct?: number } | null | undefined
   const academicBench = benchmarks.academic as Record<string, { before_base?: { acc_pct?: number }; after_pure_cartridge?: { acc_pct?: number }; after_full_system?: { acc_pct?: number } }> | null | undefined
 
@@ -214,6 +250,7 @@ function LivingMindHubPage({
       setMemTitle('')
       setMemContent('')
       setMemPath('')
+      setShowMemorize(false)
     }
   }
 
@@ -229,22 +266,40 @@ function LivingMindHubPage({
     }
   }
 
+  // Dark/light adaptive translucent surfaces — NEVER white-on-white in dark mode!
   const card: CSSProperties = {
-    background: 'var(--dsw-alias-bg-layer, rgba(15, 17, 21, 0.025))',
-    border: '1px solid var(--dsw-alias-border-l2, rgba(15, 17, 21, 0.1))',
+    background: 'rgba(148, 163, 184, 0.07)',
+    border: '1px solid rgba(148, 163, 184, 0.18)',
     borderRadius: 12,
     padding: '14px 16px',
+  }
+
+  const rowSurface: CSSProperties = {
+    background: 'rgba(148, 163, 184, 0.05)',
+    border: '1px solid rgba(148, 163, 184, 0.15)',
+    borderRadius: 10,
+    padding: '11px 14px',
+  }
+
+  const inputStyle: CSSProperties = {
+    padding: '7px 11px',
+    borderRadius: 8,
+    border: '1px solid rgba(148, 163, 184, 0.28)',
+    background: 'rgba(148, 163, 184, 0.08)',
+    color: 'inherit',
+    fontSize: 12,
+    outline: 'none',
   }
 
   const btn: CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 6,
-    padding: '5px 10px',
+    padding: '6px 11px',
     borderRadius: 8,
-    border: '1px solid var(--dsw-alias-border-l2, rgba(15, 17, 21, 0.14))',
-    background: 'var(--dsw-alias-bg-page, #FFFFFF)',
-    color: 'var(--dsw-alias-label-primary, #0F1115)',
+    border: '1px solid rgba(148, 163, 184, 0.26)',
+    background: 'rgba(148, 163, 184, 0.10)',
+    color: 'inherit',
     fontSize: 12,
     fontWeight: 500,
     cursor: 'pointer',
@@ -257,37 +312,61 @@ function LivingMindHubPage({
     color: '#FFFFFF',
   }
 
+  const mutedText: CSSProperties = {
+    opacity: 0.68,
+  }
+
+  const modeLabel = (m?: string): string => {
+    if (m === 'base_only') return 'Base Model (0 LoRAs)'
+    if (m === 'single_full') return 'Single LoRA @ 1.0'
+    if (m === 'multiphase_sequential') return 'Sequential 1.0'
+    if (m === 'skill_rank_stack') return 'Multi-LoRA Stack'
+    return m || 'Auto'
+  }
+
+  const tabBtn = (active: boolean): CSSProperties => ({
+    padding: '7px 14px',
+    borderRadius: 8,
+    border: active ? `1px solid ${ACCENT}` : '1px solid transparent',
+    background: active ? 'rgba(77, 107, 254, 0.16)' : 'transparent',
+    color: active ? '#8198FF' : 'inherit',
+    fontSize: 13,
+    fontWeight: active ? 600 : 500,
+    cursor: 'pointer',
+    opacity: active ? 1 : 0.78,
+  })
+
   return (
     <div
       data-dsh-plugin="dsh-living-mind"
       style={{
         height: '100%',
         overflowY: 'auto',
-        padding: '24px 28px 40px',
-        color: 'var(--dsw-alias-label-primary, #0F1115)',
+        padding: '22px 26px 40px',
+        color: 'inherit',
         fontFamily: 'inherit',
-        maxWidth: 1120,
+        maxWidth: 980,
         margin: '0 auto',
         boxSizing: 'border-box',
       }}
     >
-      {/* Header */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+      {/* Clean Header */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(77, 107, 254, 0.12)', color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <LivingMindBrainIcon size={22} />
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(77, 107, 254, 0.16)', color: '#7B93FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <LivingMindBrainIcon size={21} />
           </div>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.3 }}>Living Mind Hub</div>
-            <div style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>
+            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: -0.3 }}>Living Mind</div>
+            <div style={{ fontSize: 12, ...mutedText }}>
               {hub?.connected
-                ? `Online · 0.0 GB GPU Overhead · One-Model-at-a-Time Safe · ${hub.gpuLeaseHolder ? `GPU Lease: ${hub.gpuLeaseHolder}` : 'GPU Lease Free'}`
-                : (hub?.note ?? 'Connecting to Living Mind CPU Bridge (127.0.0.1:8788)...')}
+                ? `Online · ${hub.sealedLobes} LoRA adapters ready · 0.0 GB idle GPU`
+                : (hub?.note ?? 'Connecting to Living Mind Bridge (127.0.0.1:8788)...')}
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button type="button" style={btn} onClick={() => void actions.refresh()}>Refresh</button>
           <button
             type="button"
@@ -295,338 +374,408 @@ function LivingMindHubPage({
             onClick={async () => {
               setBusyMsg('Starting safe One-Model GPU Sleep Study worker...')
               const err = await actions.runSleep()
-              setBusyMsg(err ? `Error: ${err}` : 'Sleep Study worker triggered (coordinates cleanly with modelctl).')
+              setBusyMsg(err ? `Error: ${err}` : 'Sleep Study worker triggered.')
             }}
           >
             <SleepStudyMoonIcon size={14} />
-            {hub?.workerRunning ? 'Studying on GPU…' : 'Run Sleep Study'}
+            {hub?.workerRunning ? 'Studying…' : 'Sleep Study'}
           </button>
         </div>
       </div>
 
+      {/* Simple 3-Tab Switcher */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid rgba(148, 163, 184, 0.16)' }}>
+        <button type="button" style={tabBtn(activeTab === 'recent')} onClick={() => setActiveTab('recent')}>
+          Recent Activity
+        </button>
+        <button type="button" style={tabBtn(activeTab === 'summaries')} onClick={() => setActiveTab('summaries')}>
+          Summaries
+        </button>
+        <button type="button" style={tabBtn(activeTab === 'adapters')} onClick={() => setActiveTab('adapters')}>
+          Adapters ({hub?.sealedLobes ?? 0})
+        </button>
+      </div>
+
       {busyMsg && (
-        <div style={{ ...card, marginBottom: 14, padding: '8px 12px', fontSize: 12, borderColor: 'rgba(77,107,254,0.35)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ ...card, marginBottom: 14, padding: '9px 13px', fontSize: 12, borderColor: 'rgba(77,107,254,0.45)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>{busyMsg}</span>
           <button type="button" onClick={() => setBusyMsg(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'inherit' }}>✕</button>
         </div>
       )}
 
-      {/* KPI Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 16 }}>
-        <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>Sealed Cartridges</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>{hub?.sealedLobes ?? 0} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>/ {hub?.totalLobes ?? 0}</span></div>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>{hub?.totalLobeMb ?? 0} MB on SSD · {hub?.pinnedLobes ?? 0} pinned</div>
-        </div>
-        <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>100% Lossless Vault</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>{(hub?.totalVaultWords ?? 0).toLocaleString()}</div>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>{(hub?.totalVaultPassages ?? 0).toLocaleString()} passages · HippoRAG 2</div>
-        </div>
-        <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>Live GPU Overhead</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2, color: '#059669' }}>0.0 GB</div>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>Sleeping lobes use 0 RAM</div>
-        </div>
-        <div style={card}>
-          <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>Auto-Learn &amp; Queue</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Auto-Memorize</span>
-            <Switch
-              label="Auto-Memorize"
-              checked={hub?.autoMemorize !== false}
-              onChange={(v) => void actions.setSettings(v, hub?.autoSleepStudy !== false)}
-            />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Auto-Sleep ({hub?.pendingSleepJobs ?? 0} queued)</span>
-            <Switch
-              label="Auto-Sleep Study"
-              checked={hub?.autoSleepStudy !== false}
-              onChange={(v) => void actions.setSettings(hub?.autoMemorize !== false, v)}
-            />
-          </div>
-        </div>
-      </div>
+      {/* ─── TAB 1: RECENT ACTIVITY (Default — What Activated + Summaries) ─── */}
+      {activeTab === 'recent' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Live Model Activations */}
+          <div style={card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Recent Activations</div>
+              <span style={{ fontSize: 11, ...mutedText }}>Click any item to inspect full details</span>
+            </div>
 
-      {/* Live Verified Benchmarks Strip (Bible + College Academics) */}
-      {(bibleBench || academicBench) && (
-        <div style={{ ...card, marginBottom: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Verified Qwen 4 35B Mastery Progress</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12 }}>
-            {bibleBench && (
-              <div style={{ padding: '6px 10px', borderRadius: 8, background: 'rgba(77,107,254,0.08)' }}>
-                <strong>66-Book KJV Bible:</strong> {bibleBench.before_pct}% → <strong>{bibleBench.after_shards_pct}%</strong> (6 shards) · <strong>{bibleBench.after_master_pct}%</strong> (1 Master)
+            {recentTraces.length === 0 ? (
+              <div style={{ fontSize: 12, ...mutedText, padding: '8px 0' }}>
+                Send a message in chat and every LoRA activation, weight, swap time, and RAG check will appear here live.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {recentTraces.slice(0, 15).map((tr, idx) => {
+                  const tid = tr.trace_id || String(idx)
+                  const expanded = expandedTraceId === tid
+                  const pulled = tr.adapters_pulled ?? []
+                  const isPureWeights = (tr.vault_audit?.passages_read ?? 0) === 0 && tr.rag_mode !== 'weights_plus_vault'
+                  const cleanQuery = (tr.query || '(prompt)').replace(/^\[(?:gateway|bench):[^\]]+\]\s*/, '')
+                  return (
+                    <div
+                      key={tid}
+                      onClick={() => setExpandedTraceId(expanded ? null : tid)}
+                      style={{
+                        ...rowSurface,
+                        cursor: 'pointer',
+                        borderColor: expanded ? 'rgba(77, 107, 254, 0.5)' : 'rgba(148, 163, 184, 0.15)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.35, flex: 1 }}>
+                          {cleanQuery.length > 120 ? `${cleanQuery.slice(0, 120)}…` : cleanQuery}
+                        </div>
+                        <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', whiteSpace: 'nowrap', ...mutedText }}>
+                          {tr.timestamp ? tr.timestamp.slice(11, 19) : ''}
+                        </span>
+                      </div>
+
+                      {/* Activated LoRA Pills */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                        {pulled.length === 0 ? (
+                          <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: 'rgba(148, 163, 184, 0.16)' }}>
+                            Base Model (0 LoRAs)
+                          </span>
+                        ) : (
+                          pulled.map((a, i) => (
+                            <span
+                              key={`${a.lobe_id}-${i}`}
+                              style={{
+                                padding: '2px 9px',
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                background: 'rgba(77, 107, 254, 0.18)',
+                                color: '#8EA4FF',
+                              }}
+                            >
+                              {a.lobe_id} @ {a.weight ?? 1.0}
+                            </span>
+                          ))
+                        )}
+
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            background: isPureWeights ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                            color: isPureWeights ? '#34D399' : '#FBBF24',
+                          }}
+                        >
+                          {isPureWeights ? '0% RAG · Weights Only' : `Vault: ${tr.vault_audit?.passages_read ?? 0} hits`}
+                        </span>
+
+                        <span style={{ fontSize: 11, ...mutedText }}>
+                          {modeLabel(tr.router?.execution_mode)}
+                          {tr.gpu_swap?.swap_ms != null ? ` · swap ${tr.gpu_swap.swap_ms} ms` : ''}
+                          {tr.generation?.tok_per_s ? ` · ${tr.generation.tok_per_s} tok/s` : ''}
+                        </span>
+                      </div>
+
+                      {expanded && (
+                        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(148, 163, 184, 0.14)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <div><strong>Routing:</strong> {tr.router?.mode_reason || modeLabel(tr.router?.execution_mode)} {tr.router?.route_ms != null ? `(${tr.router.route_ms} ms)` : ''}</div>
+                          <div><strong>Vault Audit:</strong> {tr.vault_audit?.status || (isPureWeights ? '0 passages read (pure weights)' : 'Vault read')}</div>
+                          {pulled.length > 0 && (
+                            <div>
+                              <strong>Adapters loaded:</strong>{' '}
+                              {pulled.map((a) => `${a.title || a.lobe_id} (${a.size_mb ?? '?'} MB ${a.format || ''})`).join(', ')}
+                            </div>
+                          )}
+                          {tr.generation?.tokens ? (
+                            <div><strong>Generation:</strong> {tr.generation.tokens} tokens in {tr.generation.elapsed_s ?? '?'}s ({tr.generation.tok_per_s ?? '?'} tok/s)</div>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
-            {academicBench && Object.entries(academicBench).map(([subj, rec]) => (
-              <div key={subj} style={{ padding: '6px 10px', borderRadius: 8, background: 'rgba(16,185,129,0.08)' }}>
-                <strong>College {subj.charAt(0).toUpperCase() + subj.slice(1)}:</strong>{' '}
-                {rec.before_base?.acc_pct ?? '…'}% → {rec.after_pure_cartridge?.acc_pct ?? '…'}% (lobe) → <strong>{rec.after_full_system?.acc_pct ?? '…'}%</strong> (full)
+          </div>
+
+          {/* Recent Tool Events (Route / Vault / Verify / Memorize) */}
+          <div style={card}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>
+              <AutoDetectRadarIcon size={15} />
+              Recent Tool Calls ({hub?.recentTools.length ?? 0})
+            </div>
+            {(hub?.recentTools ?? []).length === 0 ? (
+              <div style={{ fontSize: 12, ...mutedText }}>
+                Router checks, vault lookups, and quote verifications will appear here.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(hub?.recentTools ?? []).slice(0, 12).map((ev) => (
+                  <div
+                    key={`${ev.id}-${ev.tool}`}
+                    style={{
+                      ...rowSurface,
+                      padding: '8px 11px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                        <span style={{ color: '#8EA4FF', display: 'inline-flex' }}>
+                          <LivingMindToolIcon kind={ev.iconKind || ev.tool} size={14} />
+                        </span>
+                        <strong>{toolDisplayLabel(ev.tool)}</strong>
+                        <span style={{ ...mutedText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.summary}</span>
+                      </div>
+                      <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', whiteSpace: 'nowrap', ...mutedText }}>
+                        {ev.ms > 0 ? `${ev.ms} ms` : 'ok'}
+                      </span>
+                    </div>
+                    {ev.detail && (
+                      <div style={{ fontSize: 11, ...mutedText, paddingLeft: 21 }}>
+                        “{ev.detail}”
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ─── TAB 2: SUMMARIES (Clean High-Level Overview) ─── */}
+      {activeTab === 'summaries' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+            <div style={card}>
+              <div style={{ fontSize: 11, ...mutedText }}>Sealed LoRA Adapters</div>
+              <div style={{ fontSize: 22, fontWeight: 700, marginTop: 3 }}>
+                {hub?.sealedLobes ?? 0} <span style={{ fontSize: 12, fontWeight: 500, ...mutedText }}>/ {hub?.totalLobes ?? 0}</span>
+              </div>
+              <div style={{ fontSize: 11, ...mutedText }}>{hub?.totalLobeMb ?? 0} MB on SSD · {hub?.pinnedLobes ?? 0} pinned</div>
+            </div>
+            <div style={card}>
+              <div style={{ fontSize: 11, ...mutedText }}>Lossless Exact Vault</div>
+              <div style={{ fontSize: 22, fontWeight: 700, marginTop: 3 }}>{(hub?.totalVaultWords ?? 0).toLocaleString()}</div>
+              <div style={{ fontSize: 11, ...mutedText }}>{(hub?.totalVaultPassages ?? 0).toLocaleString()} passages indexed</div>
+            </div>
+            <div style={card}>
+              <div style={{ fontSize: 11, ...mutedText }}>Idle GPU Memory</div>
+              <div style={{ fontSize: 22, fontWeight: 700, marginTop: 3, color: '#34D399' }}>0.0 GB</div>
+              <div style={{ fontSize: 11, ...mutedText }}>Sleeping adapters use 0 RAM</div>
+            </div>
+            <div style={card}>
+              <div style={{ fontSize: 11, ...mutedText, marginBottom: 6 }}>Auto-Learn Controls</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Auto-Memorize</span>
+                <Switch
+                  label="Auto-Memorize"
+                  checked={hub?.autoMemorize !== false}
+                  onChange={(v) => void actions.setSettings(v, hub?.autoSleepStudy !== false)}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Auto-Sleep ({hub?.pendingSleepJobs ?? 0} queued)</span>
+                <Switch
+                  label="Auto-Sleep Study"
+                  checked={hub?.autoSleepStudy !== false}
+                  onChange={(v) => void actions.setSettings(hub?.autoMemorize !== false, v)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {(bibleBench || academicBench) && (
+            <div style={card}>
+              <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10 }}>Verified Closed-Book Mastery (0% RAG)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+                {bibleBench && (
+                  <div style={rowSurface}>
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>66-Book KJV Bible</div>
+                    <div style={{ fontSize: 13, marginTop: 4 }}>
+                      {bibleBench.before_pct}% → <strong style={{ color: '#34D399' }}>{bibleBench.after_shards_pct}%</strong> <span style={{ fontSize: 11, ...mutedText }}>(6 shards)</span>
+                    </div>
+                  </div>
+                )}
+                {academicBench && Object.entries(academicBench).map(([subj, rec]) => (
+                  <div key={subj} style={rowSurface}>
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>College {subj.charAt(0).toUpperCase() + subj.slice(1)}</div>
+                    <div style={{ fontSize: 13, marginTop: 4 }}>
+                      {rec.before_base?.acc_pct ?? '…'}% → <strong style={{ color: '#34D399' }}>{rec.after_pure_cartridge?.acc_pct ?? '…'}%</strong> <span style={{ fontSize: 11, ...mutedText }}>(LoRA only)</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── TAB 3: ADAPTERS (Clean Searchable List + Collapsible Tools) ─── */}
+      {activeTab === 'adapters' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Quick Action Bar */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" style={showMemorize ? primaryBtn : btn} onClick={() => setShowMemorize(!showMemorize)}>
+                <MemorizeSparkIcon size={14} />
+                {showMemorize ? 'Hide Memorize' : '+ Memorize Book / Note'}
+              </button>
+              <button type="button" style={showVaultSearch ? primaryBtn : btn} onClick={() => setShowVaultSearch(!showVaultSearch)}>
+                <VaultPinboardIcon size={14} />
+                {showVaultSearch ? 'Hide Vault Search' : 'Search Vault'}
+              </button>
+            </div>
+            <input
+              value={queryFilter}
+              onChange={(e) => setQueryFilter(e.target.value)}
+              placeholder="Search adapters..."
+              style={{ ...inputStyle, minWidth: 210 }}
+            />
+          </div>
+
+          {showMemorize && (
+            <div style={card}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Add Book or Note to Memory</div>
+              <form onSubmit={(e) => void handleMemorize(e, false)} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <input value={memTitle} onChange={(e) => setMemTitle(e.target.value)} placeholder="Title (e.g. Organic Chemistry Notes)" style={inputStyle} />
+                <input value={memPath} onChange={(e) => setMemPath(e.target.value)} placeholder="Optional local file path (.txt / .md / .pdf)" style={inputStyle} />
+                <textarea rows={3} value={memContent} onChange={(e) => setMemContent(e.target.value)} placeholder="Or paste notes / book text directly..." style={{ ...inputStyle, fontFamily: 'inherit' }} />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <select value={memDomain} onChange={(e) => setMemDomain(e.target.value)} style={inputStyle}>
+                    <option value="custom_memory">Auto-Learned &amp; Custom</option>
+                    <option value="knowledge_engineering">Books &amp; Bible</option>
+                    <option value="academic_college">College Academics</option>
+                    <option value="gaming_aaa">Gaming &amp; 3D AAA</option>
+                    <option value="critical_thinking">Critical Thinking</option>
+                  </select>
+                  <button type="submit" style={btn}>Save &amp; Queue</button>
+                  <button type="button" style={primaryBtn} onClick={(e) => void handleMemorize(e, true)}>Memorize &amp; Train Now</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {showVaultSearch && (
+            <div style={card}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Search Lossless Vault</div>
+              <form onSubmit={(e) => void handleVaultSearch(e)} style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                <input value={vaultQ} onChange={(e) => setVaultQ(e.target.value)} placeholder="Search exact quotes, verses, or formulas..." style={{ ...inputStyle, flex: 1 }} />
+                <button type="submit" style={primaryBtn}>Search</button>
+              </form>
+              {vaultMs !== null && <div style={{ fontSize: 11, ...mutedText, marginBottom: 6 }}>{vaultHits.length} hit(s) in {vaultMs} ms</div>}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+                {vaultHits.map((h, i) => (
+                  <div key={i} style={{ ...rowSurface, padding: '8px 10px', fontSize: 12 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 2 }}>{h.book_title} · {h.chapter_title}</div>
+                    <div style={mutedText}>{h.text.slice(0, 220)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Category Filter Pills */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {Object.entries(DOMAIN_LABELS).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setDomainFilter(k)}
+                style={{
+                  ...btn,
+                  fontSize: 11,
+                  padding: '4px 10px',
+                  ...(domainFilter === k ? { background: ACCENT, borderColor: ACCENT, color: '#FFFFFF' } : {}),
+                }}
+              >
+                {label.replace('Cartridges', 'Adapters')}
+              </button>
+            ))}
+          </div>
+
+          {/* Clean Adapter List */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {filteredLobes.length === 0 && (
+              <div style={{ fontSize: 12, ...mutedText, padding: '12px 0' }}>No adapters match this filter.</div>
+            )}
+            {filteredLobes.map((lobe: LivingMindLobeWire) => (
+              <div
+                key={lobe.lobe_id}
+                style={{
+                  ...rowSurface,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                  borderColor: lobe.pinned ? ACCENT : 'rgba(148, 163, 184, 0.16)',
+                  opacity: lobe.enabled ? 1 : 0.55,
+                }}
+              >
+                <div style={{ minWidth: 220, flex: 1 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                    {editingId === lobe.lobe_id ? (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault()
+                          await actions.updateLobe(lobe.lobe_id, { name: editName })
+                          setEditingId(null)
+                        }}
+                        style={{ display: 'inline-flex', gap: 4 }}
+                      >
+                        <input value={editName} onChange={(e) => setEditName(e.target.value)} style={{ ...inputStyle, padding: '2px 6px' }} />
+                        <button type="submit" style={{ ...primaryBtn, padding: '2px 8px', fontSize: 11 }}>Save</button>
+                        <button type="button" onClick={() => setEditingId(null)} style={{ ...btn, padding: '2px 6px', fontSize: 11 }}>Cancel</button>
+                      </form>
+                    ) : (
+                      <strong style={{ fontSize: 13 }}>{lobe.name}</strong>
+                    )}
+                    <span style={domainBadgeStyle(lobe.domain)}>{DOMAIN_LABELS[lobe.domain] ?? lobe.domain}</span>
+                    {lobe.pinned && <span style={{ ...domainBadgeStyle('knowledge_engineering'), background: ACCENT, color: '#FFF' }}>PINNED</span>}
+                    {!lobe.enabled && <span style={domainBadgeStyle('custom_memory')}>DISABLED</span>}
+                  </div>
+                  <div style={{ fontSize: 11, ...mutedText, marginTop: 3, fontFamily: 'ui-monospace, monospace' }}>
+                    {lobe.lobe_id} · {lobe.sealed ? `${lobe.size_mb} MB (r=${lobe.rank ?? '?'})` : 'Vault Only'}
+                    {lobe.word_count > 0 ? ` · ${lobe.word_count.toLocaleString()} words` : ''}
+                    {lobe.mastery_post !== null ? ` · Mastery: ${Math.round((lobe.mastery_pre ?? 0) * 100)}% → ${Math.round(lobe.mastery_post * 100)}%` : ''}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                  <button type="button" style={lobe.pinned ? primaryBtn : btn} onClick={() => void actions.updateLobe(lobe.lobe_id, { pinned: !lobe.pinned })}>
+                    {lobe.pinned ? 'Unpin' : 'Pin'}
+                  </button>
+                  <button type="button" style={btn} onClick={() => void actions.updateLobe(lobe.lobe_id, { enabled: !lobe.enabled })}>
+                    {lobe.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  <button type="button" style={btn} onClick={() => { setEditingId(lobe.lobe_id); setEditName(lobe.name) }}>
+                    Rename
+                  </button>
+                  <button type="button" style={{ ...btn, color: '#F87171', borderColor: 'rgba(248,113,113,0.32)' }} onClick={() => void actions.deleteLobe(lobe.lobe_id)}>
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         </div>
       )}
-
-      {/* Cartridge Manager */}
-      <div style={{ ...card, marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>Neural Cartridges (Lobes) — {filteredLobes.length} shown</div>
-          <input
-            value={queryFilter}
-            onChange={(e) => setQueryFilter(e.target.value)}
-            placeholder="Filter cartridges by name or ID..."
-            style={{
-              padding: '5px 10px',
-              borderRadius: 8,
-              border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))',
-              background: 'var(--dsw-alias-bg-page, #FFFFFF)',
-              color: 'inherit',
-              fontSize: 12,
-              minWidth: 220,
-            }}
-          />
-        </div>
-
-        {/* Branch Tabs */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-          {Object.entries(DOMAIN_LABELS).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setDomainFilter(k)}
-              style={{
-                ...btn,
-                fontSize: 11,
-                padding: '4px 9px',
-                ...(domainFilter === k ? { background: ACCENT, borderColor: ACCENT, color: '#FFFFFF' } : {}),
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {filteredLobes.length === 0 && (
-            <div style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748B)', padding: '12px 0' }}>
-              No cartridges match this filter yet.
-            </div>
-          )}
-          {filteredLobes.map((lobe: LivingMindLobeWire) => (
-            <div
-              key={lobe.lobe_id}
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                borderRadius: 10,
-                border: `1px solid ${lobe.pinned ? ACCENT : 'var(--dsw-alias-border-l2, rgba(15,17,21,0.1))'}`,
-                background: 'var(--dsw-alias-bg-page, #FFFFFF)',
-                opacity: lobe.enabled ? 1 : 0.55,
-              }}
-            >
-              <div style={{ minWidth: 220, flex: 1 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                  {editingId === lobe.lobe_id ? (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault()
-                        await actions.updateLobe(lobe.lobe_id, { name: editName })
-                        setEditingId(null)
-                      }}
-                      style={{ display: 'inline-flex', gap: 4 }}
-                    >
-                      <input
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        style={{ padding: '2px 6px', fontSize: 12, borderRadius: 6, border: '1px solid #94A3B8' }}
-                      />
-                      <button type="submit" style={{ ...primaryBtn, padding: '2px 8px', fontSize: 11 }}>Save</button>
-                      <button type="button" onClick={() => setEditingId(null)} style={{ ...btn, padding: '2px 6px', fontSize: 11 }}>Cancel</button>
-                    </form>
-                  ) : (
-                    <strong style={{ fontSize: 13 }}>{lobe.name}</strong>
-                  )}
-                  <span style={domainBadgeStyle(lobe.domain)}>{DOMAIN_LABELS[lobe.domain] ?? lobe.domain}</span>
-                  {lobe.pinned && <span style={{ ...domainBadgeStyle('knowledge_engineering'), background: ACCENT, color: '#FFF' }}>PINNED</span>}
-                  {!lobe.enabled && <span style={domainBadgeStyle('custom_memory')}>DISABLED</span>}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)', marginTop: 3, fontFamily: 'ui-monospace, monospace' }}>
-                  id: {lobe.lobe_id} · {lobe.sealed ? `${lobe.size_mb} MB (r=${lobe.rank ?? '?'})` : 'Vault Only'}
-                  {lobe.word_count > 0 ? ` · ${lobe.word_count.toLocaleString()} words` : ''}
-                  {lobe.mastery_post !== null ? ` · Mastery: ${Math.round((lobe.mastery_pre ?? 0) * 100)}% → ${Math.round(lobe.mastery_post * 100)}%` : ''}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                <button
-                  type="button"
-                  style={lobe.pinned ? primaryBtn : btn}
-                  onClick={() => void actions.updateLobe(lobe.lobe_id, { pinned: !lobe.pinned })}
-                >
-                  {lobe.pinned ? 'Unpin' : 'Pin'}
-                </button>
-                <button
-                  type="button"
-                  style={btn}
-                  onClick={() => void actions.updateLobe(lobe.lobe_id, { enabled: !lobe.enabled })}
-                >
-                  {lobe.enabled ? 'Disable' : 'Enable'}
-                </button>
-                <button
-                  type="button"
-                  style={btn}
-                  onClick={() => { setEditingId(lobe.lobe_id); setEditName(lobe.name) }}
-                >
-                  Rename
-                </button>
-                {lobe.word_count > 0 && (
-                  <button
-                    type="button"
-                    style={btn}
-                    onClick={async () => {
-                      setBusyMsg(`Queued Deep Study for ${lobe.name}...`)
-                      const err = await actions.studyLobe(lobe.lobe_id)
-                      setBusyMsg(err ? `Error: ${err}` : `Started Deep Study for ${lobe.name}.`)
-                    }}
-                  >
-                    Re-Study
-                  </button>
-                )}
-                <button
-                  type="button"
-                  style={{ ...btn, color: '#DC2626', borderColor: 'rgba(220,38,38,0.28)' }}
-                  onClick={() => void actions.deleteLobe(lobe.lobe_id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom 2-Column Row: Instant Memorizer + Live HippoRAG 2 Vault Search */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, marginBottom: 16 }}>
-        <div style={card}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 700, marginBottom: 8 }}>
-            <MemorizeSparkIcon size={16} />
-            Instant Book / Fact Memorizer
-          </div>
-          <form onSubmit={(e) => void handleMemorize(e, false)} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <input
-              value={memTitle}
-              onChange={(e) => setMemTitle(e.target.value)}
-              placeholder="Cartridge title (e.g. Organic Chemistry Notes)"
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))', background: 'var(--dsw-alias-bg-page, #FFF)', color: 'inherit', fontSize: 12 }}
-            />
-            <input
-              value={memPath}
-              onChange={(e) => setMemPath(e.target.value)}
-              placeholder="Optional local book file path (.txt / .md / .pdf)"
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))', background: 'var(--dsw-alias-bg-page, #FFF)', color: 'inherit', fontSize: 12 }}
-            />
-            <textarea
-              rows={3}
-              value={memContent}
-              onChange={(e) => setMemContent(e.target.value)}
-              placeholder="Or paste notes, rules, lore, or book text directly..."
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))', background: 'var(--dsw-alias-bg-page, #FFF)', color: 'inherit', fontSize: 12, fontFamily: 'inherit' }}
-            />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <select
-                value={memDomain}
-                onChange={(e) => setMemDomain(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))', background: 'var(--dsw-alias-bg-page, #FFF)', color: 'inherit', fontSize: 12 }}
-              >
-                <option value="custom_memory">Auto-Learned &amp; Custom</option>
-                <option value="knowledge_engineering">Books &amp; Bible</option>
-                <option value="academic_college">College Academics</option>
-                <option value="gaming_aaa">Gaming &amp; 3D AAA</option>
-                <option value="critical_thinking">Critical Thinking</option>
-              </select>
-              <button type="submit" style={btn}>Save &amp; Queue</button>
-              <button type="button" style={primaryBtn} onClick={(e) => void handleMemorize(e, true)}>Memorize &amp; Study Now</button>
-            </div>
-          </form>
-        </div>
-
-        <div style={card}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 700, marginBottom: 8 }}>
-            <VaultPinboardIcon size={16} />
-            Live HippoRAG 2 Lossless Vault Search
-          </div>
-          <form onSubmit={(e) => void handleVaultSearch(e)} style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-            <input
-              value={vaultQ}
-              onChange={(e) => setVaultQ(e.target.value)}
-              placeholder="Search exact Bible verses, OpenStax formulas, or notes..."
-              style={{ flex: 1, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.16))', background: 'var(--dsw-alias-bg-page, #FFF)', color: 'inherit', fontSize: 12 }}
-            />
-            <button type="submit" style={primaryBtn}>Search</button>
-          </form>
-          {vaultMs !== null && (
-            <div style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748B)', marginBottom: 6 }}>
-              {vaultHits.length} exact hit(s) in {vaultMs} ms
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
-            {vaultHits.map((h, i) => (
-              <div key={i} style={{ padding: '7px 9px', borderRadius: 8, background: 'var(--dsw-alias-bg-page, #FFF)', border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.08))', fontSize: 11 }}>
-                <div style={{ fontWeight: 600, marginBottom: 2 }}>{h.book_title} · {h.chapter_title}</div>
-                <div style={{ color: 'var(--dsw-alias-label-secondary, #475569)' }}>{h.text.slice(0, 220)}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Live Tool Activity Feed (with Unique Custom SVG Icons!) */}
-      <div style={card}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 700, marginBottom: 10 }}>
-          <AutoDetectRadarIcon size={16} />
-          Live Tool &amp; Auto-Learn Activity ({hub?.recentTools.length ?? 0})
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {(hub?.recentTools ?? []).length === 0 && (
-            <div style={{ fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748B)' }}>
-              Tool calls (`lm_route_lobes`, `lm_vault_search`, `lm_verify_quotes`, `lm_memorize`, `lm_manage_lobes`, `lm_run_sleep_study`) and auto-memorize receipts will appear here live.
-            </div>
-          )}
-          {(hub?.recentTools ?? []).map((ev) => (
-            <div
-              key={`${ev.id}-${ev.tool}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '7px 10px',
-                borderRadius: 8,
-                background: 'var(--dsw-alias-bg-page, #FFF)',
-                border: '1px solid var(--dsw-alias-border-l2, rgba(15,17,21,0.08))',
-                fontSize: 12,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <span style={{ color: ACCENT, display: 'inline-flex' }}>
-                  <LivingMindToolIcon kind={ev.iconKind || ev.tool} size={15} />
-                </span>
-                <strong>{toolDisplayLabel(ev.tool)}</strong>
-                <span style={{ color: 'var(--dsw-alias-label-secondary, #475569)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.summary}</span>
-              </div>
-              <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', color: 'var(--dsw-alias-label-secondary, #64748B)', whiteSpace: 'nowrap' }}>
-                {ev.ms > 0 ? `${ev.ms} ms` : 'ok'}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }
