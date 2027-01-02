@@ -424,8 +424,8 @@ def derive_title_cues(title: str, book_id: str = "") -> tuple[str, ...]:
 def _is_factual_lobe(bid: str, metadata: Optional[dict[str, Any]] = None) -> bool:
     meta = metadata or {}
     lc = str(meta.get("lobe_class") or "").strip().lower()
-    if lc in FACTUAL_BOOK_CLASSES:
-        return True
+    if lc:
+        return lc in FACTUAL_BOOK_CLASSES
     if str(meta.get("domain") or "").strip().lower() == "book":
         return True
     return bid.lower().startswith(FACTUAL_BOOK_PREFIXES)
@@ -663,7 +663,7 @@ class GuardedLobeRouter:
             )
 
         lobe_meta_map: dict[str, dict[str, Any]] = {
-            bid: self._resolve_lobe_metadata(bid, info) for bid, info in trained.items()
+            bid: dict(self._resolve_lobe_metadata(bid, info)) for bid, info in trained.items()
         }
 
         q_route_text = _strip_code_noise_for_routing(query)
@@ -730,7 +730,7 @@ class GuardedLobeRouter:
                 if dbid in lobe_meta_map and dom_low:
                     if not lobe_meta_map[dbid].get("domain"):
                         lobe_meta_map[dbid]["domain"] = dom_low
-                    if dom_low == "book":
+                    if dom_low == "book" and not lobe_meta_map[dbid].get("lobe_class"):
                         lobe_meta_map[dbid]["lobe_class"] = "factual_book"
 
             # 1. IDF-Weighted Title Match (ignores generic words like "college"/"cartridge")
