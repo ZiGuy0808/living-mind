@@ -132,6 +132,24 @@ An optional native **DeepSeek Harness** plugin (live LoRA Hub sidebar, passive a
 >
 > **Key takeaway:** Uncapped Qwen 4 35B is *already* `87.5%` on MMLU-Pro Bio/Econ/Phys/Chem. The legacy tables below reflect **tight `240`-token thinking-budget performance** (where concise LoRAs avoided truncation), **not** new textbook knowledge added over uncapped Base. Moving forward, our Mastery Gate evaluates uncapped, `academic_chemistry` is flagged as regressed when uncapped, and our focus shifts to **thinking-efficiency compression** (like `economics_star`: `2.54×` faster, `+5.0 pts`), **genuinely unseen long books**, and **custom tool/workflow adapters**.
 
+### Wave 4 Verified Uncapped Hardware Proofs (Qwen 4 35B-A3B · Apple M1 Max · `0%` RAG)
+
+1. **Zero-Bloat Agent Harness Distillation (`18,000` tokens → `316` tokens + `3.44 MB` INT8 LoRA, `4-gram == 0` overlap):** ([`results/harness_distill_v2_4way_qwen4.json`](results/harness_distill_v2_4way_qwen4.json))
+   | Mode (30 hardened tasks, native Qwen 4 XML parser) | Avg Prompt | Avg Prefill | Avg Total | Tool Sel | Abstention (FPR) | Behavioral | **Overall** |
+   | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+   | **A. `bloated_base`** (Base + full 18K prompt) | 17,995 toks | 36.05s | 38.88s | 5/10 | 8/8 (`0%`) | 5/6 | **24/30 (80.0%)** |
+   | **B. `stripped_base`** (Base + 316-tok prompt) | 316 toks | 0.83s | 3.84s | 2/10 | 8/8 (`0%`) | 3/6 | **19/30 (63.3%)** |
+   | **C. `distilled_lora`** (**`3.44 MB` INT8 LoRA** + 316-tok prompt) | **316 toks (-98.2%)** | **0.83s (43.4×)** | **2.74s (14.2×)** | **7/10** | **8/8 (`0%`)** | **6/6** | **26/30 (86.7%)** |
+   | **D. `bloated_lora`** (`3.44 MB` LoRA + 18K prompt) | 17,995 toks | 36.06s | 37.51s | **8/10** | **8/8 (`0%`)** | **6/6** | **27/30 (90.0%)** |
+
+   - **5-Side Reliability Stress Test** ([`results/harness_reliability_stress_qwen4.json`](results/harness_reliability_stress_qwen4.json)): OOD brand-new dynamic tools **`6/6 (100%)`** (parity with Base), Multi-Turn tool chains **`3/4 (75%)`** (no infinite looping), Adversarial injections **`3/4 (75%)`** (parity with Base), General MMLU-Pro Physics/Bio retention *while loaded* **`9/12` vs `11/12` Base** — proving why `~9 ms` hot-swapping out of the harness LoRA for deep STEM reasoning beats permanent fusion.
+2. **55,154-Word Completely Unseen Book Closed-Book Recall (`0%` RAG, `60` unseen Qs: `20` forward / `20` reverse / `20` multi-hop):** ([`results/veridian_50k_proof_4ep_qwen4.json`](results/veridian_50k_proof_4ep_qwen4.json))
+   - **Frozen Base:** **`0/60 (0.0%)`** (`0/20` forward, `0/20` reverse, `0/20` multi-hop).
+   - **1 Epoch (`320` steps, `end_loss = 0.87`, `5.03 MB` INT8 `r=24`):** **`9/60 (15.0%)`** (`2/20` forward, `4/20` reverse, `3/20` multi-hop).
+   - **4 Epochs (`1280` steps, `end_loss = 0.63`, `5.03 MB` INT8 `r=24`):** **`18/60 (30.0%)`** — **`8/20 (40.0%)` forward = `8/20 (40.0%)` reverse** (zero reversal-curse gap!), `2/20 (10.0%)` cross-chapter multi-hop (honest limit: single-chapter study deck had `0` multi-hop bridge cards and `end_loss` just crossed `ln 2 = 0.693`).
+3. **Qwen 4 Hybrid Cache & Prefix-Checkpointing Proof:** ([`results/qwen4_hybrid_cache_probe.json`](results/qwen4_hybrid_cache_probe.json))
+   - Verified Qwen 4 35B-A3B uses **`30` `ArraysCache` + `10` `CacheList` = `40` layers** (`is_trimmable() == False`) and `save_prompt_cache` / `load_prompt_cache` round-trips with **`max_abs_logit_diff = 0.0`**, **`cosine_similarity = 1.0`**. Implemented frozen static-prefix deep-copy checkpointing in `living_mind/openai_gateway.py` + Metal GPU-clear & swap/disk circuit breakers in `living_mind/gpu_lease.py`.
+
 All legacy tables below were measured locally on one **Apple M1 Max (64 GB)** running **Qwen 4 35B-A3B (4-bit MLX)** with **`0` cloud calls at inference**, **`0%` RAG**, **`0` tools**, and strict **13-gram deduplication** against untouched held-out exams (under the legacy `240`-token thinking cap noted above).
 
 ### 1. Wave 4 STaR Self-Play + Rationalized ORPO (`5 × 3.44 MB` INT8 · `175` Untouched `MMLU-Pro` Qs)
