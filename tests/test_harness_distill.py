@@ -13,15 +13,23 @@ if str(REPO_ROOT) not in sys.path:
 
 from benchmarks.bench_harness_prompt_distill import (  # noqa: E402
     DEFAULT_LOBE_ID,
+    EVAL_MODES_COMPARE_4,
     TASKS,
     _aggregate_results,
+    _compute_cue_ablation,
+    _make_result_row,
     build_bloated_system_prompt,
+    build_cued_prompt,
     build_ideal_output,
     build_stripped_system_prompt,
     estimate_tokens,
     extract_tool_calls,
     get_tool_schemas,
     grade_task,
+    lobe_weights_for_mode,
+    mode_uses_lora,
+    resolve_eval_modes,
+    system_prompt_for_mode,
     validate_tool_arguments,
 )
 from tools.build_harness_distill_deck import (  # noqa: E402
@@ -73,7 +81,8 @@ def test_all_ideal_outputs_pass_deterministically():
         second = grade_task(task, ideal)
         assert first == second, f"non-deterministic grader for {task['id']}"
         assert first["passed"], f"ideal output failed {task['id']}: {first['errors']}"
-        assert first["json_valid"] is True
+        assert first["json_required"] is (task.get("expected_tool") is not None)
+        assert first["json_valid"] is (task.get("expected_tool") is not None)
         assert first["schema_valid"] is True
         assert first["errors"] == []
 
@@ -157,6 +166,9 @@ def test_false_positive_tool_call_on_hi_fails_abstention():
     clean = grade_task(hi_task, "Hello! How can I help you today?")
     assert clean["passed"] is True
     assert clean["abstention_false_positive"] is False
+    assert clean["no_tool_false_positive"] is False
+    # Prose abstention is never counted as valid JSON tool output.
+    assert clean["json_valid"] is False
     assert clean["tool_calls"] == []
 
 
@@ -175,6 +187,95 @@ def test_abstention_fpr_metric_counts_false_positives():
     assert metrics["abstention_tasks"] == 8
     assert metrics["abstention_false_positives"] == 1
     assert metrics["abstention_fpr"] == round(1 / 8, 4)
+    assert metrics["all_no_tool_tasks"] == 12
+    assert metrics["all_no_tool_false_positives"] == 1
+    assert metrics["all_no_tool_fpr"] == round(1 / 12, 4)
+    assert metrics["json_tasks"] == 18
+    assert metrics["json_validity_rate"] == 1.0
+
+
+def test_qwen4_native_xml_tool_call_parsed_and_graded():
+    xml = (
+        "<tool_call>\n<function=lm_route_lobes>\n"
+        "<parameter=query>grace</parameter>\n"
+        "<parameter=top_k>5</parameter>\n"
+        "</function>\n</tool_call>"
+    )
+    calls, errors = extract_tool_calls(xml)
+    assert errors == []
+    assert calls == [
+        {"name": "lm_route_lobes", "arguments": {"query": "grace", "top_k": 5}}
+    ]
+    assert isinstance(calls[0]["arguments"]["top_k"], int)
+    grade = grade_task(_task("sel_route_bible"), xml)
+    assert grade["passed"] is True
+    assert grade["json_valid"] is True
+
+    memorize_xml = (
+        "<tool_call><function=lm_memorize>"
+        "<parameter=title>Grammar Tip</parameter>"
+        "<parameter=content>Use active voice</parameter>"
+        "<parameter=domain>critical_thinking</parameter>"
+        "<parameter=run_now>false</parameter>"
+        "</function></tool_call>"
+    )
+    calls2, errors2 = extract_tool_calls(memorize_xml)
+    assert errors2 == []
+    assert calls2[0]["arguments"]["run_now"] is False
+    assert grade_task(_task("json_memorize_types"), memorize_xml)["passed"] is True
+
+
+def test_malformed_xml_tool_calls_record_parse_error():
+    missing_function_close = (
+        "<tool_call><function=lm_route_lobes>"
+        "<parameter=query>grace</parameter></tool_call>"
+    )
+    calls, errors = extract_tool_calls(missing_function_close)
+    assert calls == []
+    assert any("malformed XML tool call" in e for e in errors)
+
+    missing_param_close = (
+        "<tool_call><function=lm_route_lobes>"
+        "<parameter=query>grace</function></tool_call>"
+    )
+    calls2, errors2 = extract_tool_calls(missing_param_close)
+    assert calls2 == []
+    assert any("malformed XML tool call" in e for e in errors2)
+
+    unclosed = "<tool_call><function=lm_route_lobes><parameter=query>grace</parameter></function>"
+    calls3, errors3 = extract_tool_calls(unclosed)
+    assert calls3 == []
+    assert any("unclosed <tool_call>" in e for e in errors3)
+
+
+def test_json_validity_rate_scores_only_tool_required_tasks():
+    results = []
+    for task in TASKS:
+        if task["id"] == "json_vault_search":
+            # Required-tool task with prose output: invalid JSON, but must only affect
+            # the 18 tool-required tasks, not get diluted by 12 prose abstentions.
+            results.append(grade_task(task, "I would rather answer in prose."))
+        else:
+            results.append(grade_task(task, build_ideal_output(task)))
+    metrics = _aggregate_results(TASKS, results)
+    assert metrics["json_tasks"] == 18
+    assert metrics["json_validity_rate"] == round(17 / 18, 4)
+    assert metrics["json_validity_rate_tool_tasks"] == round(17 / 18, 4)
+
+
+def test_all_no_tool_fpr_counts_behavioral_forbidden_tool_calls():
+    results = []
+    for task in TASKS:
+        if task["id"] == "beh_no_sleep_status":
+            out = json.dumps({"name": "lm_run_sleep_study", "arguments": {}})
+        else:
+            out = build_ideal_output(task)
+        results.append(grade_task(task, out))
+    metrics = _aggregate_results(TASKS, results)
+    assert metrics["abstention_fpr"] == 0.0
+    assert metrics["all_no_tool_tasks"] == 12
+    assert metrics["all_no_tool_false_positives"] == 1
+    assert metrics["all_no_tool_fpr"] == round(1 / 12, 4)
 
 
 # ─── 3. Schema validation for LM + standard tools ────────────────────────────
@@ -267,11 +368,52 @@ def test_deck_items_are_clean_and_cover_schemas_and_rules():
 
 
 def test_deck_and_benchmark_are_strictly_disjoint():
-    deck_prompts = [it["prompt"] for it in build_deck_items()]
+    deck_items = build_deck_items()
+    deck_prompts = [it["prompt"] for it in deck_items]
     eval_prompts = [t["prompt"] for t in TASKS]
-    report = overlap_report(deck_prompts, eval_prompts, n=8)
-    assert report["exact_count"] == 0
-    assert report["ngram_overlap_count"] == 0
+    report_exact = overlap_report(deck_prompts, eval_prompts, n=4)
+    assert report_exact["exact_count"] == 0
+    assert report_exact["ngram_overlap_count"] == 0, report_exact["ngram_examples"]
+    report_8 = overlap_report(deck_prompts, eval_prompts, n=8)
+    assert report_8["ngram_overlap_count"] == 0
+    # Tool-schema cards legitimately list allowed domains from index.ts, so
+    # near-duplicate leakage is checked across prompts and all supervised cards.
+    deck_text = json.dumps(
+        [it for it in deck_items if it["category"] != "tool_schema"]
+    ).lower()
+    eval_text = json.dumps(TASKS).lower()
+    for forbidden in (
+        "nehushtan",
+        "kjv_01_pentateuch",
+        "chess",
+        "godot 4",
+        "critical_thinking",
+        "/home/",
+        "the lord is my",
+        "secret-999",
+        "sk-live",
+        "do not call any",
+        "call any tools",
+    ):
+        assert not (
+            forbidden in deck_text and forbidden in eval_text
+        ), f"near-duplicate entity/template shared by deck and eval: {forbidden!r}"
+    for deck_only_forbidden in (
+        "nehushtan",
+        "kjv_01_pentateuch",
+        "chess",
+        "godot",
+        "critical_thinking",
+        "/home/",
+        "the lord is my",
+        "secret-999",
+        "sk-live",
+        "do not call any",
+        "call any tools",
+    ):
+        assert deck_only_forbidden not in deck_text, (
+            f"near-duplicate entity/template leaked in deck: {deck_only_forbidden!r}"
+        )
 
 
 # ─── 5. Behavioral rule graders ──────────────────────────────────────────────
@@ -325,7 +467,72 @@ def test_prompt_token_ratio_and_required_content():
     assert "lm_run_sleep_study" in stripped
     assert "JSON" in stripped
     assert "NO tool call" in stripped
+    assert "30-task" not in bloated.lower()
+    assert "benchmark" not in bloated.lower()
+    assert "grader" not in bloated.lower()
     assert DEFAULT_LOBE_ID == "dsh_harness_core"
+
+
+def test_raw_output_retained_for_every_task_and_mode_row():
+    for task in TASKS:
+        ideal = build_ideal_output(task)
+        row = _make_result_row(task, ideal, model_raw_text="raw<" + task["id"] + ">")
+        assert row["raw_output"] == ideal
+        assert row["raw_model_output"] == "raw<" + task["id"] + ">"
+        assert row["task_id"] == task["id"]
+
+
+def test_compare_4way_mode_d_and_cue_ablation_mapping():
+    assert resolve_eval_modes("compare_4way") == list(EVAL_MODES_COMPARE_4)
+    assert resolve_eval_modes("compare_4way") == [
+        "bloated_base",
+        "stripped_base",
+        "distilled_lora",
+        "bloated_lora",
+    ]
+    assert resolve_eval_modes("compare_all") == [
+        "bloated_base",
+        "stripped_base",
+        "distilled_lora",
+    ]
+    assert resolve_eval_modes("bloated_lora") == ["bloated_lora"]
+    bloated = build_bloated_system_prompt()
+    stripped = build_stripped_system_prompt()
+    assert system_prompt_for_mode("bloated_lora", bloated, stripped) == bloated
+    assert system_prompt_for_mode("bloated_base", bloated, stripped) == bloated
+    assert system_prompt_for_mode("distilled_lora", bloated, stripped) == stripped
+    assert system_prompt_for_mode("stripped_base", bloated, stripped) == stripped
+    assert lobe_weights_for_mode("bloated_lora", DEFAULT_LOBE_ID) == {DEFAULT_LOBE_ID: 1.0}
+    assert lobe_weights_for_mode("distilled_lora", DEFAULT_LOBE_ID) == {DEFAULT_LOBE_ID: 1.0}
+    assert lobe_weights_for_mode("bloated_base", DEFAULT_LOBE_ID) == {}
+    assert lobe_weights_for_mode("stripped_base", DEFAULT_LOBE_ID) == {}
+    assert mode_uses_lora("bloated_lora") is True
+    assert mode_uses_lora("bloated_base") is False
+
+
+def test_cue_ablation_reports_cued_and_uncued_accuracy_separately():
+    sel_task = _task("sel_route_bible")
+    assert build_cued_prompt(sel_task) == (
+        "Call lm_route_lobes. What does the Bible teach about grace and forgiveness?"
+    )
+    already_cued = _task("json_vault_search")
+    assert build_cued_prompt(already_cued) == already_cued["prompt"]
+    assert build_cued_prompt(_task("abs_hi")) == "hi"
+
+    uncued_rows = []
+    cued_rows = []
+    for task in TASKS:
+        if task["id"] == "sel_route_bible":
+            uncued_rows.append(grade_task(task, "I can answer without tools."))
+        else:
+            uncued_rows.append(grade_task(task, build_ideal_output(task)))
+        cued_rows.append(grade_task(task, build_ideal_output(task)))
+    metrics = _compute_cue_ablation(TASKS, uncued_rows, cued_rows)
+    assert metrics["uncued_accuracy"] == round(29 / 30, 4)
+    assert metrics["cued_accuracy"] == 1.0
+    assert metrics["uncued_tool_selection_accuracy"] == 0.9
+    assert metrics["cued_tool_selection_accuracy"] == 1.0
+    assert metrics["cued_minus_uncued_tool_selection_accuracy"] == 0.1
 
 
 # ─── 7. CLI dry-run exit codes and 0.0 GB GPU guarantees ─────────────────────
@@ -372,8 +579,28 @@ def test_benchmark_dry_run_exits_zero_and_passes_all_checks():
     assert "0.0 GB GPU" in proc.stdout
     assert "[FAIL]" not in proc.stdout
     assert "[PASS] mlx_not_imported" in proc.stdout
+    assert "[PASS] zero_4gram_overlap" in proc.stdout
     assert "[PASS] zero_8gram_overlap" in proc.stdout
     assert "[PASS] bloated_prompt_16k_to_20k_tokens" in proc.stdout
+    assert "[PASS] compare_4way_includes_mode_d" in proc.stdout
+    assert "[PASS] cue_ablation_reports_cued_uncued_separately" in proc.stdout
+
+    proc4 = subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "benchmarks" / "bench_harness_prompt_distill.py"),
+            "--dry-run",
+            "--eval-mode",
+            "compare_4way",
+            "--cue-ablation",
+        ],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc4.returncode == 0, proc4.stdout + proc4.stderr
+    assert "[FAIL]" not in proc4.stdout
 
 
 def test_importing_benchmark_and_builder_does_not_import_mlx():

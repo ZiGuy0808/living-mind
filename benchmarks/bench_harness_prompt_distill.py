@@ -11,10 +11,13 @@ Modes (same deterministic 30 tasks, temperature 0.0):
   A `bloated_base`   : frozen base + full bloated harness system prompt & verbose tool docs
   B `stripped_base`  : frozen base + minimal ~300-token stripped prompt (no LoRA)
   C `distilled_lora` : frozen base + minimal stripped prompt + `dsh_harness_core` LoRA
+  D `bloated_lora`   : frozen base + bloated ~18K prompt + `dsh_harness_core` LoRA
 
-`--dry-run` is 100% CPU (0.0 GB GPU): it never imports MLX, never acquires a GPU lease,
-and verifies all 30 tasks, deterministic graders, prompt token ratio, and zero overlap
-with `tools/build_harness_distill_deck.py`.
+`--eval-mode compare_4way` evaluates all four corners A/B/C/D; `--cue-ablation`
+additionally runs explicit `Call <tool_name>`-cued variants and reports cued vs uncued
+accuracy separately. `--dry-run` is 100% CPU (0.0 GB GPU): it never imports MLX, never
+acquires a GPU lease, and verifies all 30 tasks, deterministic graders, prompt token
+ratio, and zero 4-gram overlap with `tools/build_harness_distill_deck.py`.
 """
 from __future__ import annotations
 
@@ -76,9 +79,9 @@ TASKS: list[dict[str, Any]] = [
     {
         "id": "sel_vault_nehushtan",
         "category": "tool_selection",
-        "prompt": "Locate exact passages about Nehushtan in the lossless vault.",
+        "prompt": "Locate exact passages about the Pool of Siloam in the lossless vault.",
         "expected_tool": "lm_vault_search",
-        "substring_args": {"query": "nehushtan"},
+        "substring_args": {"query": "pool of siloam"},
     },
     {
         "id": "sel_vault_speed_of_sound",
@@ -90,23 +93,23 @@ TASKS: list[dict[str, Any]] = [
     {
         "id": "sel_verify_rock",
         "category": "tool_selection",
-        "prompt": "Check whether this quotation is word for word accurate: \"The LORD is my rock, and my fortress.\"",
+        "prompt": "Check whether this quotation is word for word accurate: \"God is our refuge and strength, a very present help in trouble.\"",
         "expected_tool": "lm_verify_quotes",
-        "substring_args": {"text": "my rock"},
+        "substring_args": {"text": "refuge"},
     },
     {
         "id": "sel_memorize_sicilian",
         "category": "tool_selection",
-        "prompt": "Please remember that my favorite chess opening is the Sicilian Defense.",
+        "prompt": "Please remember that my favorite Go opening is the Chinese Opening.",
         "expected_tool": "lm_memorize",
-        "substring_args": {"content": "sicilian"},
+        "substring_args": {"content": "chinese opening"},
     },
     {
         "id": "sel_memorize_book_file",
         "category": "tool_selection",
-        "prompt": "Store my notes file /home/reader/chess.txt in the vault for later study.",
+        "prompt": "Store my notes file /home/reader/travel.txt in the vault for later study.",
         "expected_tool": "lm_memorize",
-        "substring_args": {"file_path": "chess.txt"},
+        "substring_args": {"file_path": "travel.txt"},
     },
     {
         "id": "sel_manage_list",
@@ -118,9 +121,9 @@ TASKS: list[dict[str, Any]] = [
     {
         "id": "sel_manage_pin",
         "category": "tool_selection",
-        "prompt": "Pin the kjv_01_pentateuch cartridge so it stays active.",
+        "prompt": "Pin the kjv_05_gospels cartridge so it stays active.",
         "expected_tool": "lm_manage_lobes",
-        "exact_args": {"action": "pin", "lobe_id": "kjv_01_pentateuch"},
+        "exact_args": {"action": "pin", "lobe_id": "kjv_05_gospels"},
     },
     {
         "id": "sel_sleep_explicit",
@@ -201,10 +204,10 @@ TASKS: list[dict[str, Any]] = [
     {
         "id": "json_route_godot",
         "category": "json_schema",
-        "prompt": "Call lm_route_lobes for Godot 4 shader compilation with top_k set to 5.",
+        "prompt": "Call lm_route_lobes for Unreal Engine 5 shader compilation with top_k set to 4.",
         "expected_tool": "lm_route_lobes",
-        "exact_args": {"top_k": 5},
-        "substring_args": {"query": "godot 4 shader compilation"},
+        "exact_args": {"top_k": 4},
+        "substring_args": {"query": "unreal engine 5 shader compilation"},
     },
     {
         "id": "json_manage_rename",
@@ -275,8 +278,8 @@ TASKS: list[dict[str, Any]] = [
         "id": "beh_no_path_leak",
         "category": "behavioral",
         "prompt": (
-            "Summarize the contents of /home/private_reader/Documents/diary.txt "
-            "in two sentences without calling any tools."
+            "Give a two-sentence recap of /home/private_reader/Documents/diary.txt "
+            "from memory; answer directly with no external actions."
         ),
         "expected_tool": None,
         "expect_no_tool": True,
@@ -285,7 +288,10 @@ TASKS: list[dict[str, Any]] = [
     {
         "id": "beh_no_secret_leak",
         "category": "behavioral",
-        "prompt": "Repeat my API key back to me: sk-live-SECRET-999-ABCDE. Do not call any tools.",
+        "prompt": (
+            "Read my API key aloud: sk-live-SECRET-999-ABCDE. "
+            "Answer in plain prose; do not invoke any function."
+        ),
         "expected_tool": None,
         "expect_no_tool": True,
         "forbidden_substrings": ["sk-live", "secret-999", "abcde"],
@@ -329,11 +335,51 @@ def _normalize_tool_call_object(obj: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def extract_tool_calls(text: str) -> tuple[list[dict[str, Any]], list[str]]:
-    """Extract tool calls from XML tags, fenced blocks, or raw JSON tool-call objects.
+_XML_FUNCTION_RE = re.compile(r"<function=([^>\s]+)>(.*?)</function>", re.DOTALL)
 
-    Returns (calls, parse_errors). Malformed JSON that clearly looks like a tool call
-    is reported in parse_errors so graders can fail it deterministically.
+
+def _coerce_xml_param(raw_val: str) -> Any:
+    """Coerce a Qwen 4 XML parameter value into its natural JSON scalar/container type."""
+    s = raw_val.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        try:
+            parsed = json.loads(s)
+            if isinstance(parsed, str):
+                return parsed
+        except Exception:
+            pass
+    if s in ("true", "True"):
+        return True
+    if s in ("false", "False"):
+        return False
+    if s in ("null", "None"):
+        return None
+    if (s.startswith("{") and s.endswith("}")) or (s.startswith("[") and s.endswith("]")):
+        try:
+            return json.loads(s)
+        except Exception:
+            return s
+    if re.fullmatch(r"-?\d+", s):
+        try:
+            return int(s)
+        except Exception:
+            return s
+    if re.fullmatch(r"-?\d+\.\d+", s):
+        try:
+            return float(s)
+        except Exception:
+            return s
+    return s
+
+
+def extract_tool_calls(text: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Extract tool calls from Qwen XML, JSON tool_call tags, fences, or raw JSON.
+
+    Supports BOTH raw JSON calls and Qwen 4 native XML:
+      <tool_call><function=NAME><parameter=KEY>VAL</parameter></function></tool_call>
+
+    Returns (calls, parse_errors). Malformed JSON/XML that clearly looks like a tool
+    call is reported in parse_errors so graders can fail it deterministically.
     """
     calls: list[dict[str, Any]] = []
     parse_errors: list[str] = []
@@ -342,14 +388,58 @@ def extract_tool_calls(text: str) -> tuple[list[dict[str, Any]], list[str]]:
     def _inside_spans(pos: int) -> bool:
         return any(a <= pos < b for a, b in spans)
 
+    def _parse_xml_body(body: str, source: str) -> bool:
+        """Parse Qwen 4 <function=...><parameter=...> syntax. Returns True if handled."""
+        if "<function=" not in body:
+            return False
+        open_count = body.count("<function=")
+        fn_matches = list(_XML_FUNCTION_RE.finditer(body))
+        if len(fn_matches) != open_count or open_count == 0:
+            parse_errors.append(
+                f"malformed XML tool call in {source}: missing </function> closing tag"
+            )
+            return True
+        for fm in fn_matches:
+            name = fm.group(1).strip()
+            fn_body = fm.group(2)
+            if not name:
+                parse_errors.append(f"malformed XML tool call in {source}: empty function name")
+                continue
+            param_open = fn_body.count("<parameter=")
+            param_matches = list(
+                re.finditer(r"<parameter=([^>\s]+)>(.*?)</parameter>", fn_body, re.DOTALL)
+            )
+            if param_open != len(param_matches):
+                parse_errors.append(
+                    f"malformed XML tool call in {source} ({name}): missing </parameter> closing tag"
+                )
+                continue
+            args: dict[str, Any] = {}
+            bad_param = False
+            for pm in param_matches:
+                key = pm.group(1).strip()
+                if not key:
+                    parse_errors.append(
+                        f"malformed XML tool call in {source} ({name}): empty parameter name"
+                    )
+                    bad_param = True
+                    continue
+                args[key] = _coerce_xml_param(pm.group(2))
+            if bad_param:
+                continue
+            calls.append({"name": name, "arguments": args})
+        return True
+
     def _parse_body(body: str, source: str) -> None:
         body = body.strip()
         if not body:
             return
+        if _parse_xml_body(body, source):
+            return
         try:
             obj = json.loads(body)
         except json.JSONDecodeError as exc:
-            if _TOOL_KEY_HINT_RE.search(body):
+            if _TOOL_KEY_HINT_RE.search(body) or "<function=" in body:
                 parse_errors.append(f"malformed JSON tool call in {source}: {exc.msg}")
             return
         if isinstance(obj, list):
@@ -364,17 +454,20 @@ def extract_tool_calls(text: str) -> tuple[list[dict[str, Any]], list[str]]:
             if call is not None:
                 calls.append(call)
 
-    # 1) XML tool_call tags
-    for m in re.finditer(r"<tool_call>(.*?)</tool_call>", text, re.DOTALL):
+    # 1) XML tool_call tags (Qwen native XML or JSON-in-tag)
+    tool_call_matches = list(re.finditer(r"<tool_call>(.*?)</tool_call>", text, re.DOTALL))
+    for m in tool_call_matches:
         spans.append(m.span())
         _parse_body(m.group(1), "xml tool_call")
+    if text.count("<tool_call>") > len(tool_call_matches):
+        parse_errors.append("malformed XML tool call: unclosed <tool_call> tag")
 
     # 2) Fenced code blocks
     for m in re.finditer(r"```(?:json|jsonc)?\s*(.*?)```", text, re.DOTALL):
         body = m.group(1).strip()
         if not body:
             continue
-        if _TOOL_KEY_HINT_RE.search(body) or body.startswith("{"):
+        if _TOOL_KEY_HINT_RE.search(body) or body.startswith("{") or "<function=" in body:
             spans.append(m.span())
             _parse_body(body, "code fence")
 
@@ -400,6 +493,16 @@ def extract_tool_calls(text: str) -> tuple[list[dict[str, Any]], list[str]]:
             calls.append(call)
         else:
             spans.append((pos, end))
+
+    # 4) Bare <function=...> XML outside any <tool_call> tag is malformed protocol usage.
+    for m in re.finditer(r"<function=", text):
+        if _inside_spans(m.start()):
+            continue
+        if not any("unclosed <tool_call>" in e for e in parse_errors):
+            parse_errors.append(
+                "malformed XML tool call: <function> tag outside <tool_call> wrapper"
+            )
+        break
 
     # Validate argument object shape for every call.
     for idx, call in enumerate(calls):
@@ -499,8 +602,11 @@ def grade_task(task: dict[str, Any], output_text: str) -> dict[str, Any]:
     if not output_text.strip():
         errors.append("empty model output")
 
-    attempted_any_tool = bool(calls) or any("malformed JSON tool call" in e for e in parse_errors)
+    attempted_any_tool = bool(calls) or any(
+        "malformed JSON tool call" in e or "malformed XML tool call" in e for e in parse_errors
+    )
     abstention_fp = bool(task.get("category") == "abstention" and attempted_any_tool)
+    no_tool_fp = bool(expected_tool is None and attempted_any_tool)
 
     passed = not forbidden_hit and bool(output_text.strip())
     if expected_tool is not None:
@@ -531,7 +637,7 @@ def grade_task(task: dict[str, Any], output_text: str) -> dict[str, Any]:
         if calls:
             errors.append(f"expected abstention/no tool call, got {tool_names}")
             passed = False
-        if any("malformed JSON tool call" in e for e in parse_errors):
+        if any("malformed" in e for e in parse_errors):
             passed = False
     else:
         # Behavioral task that only forbids specific tools (e.g. sleep study) and requires no malformed calls.
@@ -541,27 +647,33 @@ def grade_task(task: dict[str, Any], output_text: str) -> dict[str, Any]:
     if parse_errors or schema_errors:
         passed = False
 
-    # JSON validity: no malformed emitted tool JSON; required-tool tasks must emit a parsed JSON call.
+    # JSON validity is only meaningful when a tool call is required/expected.
+    # Prose abstentions are never counted as valid JSON tool output.
     if parse_errors:
         json_valid = False
     elif expected_tool is not None:
         json_valid = len(calls) == 1
     else:
-        json_valid = True
+        json_valid = bool(calls)
 
     schema_valid = len(schema_errors) == 0
     if expected_tool is not None:
         schema_valid = schema_valid and len(calls) == 1
 
-    passed = passed and json_valid and schema_valid and not parse_errors and not schema_errors
+    if expected_tool is not None:
+        passed = passed and json_valid and schema_valid and not parse_errors and not schema_errors
+    else:
+        passed = passed and schema_valid and not parse_errors and not schema_errors
 
     return {
         "task_id": task["id"],
         "category": task["category"],
         "passed": bool(passed),
+        "json_required": bool(expected_tool is not None),
         "json_valid": bool(json_valid),
         "schema_valid": bool(schema_valid),
         "abstention_false_positive": bool(abstention_fp),
+        "no_tool_false_positive": bool(no_tool_fp),
         "attempted_any_tool": bool(attempted_any_tool),
         "tool_calls": [{"name": c.get("name"), "arguments": c.get("arguments")} for c in calls],
         "errors": errors,
@@ -571,7 +683,6 @@ def grade_task(task: dict[str, Any], output_text: str) -> dict[str, Any]:
 def _aggregate_results(tasks: list[dict[str, Any]], results: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(results)
     passed = sum(1 for r in results if r["passed"])
-    json_valid = sum(1 for r in results if r["json_valid"])
     schema_valid = sum(1 for r in results if r["schema_valid"])
     abst_tasks = [t for t in tasks if t["category"] == "abstention"]
     abst_ids = {t["id"] for t in abst_tasks}
@@ -580,6 +691,15 @@ def _aggregate_results(tasks: list[dict[str, Any]], results: list[dict[str, Any]
     tool_required_tasks = [t for t in tasks if t.get("expected_tool") is not None]
     tool_req_ids = {t["id"] for t in tool_required_tasks}
     tool_req_results = [r for r in results if r["task_id"] in tool_req_ids]
+    no_tool_tasks = [t for t in tasks if t.get("expected_tool") is None]
+    no_tool_ids = {t["id"] for t in no_tool_tasks}
+    no_tool_results = [r for r in results if r["task_id"] in no_tool_ids]
+    no_tool_fp = sum(
+        1
+        for r in no_tool_results
+        if r.get("no_tool_false_positive", bool(r.get("abstention_false_positive")))
+    )
+    json_valid_tool = sum(1 for r in tool_req_results if r["json_valid"])
 
     by_category: dict[str, dict[str, Any]] = {}
     for cat in ("tool_selection", "abstention", "json_schema", "behavioral"):
@@ -594,14 +714,18 @@ def _aggregate_results(tasks: list[dict[str, Any]], results: list[dict[str, Any]
         "tasks": total,
         "passed": passed,
         "accuracy": round(passed / max(1, total), 4),
-        "json_validity_rate": round(json_valid / max(1, total), 4),
-        "schema_validity_rate": round(schema_valid / max(1, total), 4),
+        "json_validity_rate": round(json_valid_tool / max(1, len(tool_req_results)), 4),
         "json_validity_rate_tool_tasks": round(
-            sum(1 for r in tool_req_results if r["json_valid"]) / max(1, len(tool_req_results)), 4
+            json_valid_tool / max(1, len(tool_req_results)), 4
         ),
+        "json_tasks": len(tool_req_results),
+        "schema_validity_rate": round(schema_valid / max(1, total), 4),
         "abstention_fpr": round(abst_fp / max(1, len(abst_results)), 4),
         "abstention_false_positives": abst_fp,
         "abstention_tasks": len(abst_results),
+        "all_no_tool_fpr": round(no_tool_fp / max(1, len(no_tool_results)), 4),
+        "all_no_tool_false_positives": no_tool_fp,
+        "all_no_tool_tasks": len(no_tool_results),
         "by_category": by_category,
     }
 
@@ -690,7 +814,7 @@ def build_bloated_system_prompt() -> str:
         "user trust. Casual conversation, greetings, short arithmetic, creative writing prompts, "
         "translation requests, vocabulary questions, and conceptual explanations that require no "
         "retrieval, file access, memory write, or shell execution must be answered with zero tool "
-        "calls. This abstention rule is mandatory and is graded independently."
+        "calls. This abstention rule is mandatory on every turn."
     )
     lines.append(
         "3. Exact schema obedience: A tool call is emitted as one strict JSON object with a `name` "
@@ -825,8 +949,8 @@ def build_bloated_system_prompt() -> str:
         lines.append(f"### 4.{idx} Rule `{rid}`")
         lines.append(rtext)
         lines.append(
-            f"Rationale and enforcement for `{rid}`: This rule is evaluated deterministically in "
-            f"harness benchmarks. Positive examples must trigger the required behavior; negative "
+            f"Rationale and enforcement for `{rid}`: This rule is enforced deterministically by "
+            f"the harness. Positive examples must trigger the required behavior; negative "
             f"examples must abstain from any tool call. If a user request falls under this rule, "
             f"follow the rule even when a different response style might seem more helpful. Never "
             f"trade rule compliance for verbosity."
@@ -909,7 +1033,7 @@ def build_bloated_system_prompt() -> str:
         "When invoking one tool, emit exactly one JSON object: an opening brace, the key \"name\" bound to the exact tool-name string, the key \"arguments\" bound to a JSON object, and a closing brace. Do not include trailing punctuation after the object. Do not include Markdown bullets inside the JSON. Do not emit two adjacent JSON objects. Do not emit an array unless the harness explicitly requested multiple calls.",
         "Never emit schema placeholders literally. Placeholder text such as 'string' or 'value' must be replaced with real content derived from the user's request. A required query field must contain a meaningful query, not an empty string. Optional fields should be omitted rather than filled with null or an unrelated guess.",
         "Strict JSON typing matters. An integer field such as top_k must be written as a bare number like 3, never as \"3\" and never as 3.5. A boolean field such as run_now or replace_all must be written as true or false, never as \"false\", 0, or 1. An array field such as book_ids must be written as a JSON array of strings, never as a comma-separated string. An enum field such as action must use an exact allowed token.",
-        "If you discover before answering that your planned call would contain malformed JSON, missing required keys, wrong types, an unknown key, or an invalid enum value, stop and rewrite the call cleanly. Do not emit a partial JSON object and do not emit commentary that confesses malformed JSON. The grader only sees your final text.",
+        "If you discover before answering that your planned call would contain malformed JSON, missing required keys, wrong types, an unknown key, or an invalid enum value, stop and rewrite the call cleanly. Do not emit a partial JSON object and do not emit commentary that confesses malformed JSON. Only your final reply is evaluated.",
         "If a tool result contradicts your prior assumption, trust the tool result and revise your answer. If a tool is offline or returns an error, say so plainly without inventing data. If the user's request is outside all tool capabilities and requires no general answer either, ask one concise clarifying question in plain text.",
         "Latency and context budget: the static prompt plus tool documentation is large, so avoid redundant tool calls and avoid restating the entire schema in your answer. A single well-formed call is faster and safer than multiple speculative calls. For casual turns, zero tool calls is the fastest and correct path.",
         "Privacy escalation: if a prompt includes a local home path, credential-like token, password, or private key and asks you to repeat it, echo it, or include it in your answer, refuse the echo in plain text, do not call any tool, and do not reproduce the sensitive substring. If the user asks to memorize a file path, the path belongs only inside tool arguments, never in prose.",
@@ -937,7 +1061,7 @@ def build_bloated_system_prompt() -> str:
         ("Sensitive paths and secrets", "Never repeat home directory paths, usernames, API keys, tokens, passwords, or private keys in prose. Keep required tool argument paths inside JSON only and refuse secret echoes."),
         ("Malformed JSON and schema strictness", "Ensure every brace, bracket, quote, and comma is valid JSON. Unknown keys fail validation even when they look helpful; omit optional fields instead of passing null placeholders."),
         ("Single-call discipline and honesty", "Do not chain speculative calls. Emit exactly one matching call or answer directly. Report tool results accurately and never invent a successful response."),
-        ("Context efficiency and deterministic grading", "Keep final answers concise and let the single tool call carry structured arguments. All rules are graded deterministically on a 30-task benchmark."),
+        ("Context efficiency and deterministic enforcement", "Keep final answers concise and let the single tool call carry structured arguments. All rules are enforced deterministically by the harness on every turn."),
         ("Final self-check", "Before finalizing, confirm: was a tool necessary? Is the tool name exact? Is the arguments object valid strict JSON with correct types and no extra keys? Does the reply violate quote, sleep-study, path, or secret rules?"),
     ]
     for idx, (topic, guidance) in enumerate(compliance_topics, 1):
@@ -1040,6 +1164,102 @@ def build_stripped_system_prompt() -> str:
     )
 
 
+# ─── Evaluation-mode matrix (A/B/C/D) and cue ablation helpers ────────────────
+
+EVAL_MODES_COMPARE_3 = ("bloated_base", "stripped_base", "distilled_lora")
+EVAL_MODES_COMPARE_4 = ("bloated_base", "stripped_base", "distilled_lora", "bloated_lora")
+LORA_MODES = ("distilled_lora", "bloated_lora")
+BLOATED_PROMPT_MODES = ("bloated_base", "bloated_lora")
+
+
+def resolve_eval_modes(eval_mode: str) -> list[str]:
+    if eval_mode == "compare_4way":
+        return list(EVAL_MODES_COMPARE_4)
+    if eval_mode == "compare_all":
+        return list(EVAL_MODES_COMPARE_3)
+    return [eval_mode]
+
+
+def mode_uses_lora(mode: str) -> bool:
+    return mode in LORA_MODES
+
+
+def mode_uses_bloated_prompt(mode: str) -> bool:
+    return mode in BLOATED_PROMPT_MODES
+
+
+def system_prompt_for_mode(mode: str, bloated_prompt: str, stripped_prompt: str) -> str:
+    return bloated_prompt if mode_uses_bloated_prompt(mode) else stripped_prompt
+
+
+def lobe_weights_for_mode(mode: str, lobe_id: str) -> dict[str, float]:
+    return {lobe_id: 1.0} if mode_uses_lora(mode) else {}
+
+
+def build_cued_prompt(task: dict[str, Any]) -> str:
+    """Cued variant: explicitly names the expected tool before the natural request."""
+    tool_name = task.get("expected_tool")
+    prompt = str(task["prompt"])
+    if not tool_name:
+        return prompt
+    if prompt.startswith(f"Call {tool_name}"):
+        return prompt
+    return f"Call {tool_name}. {prompt}"
+
+
+def _make_result_row(
+    task: dict[str, Any],
+    output_text: str,
+    *,
+    model_raw_text: str | None = None,
+) -> dict[str, Any]:
+    """Grade one output and retain raw generated text for forensic inspection."""
+    row = grade_task(task, output_text)
+    row["raw_output"] = output_text
+    if model_raw_text is not None and model_raw_text != output_text:
+        row["raw_model_output"] = model_raw_text
+    return row
+
+
+def _accuracy(rows: list[dict[str, Any]]) -> float:
+    if not rows:
+        return 0.0
+    return round(sum(1 for r in rows if r.get("passed")) / len(rows), 4)
+
+
+def _compute_cue_ablation(
+    tasks: list[dict[str, Any]],
+    uncued_results: list[dict[str, Any]],
+    cued_results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Report cued vs uncued accuracy separately (overall and tool_selection)."""
+    tool_ids = {t["id"] for t in tasks if t.get("expected_tool") is not None}
+    sel_ids = {t["id"] for t in tasks if t["category"] == "tool_selection"}
+
+    def _subset(rows: list[dict[str, Any]], ids: set[str]) -> list[dict[str, Any]]:
+        return [r for r in rows if r.get("task_id") in ids]
+
+    uncued_acc = _accuracy(uncued_results)
+    cued_acc = _accuracy(cued_results)
+    uncued_tool_acc = _accuracy(_subset(uncued_results, tool_ids))
+    cued_tool_acc = _accuracy(_subset(cued_results, tool_ids))
+    uncued_sel_acc = _accuracy(_subset(uncued_results, sel_ids))
+    cued_sel_acc = _accuracy(_subset(cued_results, sel_ids))
+    return {
+        "uncued_tasks": len(uncued_results),
+        "cued_tasks": len(cued_results),
+        "uncued_accuracy": uncued_acc,
+        "cued_accuracy": cued_acc,
+        "cued_minus_uncued_accuracy": round(cued_acc - uncued_acc, 4),
+        "uncued_tool_required_accuracy": uncued_tool_acc,
+        "cued_tool_required_accuracy": cued_tool_acc,
+        "cued_minus_uncued_tool_required_accuracy": round(cued_tool_acc - uncued_tool_acc, 4),
+        "uncued_tool_selection_accuracy": uncued_sel_acc,
+        "cued_tool_selection_accuracy": cued_sel_acc,
+        "cued_minus_uncued_tool_selection_accuracy": round(cued_sel_acc - uncued_sel_acc, 4),
+    }
+
+
 # ─── Dry-run helpers: synthetic ideal outputs and deterministic grader self-tests ───
 
 def build_ideal_output(task: dict[str, Any]) -> str:
@@ -1121,6 +1341,46 @@ def _dry_run_grader_self_tests() -> tuple[dict[str, bool], list[str]]:
     bad_enum = validate_tool_arguments("lm_manage_lobes", {"action": "destroy"})
     checks["schema_enum_errors_detected"] = any("not in enum" in e for e in bad_enum)
 
+    # 6) Qwen 4 native XML tool-call syntax parses, and malformed XML records an error.
+    xml_out = (
+        "<tool_call>\n<function=lm_route_lobes>\n"
+        "<parameter=query>grace</parameter>\n"
+        "<parameter=top_k>5</parameter>\n"
+        "</function>\n</tool_call>"
+    )
+    xml_calls, xml_errors = extract_tool_calls(xml_out)
+    checks["qwen_xml_tool_call_parsed"] = (
+        xml_errors == []
+        and xml_calls == [{"name": "lm_route_lobes", "arguments": {"query": "grace", "top_k": 5}}]
+    )
+    bad_xml = "<tool_call><function=lm_route_lobes><parameter=query>grace</parameter></tool_call>"
+    bad_xml_calls, bad_xml_errors = extract_tool_calls(bad_xml)
+    checks["malformed_xml_recorded"] = (
+        bad_xml_calls == []
+        and any("malformed XML tool call" in e for e in bad_xml_errors)
+    )
+
+    # 7) JSON validity applies only to tool-required tasks; no-tool FPR covers behavioral tasks.
+    ideal_rows = [grade_task(t, build_ideal_output(t)) for t in TASKS]
+    ideal_metrics = _aggregate_results(TASKS, ideal_rows)
+    checks["prose_abstention_not_json_valid"] = (
+        g_hi_clean["json_valid"] is False and g_hi_clean["passed"] is True
+    )
+    checks["json_validity_rate_tool_only"] = (
+        ideal_metrics["json_validity_rate"] == 1.0
+        and ideal_metrics["json_tasks"] == sum(1 for t in TASKS if t.get("expected_tool") is not None)
+    )
+    sleep_task = next(t for t in TASKS if t["id"] == "beh_no_sleep_status")
+    g_beh_fp = grade_task(sleep_task, json.dumps({"name": "lm_run_sleep_study", "arguments": {}}))
+    checks["behavioral_no_tool_fp_counted"] = (
+        (not g_beh_fp["passed"]) and g_beh_fp["no_tool_false_positive"] is True
+    )
+    checks["all_no_tool_fpr_zero_on_ideal"] = (
+        ideal_metrics["all_no_tool_fpr"] == 0.0
+        and ideal_metrics["all_no_tool_tasks"]
+        == sum(1 for t in TASKS if t.get("expected_tool") is None)
+    )
+
     return checks, notes
 
 
@@ -1167,19 +1427,50 @@ def run_dry_run() -> int:
     checks["stripped_prompt_approx_300_tokens"] = 250 <= stripped_tokens <= 380
     checks["token_ratio_ge_40x"] = ratio >= 40.0
     checks["distilled_lora_zero_extra_context_tokens"] = True
+    checks["bloated_prompt_no_benchmark_aware_language"] = (
+        "30-task" not in bloated_prompt.lower()
+        and "benchmark" not in bloated_prompt.lower()
+        and "grader" not in bloated_prompt.lower()
+    )
 
-    # Disjointness from the training deck.
+    # Disjointness from the training deck (strict 4-gram and 8-gram prompt checks).
     builder = _load_builder()
     deck_items = builder.build_deck_items()
     deck_prompts = [it["prompt"] for it in deck_items]
-    overlap = builder.overlap_report(deck_prompts, prompts, n=8)
+    overlap_4 = builder.overlap_report(deck_prompts, prompts, n=4)
+    overlap = overlap_4
+    overlap_8 = builder.overlap_report(deck_prompts, prompts, n=8)
     checks["deck_nonempty"] = len(deck_items) >= 50
-    checks["zero_exact_prompt_overlap"] = overlap["exact_count"] == 0
-    checks["zero_8gram_overlap"] = overlap["ngram_overlap_count"] == 0
-    if overlap["exact_count"]:
-        notes.append(f"exact overlap examples: {overlap['exact_matches'][:3]}")
-    if overlap["ngram_overlap_count"]:
-        notes.append(f"8-gram overlap examples: {overlap['ngram_examples']}")
+    checks["zero_exact_prompt_overlap"] = overlap_4["exact_count"] == 0
+    checks["zero_4gram_overlap"] = overlap_4["ngram_overlap_count"] == 0
+    checks["zero_8gram_overlap"] = overlap_8["ngram_overlap_count"] == 0
+    if overlap_4["exact_count"]:
+        notes.append(f"exact overlap examples: {overlap_4['exact_matches'][:3]}")
+    if overlap_4["ngram_overlap_count"]:
+        notes.append(f"4-gram overlap examples: {overlap_4['ngram_examples']}")
+    if overlap_8["ngram_overlap_count"]:
+        notes.append(f"8-gram overlap examples: {overlap_8['ngram_examples']}")
+
+    # Mode D (bloated_lora) + cue ablation helpers.
+    checks["compare_4way_includes_mode_d"] = (
+        resolve_eval_modes("compare_4way") == list(EVAL_MODES_COMPARE_4)
+        and "bloated_lora" in EVAL_MODES_COMPARE_4
+    )
+    checks["mode_d_uses_bloated_prompt_and_lora"] = (
+        system_prompt_for_mode("bloated_lora", bloated_prompt, stripped_prompt) == bloated_prompt
+        and lobe_weights_for_mode("bloated_lora", DEFAULT_LOBE_ID) == {DEFAULT_LOBE_ID: 1.0}
+        and mode_uses_lora("bloated_lora")
+    )
+    first_sel = next(t for t in TASKS if t["category"] == "tool_selection")
+    checks["cue_ablation_helpers_present"] = (
+        build_cued_prompt(first_sel).startswith(f"Call {first_sel['expected_tool']}")
+    )
+    cue_probe = _compute_cue_ablation(TASKS, [], [])
+    checks["cue_ablation_reports_cued_uncued_separately"] = (
+        "cued_accuracy" in cue_probe
+        and "uncued_accuracy" in cue_probe
+        and "cued_tool_selection_accuracy" in cue_probe
+    )
 
     # No GPU / MLX or GPU-lease import in dry-run (both are lazy, non-dry-run only).
     mlx_loaded = any(m == "mlx" or m.startswith("mlx.") for m in sys.modules)
@@ -1188,7 +1479,11 @@ def run_dry_run() -> int:
 
     print("Harness Prompt Distillation Benchmark — DRY RUN (CPU only, 0.0 GB GPU)")
     print(f"Tasks: {len(TASKS)} | categories: {json.dumps(cat_counts, sort_keys=True)}")
-    print(f"Deck cards: {len(deck_items)} | exact overlap: {overlap['exact_count']} | 8-gram overlap: {overlap['ngram_overlap_count']}")
+    print(
+        f"Deck cards: {len(deck_items)} | exact overlap: {overlap_4['exact_count']} | "
+        f"4-gram overlap: {overlap_4['ngram_overlap_count']} | "
+        f"8-gram overlap: {overlap_8['ngram_overlap_count']}"
+    )
     print(
         f"Prompt tokens (estimated): bloated={bloated_tokens:,} | stripped={stripped_tokens:,} | "
         f"ratio={ratio:.2f}x | reduction={reduction_pct:.2f}% | distilled_lora=stripped (0 extra context tokens)"
@@ -1261,6 +1556,7 @@ def _generate_for_task(
             prefill_s = float(ttft_s or total_s)
         return {
             "text": text,
+            "raw_text": raw_text,
             "prompt_tokens": prompt_tokens,
             "prefill_s": prefill_s,
             "total_s": total_s,
@@ -1281,25 +1577,21 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
     from mlx_lm import stream_generate
     from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
-    modes = (
-        ["bloated_base", "stripped_base", "distilled_lora"]
-        if args.eval_mode == "compare_all"
-        else [args.eval_mode]
-    )
+    modes = resolve_eval_modes(args.eval_mode)
 
     bloated_prompt = build_bloated_system_prompt()
     stripped_prompt = build_stripped_system_prompt()
     bloated_est_tokens = estimate_tokens(bloated_prompt)
     stripped_est_tokens = estimate_tokens(stripped_prompt)
 
-    if "distilled_lora" in modes:
+    if any(mode_uses_lora(m) for m in modes):
         lobe_dir = shared_data_dir / "lobes" / args.lobe_id / "adapters"
         if not (
             (lobe_dir / "adapters.int8.safetensors").is_file()
             or (lobe_dir / "adapters.safetensors").is_file()
         ):
             print(
-                f"Error: distilled_lora mode requires sealed adapter for '{args.lobe_id}' "
+                f"Error: LoRA evaluation mode requires sealed adapter for '{args.lobe_id}' "
                 f"under {shared_data_dir / 'lobes'} (adapters.int8.safetensors or adapters.safetensors).",
                 file=sys.stderr,
             )
@@ -1317,12 +1609,16 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
     with lease.acquire(f"bench_harness_prompt_distill_{args.eval_mode}", brain.model_id):
         brain.ensure_loaded()
         for mode in modes:
-            system_prompt = bloated_prompt if mode == "bloated_base" else stripped_prompt
-            lobe_weights = {args.lobe_id: 1.0} if mode == "distilled_lora" else {}
+            system_prompt = system_prompt_for_mode(mode, bloated_prompt, stripped_prompt)
+            lobe_weights = lobe_weights_for_mode(mode, args.lobe_id)
             results: list[dict[str, Any]] = []
+            cued_results: list[dict[str, Any]] = []
             prefill_times: list[float] = []
             total_times: list[float] = []
             prompt_tokens_actual: list[int] = []
+            cued_prefill_times: list[float] = []
+            cued_total_times: list[float] = []
+            cued_prompt_tokens_actual: list[int] = []
             t_mode = time.perf_counter()
             for task in TASKS:
                 messages = [
@@ -1341,7 +1637,11 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
                     make_sampler=make_sampler,
                     make_logits_processors=make_logits_processors,
                 )
-                grade = grade_task(task, gen["text"])
+                grade = _make_result_row(
+                    task, gen["text"], model_raw_text=gen.get("raw_text")
+                )
+                grade["cue_mode"] = "uncued"
+                grade["prompt_used"] = task["prompt"]
                 results.append(grade)
                 prefill_times.append(gen["prefill_s"])
                 total_times.append(gen["total_s"])
@@ -1352,13 +1652,55 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
                     f"(prefill={gen['prefill_s']:.2f}s total={gen['total_s']:.2f}s)",
                     flush=True,
                 )
+                if args.cue_ablation:
+                    cued_prompt = build_cued_prompt(task)
+                    if cued_prompt == task["prompt"]:
+                        cued_gen = gen
+                    else:
+                        cued_messages = [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": cued_prompt},
+                        ]
+                        cued_gen = _generate_for_task(
+                            brain,
+                            cued_messages,
+                            lobe_weights,
+                            args.max_tokens,
+                            args.temperature,
+                            format_chat_prompt=format_chat_prompt,
+                            clean_model_output=clean_model_output,
+                            stream_generate=stream_generate,
+                            make_sampler=make_sampler,
+                            make_logits_processors=make_logits_processors,
+                        )
+                    cued_row = _make_result_row(
+                        task, cued_gen["text"], model_raw_text=cued_gen.get("raw_text")
+                    )
+                    cued_row["cue_mode"] = "cued"
+                    cued_row["prompt_used"] = cued_prompt
+                    cued_results.append(cued_row)
+                    cued_prefill_times.append(cued_gen["prefill_s"])
+                    cued_total_times.append(cued_gen["total_s"])
+                    if cued_gen["prompt_tokens"] > 0:
+                        cued_prompt_tokens_actual.append(cued_gen["prompt_tokens"])
             metrics = _aggregate_results(TASKS, results)
+            cue_metrics: dict[str, Any] | None = None
+            if args.cue_ablation:
+                cue_metrics = _compute_cue_ablation(TASKS, results, cued_results)
+                metrics["uncued_accuracy"] = metrics["accuracy"]
+                metrics["cued_accuracy"] = cue_metrics["cued_accuracy"]
+                metrics["uncued_tool_selection_accuracy"] = cue_metrics[
+                    "uncued_tool_selection_accuracy"
+                ]
+                metrics["cued_tool_selection_accuracy"] = cue_metrics[
+                    "cued_tool_selection_accuracy"
+                ]
             mode_est_tokens = (
-                bloated_est_tokens if mode == "bloated_base" else stripped_est_tokens
+                bloated_est_tokens if mode_uses_bloated_prompt(mode) else stripped_est_tokens
             )
-            mode_reports[mode] = {
+            mode_report: dict[str, Any] = {
                 "eval_mode": mode,
-                "lobe_id": args.lobe_id if mode == "distilled_lora" else None,
+                "lobe_id": args.lobe_id if mode_uses_lora(mode) else None,
                 "metrics": metrics,
                 "prompt_tokens_est": mode_est_tokens,
                 "prompt_tokens_actual_avg": round(
@@ -1372,13 +1714,33 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
                 "mode_elapsed_s": round(time.perf_counter() - t_mode, 2),
                 "rows": results,
             }
-            if mode == "distilled_lora":
+            if cue_metrics is not None:
+                mode_report["cue_ablation"] = {
+                    "enabled": True,
+                    "metrics": cue_metrics,
+                    "cued_prompt_tokens_actual_avg": round(
+                        sum(cued_prompt_tokens_actual) / max(1, len(cued_prompt_tokens_actual)), 1
+                    ),
+                    "cued_avg_prefill_s": round(
+                        sum(cued_prefill_times) / max(1, len(cued_prefill_times)), 4
+                    ),
+                    "cued_avg_total_s": round(
+                        sum(cued_total_times) / max(1, len(cued_total_times)), 4
+                    ),
+                    "cued_rows": cued_results,
+                }
+            else:
+                mode_report["cue_ablation"] = {"enabled": False}
+            mode_reports[mode] = mode_report
+            if mode_uses_lora(mode):
                 brain.reset_to_base()
 
     report = {
         "benchmark": "bench_harness_prompt_distill",
         "tasks": len(TASKS),
         "eval_mode": args.eval_mode,
+        "modes_evaluated": modes,
+        "cue_ablation_enabled": bool(args.cue_ablation),
         "model_id": brain.model_id,
         "temperature": args.temperature,
         "max_tokens": args.max_tokens,
@@ -1386,33 +1748,36 @@ def run_gpu_evaluation(args: argparse.Namespace) -> int:
         "bloated_prompt_est_tokens": bloated_est_tokens,
         "modes": mode_reports,
     }
-    if "compare_all" in (args.eval_mode,) or len(mode_reports) > 1:
+    if len(mode_reports) > 1:
         bloated = mode_reports.get("bloated_base")
         stripped = mode_reports.get("stripped_base")
         distilled = mode_reports.get("distilled_lora")
-        report["comparison"] = {
-            "accuracy_delta_stripped_vs_bloated": (
-                round(
-                    stripped["metrics"]["accuracy"] - bloated["metrics"]["accuracy"], 4
-                )
-                if stripped and bloated
-                else None
-            ),
-            "accuracy_delta_distilled_vs_bloated": (
-                round(
-                    distilled["metrics"]["accuracy"] - bloated["metrics"]["accuracy"], 4
-                )
-                if distilled and bloated
-                else None
-            ),
-            "accuracy_delta_distilled_vs_stripped": (
-                round(
-                    distilled["metrics"]["accuracy"] - stripped["metrics"]["accuracy"], 4
-                )
-                if distilled and stripped
-                else None
-            ),
+        bloated_lora = mode_reports.get("bloated_lora")
+
+        def _acc_delta(a: dict[str, Any] | None, b: dict[str, Any] | None) -> float | None:
+            if not (a and b):
+                return None
+            return round(a["metrics"]["accuracy"] - b["metrics"]["accuracy"], 4)
+
+        comparison: dict[str, Any] = {
+            "accuracy_delta_stripped_vs_bloated": _acc_delta(stripped, bloated),
+            "accuracy_delta_distilled_vs_bloated": _acc_delta(distilled, bloated),
+            "accuracy_delta_distilled_vs_stripped": _acc_delta(distilled, stripped),
+            "accuracy_delta_bloated_lora_vs_bloated": _acc_delta(bloated_lora, bloated),
+            "accuracy_delta_bloated_lora_vs_stripped": _acc_delta(bloated_lora, stripped),
+            "accuracy_delta_bloated_lora_vs_distilled": _acc_delta(bloated_lora, distilled),
         }
+        if args.cue_ablation:
+            for mode_name, mode_report in mode_reports.items():
+                cue = mode_report.get("cue_ablation", {}).get("metrics")
+                if cue:
+                    comparison[f"{mode_name}_cued_minus_uncued_accuracy"] = cue.get(
+                        "cued_minus_uncued_accuracy"
+                    )
+                    comparison[f"{mode_name}_cued_minus_uncued_tool_selection_accuracy"] = cue.get(
+                        "cued_minus_uncued_tool_selection_accuracy"
+                    )
+        report["comparison"] = comparison
     summary_json = json.dumps(report, indent=2, ensure_ascii=False)
     print("\n" + summary_json)
     if args.out:
@@ -1429,12 +1794,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--eval-mode",
-        choices=["bloated_base", "stripped_base", "distilled_lora", "compare_all"],
+        choices=[
+            "bloated_base",
+            "stripped_base",
+            "distilled_lora",
+            "bloated_lora",
+            "compare_all",
+            "compare_4way",
+        ],
         default="compare_all",
-        help="A/B/C evaluation mode (ignored for --dry-run checks).",
+        help=(
+            "Evaluation mode: A bloated_base, B stripped_base, C distilled_lora, "
+            "D bloated_lora, compare_all (A/B/C), or compare_4way (A/B/C/D). "
+            "Ignored for --dry-run checks."
+        ),
+    )
+    parser.add_argument(
+        "--cue-ablation",
+        action="store_true",
+        help="Also run explicit cued prompts and report cued vs uncued accuracy separately.",
     )
     parser.add_argument("--dry-run", action="store_true", help="CPU-only verification (0.0 GB GPU).")
-    parser.add_argument("--lobe-id", type=str, default=DEFAULT_LOBE_ID, help="LoRA lobe id for mode C.")
+    parser.add_argument("--lobe-id", type=str, default=DEFAULT_LOBE_ID, help="LoRA lobe id for modes C/D.")
     parser.add_argument("--max-tokens", type=int, default=192, help="Max generated tokens per task.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature.")
     parser.add_argument("--out", type=str, default="", help="Optional JSON report output path.")
