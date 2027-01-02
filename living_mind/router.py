@@ -679,3 +679,139 @@ class GuardedLobeRouter:
             all_candidates=all_candidates,
             threshold=threshold,
         )
+
+
+# ─── Vault-Guided Multi-Shard Tie-Breaker (fast CPU FTS5, fail-safe) ──────────
+FACTUAL_SHARD_PREFIXES: tuple[str, ...] = ("kjv_", "the_chronicles", "valdris_", "last_light")
+_MULTI_SHARD_FAMILY_RE = re.compile(r"^(?P<family>.+?)_(?:vol|v)?\d+", re.IGNORECASE)
+
+# Generic / question / meta words that carry no shard-discriminating signal in FTS5 counts.
+_SHARD_QUERY_STOP: frozenset[str] = frozenset(
+    {
+        "who", "was", "were", "what", "which", "where", "when", "why", "how", "does",
+        "did", "do", "is", "are", "the", "and", "for", "that", "this", "with", "from",
+        "about", "into", "of", "to", "in", "on", "a", "an", "bible", "kjv", "scripture",
+        "scriptures", "testament", "gospel", "tell", "explain", "give", "list", "show",
+        "mention", "mentions", "mentioned", "verse", "verses", "chapter", "book", "books",
+        "says", "say", "has", "have", "had", "whole", "exactly", "please", "name", "names",
+        "line", "lines", "many", "much", "more", "most", "some", "any", "all", "can",
+        "could", "would", "should", "will", "shall", "not", "but", "you", "your", "they",
+        "them", "their", "there", "these", "those", "being", "been", "also", "than", "then",
+    }
+)
+
+
+def factual_shard_family(book_id: str) -> str:
+    """Return the multi-shard book family key (e.g. 'kjv_04_prophets' -> 'kjv', 'valdris_vol2' -> 'valdris')."""
+    bid = str(book_id or "").strip()
+    m = _MULTI_SHARD_FAMILY_RE.match(bid)
+    return m.group("family").lower() if m else bid.lower()
+
+
+def _shard_query_terms(query: str) -> list[str]:
+    """Extract content-bearing query terms for FTS5 shard hit counting."""
+    terms: list[str] = []
+    seen: set[str] = set()
+    for raw in re.findall(r"[A-Za-z][A-Za-z0-9']{2,}", query or ""):
+        tok = raw.lower().strip("'")
+        if len(tok) < 3:
+            continue
+        if tok in STOPWORDS or tok in _SHARD_QUERY_STOP:
+            continue
+        if tok in CODE_GENERIC_HIJACK_WORDS or tok in COMMON_HIJACK_WORDS:
+            continue
+        if tok not in seen:
+            seen.add(tok)
+            terms.append(tok)
+    return terms[:12]
+
+
+def vault_shard_hit_counts(vault: Any, query: str, candidate_book_ids: list[str]) -> dict[str, int]:
+    """
+    Fail-safe fast CPU FTS5 hit counts per candidate shard book.
+
+    Returns `{book_id: total_fts5_passage_hits}` across the discriminating query terms.
+    Returns `{}` if the vault/db/FTS table is unavailable or the query has no content terms.
+    Never raises.
+    """
+    candidates = [str(b) for b in (candidate_book_ids or []) if b]
+    if vault is None or not candidates:
+        return {}
+    try:
+        terms = _shard_query_terms(query)
+        if not terms:
+            return {}
+        counts: dict[str, int] = {bid: 0 for bid in candidates}
+        conn_ctx = vault._conn()
+        with conn_ctx as conn:
+            for term in terms:
+                fts_q = '"' + term.replace('"', '""') + '"'
+                try:
+                    rows = conn.execute(
+                        "SELECT book_id, COUNT(*) AS n FROM passages_fts "
+                        "WHERE passages_fts MATCH ? GROUP BY book_id",
+                        (fts_q,),
+                    ).fetchall()
+                except Exception:
+                    continue
+                for row in rows:
+                    bid = row[0]
+                    n = int(row[1] or 0)
+                    if bid in counts:
+                        counts[bid] += n
+        return counts
+    except Exception:
+        return {}
+
+
+def sibling_factual_shards(known_book_ids: list[str], seed_book_ids: list[str]) -> list[str]:
+    """Expand seed shard ids with every known shard belonging to the same multi-shard family."""
+    out: list[str] = []
+    for b in seed_book_ids or []:
+        if b and b not in out:
+            out.append(b)
+    families = {factual_shard_family(b) for b in out}
+    for b in known_book_ids or []:
+        if b and b not in out and factual_shard_family(b) in families:
+            out.append(b)
+    return out
+
+
+def vault_guided_best_shard(
+    vault: Any,
+    query: str,
+    candidate_book_ids: list[str],
+    weights: Optional[dict[str, float]] = None,
+) -> Optional[str]:
+    """
+    Pick the best shard among `candidate_book_ids` using fast CPU FTS5 hit counts from ExactVault.
+    Falls back to router/weight score (then deterministic candidate order) if the vault or db
+    is unavailable or no candidate has any lexical hits. Never raises.
+    """
+    candidates = list(dict.fromkeys(str(b) for b in (candidate_book_ids or []) if b))
+    if not candidates:
+        return None
+    w = weights or {}
+    hits = vault_shard_hit_counts(vault, query, candidates)
+    if hits:
+        top_hits = max(int(hits.get(b, 0)) for b in candidates)
+        if top_hits > 0:
+            tied = [b for b in candidates if int(hits.get(b, 0)) == top_hits]
+            if len(tied) == 1:
+                return tied[0]
+            # Equal FTS hits -> break tie by router weight, preserving first occurrence on exact ties.
+            best = tied[0]
+            best_w = float(w.get(best, 0.0) or 0.0)
+            for b in tied[1:]:
+                bw = float(w.get(b, 0.0) or 0.0)
+                if bw > best_w:
+                    best, best_w = b, bw
+            return best
+    # Vault unavailable / zero hits: deterministic weight fallback (first max on ties).
+    best = candidates[0]
+    best_w = float(w.get(best, 0.0) or 0.0)
+    for b in candidates[1:]:
+        bw = float(w.get(b, 0.0) or 0.0)
+        if bw > best_w:
+            best, best_w = b, bw
+    return best
